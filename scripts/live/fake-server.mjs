@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import {
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, METHODS, textForValue,
 } from './gematria.mjs';
@@ -149,8 +150,12 @@ const ALLOWED = {
   '/v1/health': [],
 };
 
-function startApi(port, lies) {
-  return http.createServer((req, res) => {
+function makeServer(tls, handler) {
+  return tls ? https.createServer(tls, handler) : http.createServer(handler);
+}
+
+function startApi(port, lies, tls) {
+  return makeServer(tls, (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = url.pathname;
     if (!req.url.startsWith('http') && url.rawQuery) {
@@ -207,10 +212,12 @@ function startApi(port, lies) {
       let value = isNumber ? Number(q) : gematria(q);
       if (lies.wrongValue) value += 1;
       const matches = matchesFor(value, isNumber ? [] : [q]);
+      const method = params.get('method') ?? 'standard';
       return sendJson(res, 200, {
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : q, value,
-        method: params.get('method') ?? 'standard', count: matches.length, matches,
-        rarity: rarity(), appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
+        method, count: matches.length, matches,
+        rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
+        appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
       });
     }
     if (path === '/v1/breakdown') {
@@ -440,7 +447,7 @@ function namePasuk(name) {
   return { name, first, last, count: verses.length, verses, notes: [] };
 }
 
-function startMcp(port, lies) {
+function startMcp(port, lies, tls) {
   const TOOLS = [
     ['gematria_lookup', ['q'], ['limit']],
     ['gematria_breakdown', ['q'], []],
@@ -505,7 +512,7 @@ function startMcp(port, lies) {
     return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found.' } };
   }
 
-  return http.createServer((req, res) => {
+  return makeServer(tls, (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (!lies.authBypass && !authorized(req, KEY)) {
       return sendJson(res, 401, { error: { code: 'unauthorized', message: 'A key is required.', hint: 'Send Authorization: Bearer <key>.' } }, { 'WWW-Authenticate': 'Bearer' });
@@ -535,16 +542,17 @@ function startMcp(port, lies) {
   });
 }
 
-export async function startFake({ lies = {} } = {}) {
-  const apiServer = startApi(0, lies);
-  const mcpServer = startMcp(0, lies);
+export async function startFake({ lies = {}, tls } = {}) {
+  const apiServer = startApi(0, lies, tls);
+  const mcpServer = startMcp(0, lies, tls);
   await new Promise((r) => apiServer.listen(0, '127.0.0.1', r));
   await new Promise((r) => mcpServer.listen(0, '127.0.0.1', r));
   const apiPort = apiServer.address().port;
   const mcpPort = mcpServer.address().port;
+  const scheme = tls ? 'https' : 'http';
   return {
-    apiUrl: `http://127.0.0.1:${apiPort}`,
-    mcpUrl: `http://127.0.0.1:${mcpPort}`,
+    apiUrl: `${scheme}://127.0.0.1:${apiPort}`,
+    mcpUrl: `${scheme}://127.0.0.1:${mcpPort}`,
     close: async () => {
       await new Promise((r) => apiServer.close(r));
       await new Promise((r) => mcpServer.close(r));

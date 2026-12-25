@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import http from 'node:http';
+import https from 'node:https';
 import { pathToFileURL } from 'node:url';
 import {
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, addDays, CYCLE_DAYS, METHODS,
@@ -19,7 +20,8 @@ function request(base, path, { method = 'GET', headers = {}, body } = {}) {
       headers: { ...headers },
     };
     if (body !== undefined) opts.headers['Content-Length'] = Buffer.byteLength(body);
-    const req = http.request(opts, (res) => {
+    const client = u.protocol === 'https:' ? https : http;
+    const req = client.request(opts, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
@@ -152,7 +154,8 @@ const VALIDATORS = {
     needStr(body.method, `${p}.method`, e);
     needNum(body.count, `${p}.count`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
-    vRarity(body.rarity, `${p}.rarity`, e);
+    if (body.method === 'standard') vRarity(body.rarity, `${p}.rarity`, e);
+    else if (body.rarity !== null) vRarity(body.rarity, `${p}.rarity`, e);
     if (body.appearsInTanach !== null) vMatch(body.appearsInTanach, `${p}.appearsInTanach`, e);
     if (!isObj(body.filters)) e.push(`${p}.filters: expected object`);
     else {
@@ -550,6 +553,20 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     else fail('spec: number lookup 913 fits the number contract', 'GET /v1/lookup?q=913', 'kind number and value 913', `kind ${j.kind} value ${j.value}`);
   } else {
     fail('spec: number lookup 913 fits the number contract', 'GET /v1/lookup?q=913', '200 Lookup', `status ${numberRes.status} ${trunc(numberRes.text)}`);
+  }
+
+  {
+    const path = `/v1/lookup?q=${enc('משה')}&method=atbash`;
+    const res = await get(path);
+    if (res.status === 200 && res.json !== undefined) {
+      const errs = [];
+      VALIDATORS.lookup(res.json, 'body', errs);
+      if (res.json.method !== 'atbash') errs.push(`method ${res.json.method}`);
+      if (errs.length) fail('spec: lookup with method=atbash fits the lookup contract', `GET ${path}`, '200 Lookup with method atbash (rarity may be null)', errs.slice(0, 4).join('; '));
+      else ok('spec: lookup with method=atbash fits the lookup contract');
+    } else {
+      fail('spec: lookup with method=atbash fits the lookup contract', `GET ${path}`, '200 Lookup JSON', `status ${res.status} ${trunc(res.text)}`);
+    }
   }
 
   const tooMany = [];
@@ -1124,7 +1141,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   } else if (worst > 500 || median > 500) {
     warn('time: 30 lookups', `${timeLine} — over the 500 ms warning line`);
   } else {
-    ok('time: 30 lookups stay under 3 s');
+    ok(`time: 30 lookups stay under 3 s (${timeLine})`);
   }
 
   // ---------- Concurrency ----------
