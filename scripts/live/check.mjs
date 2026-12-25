@@ -1,0 +1,1186 @@
+#!/usr/bin/env node
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import {
+  gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, addDays, CYCLE_DAYS, METHODS,
+} from './gematria.mjs';
+
+const DEFAULT_KEY = 'MCON_368';
+
+function request(base, path, { method = 'GET', headers = {}, body } = {}) {
+  return new Promise((resolve) => {
+    const u = new URL(base);
+    const basePath = u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '');
+    const opts = {
+      hostname: u.hostname,
+      port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: basePath + path,
+      method,
+      headers: { ...headers },
+    };
+    if (body !== undefined) opts.headers['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request(opts, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json;
+        try { json = JSON.parse(text); } catch { /* not json */ }
+        resolve({ status: res.statusCode, headers: res.headers, text, json });
+      });
+    });
+    req.on('error', (err) => resolve({ status: 0, headers: {}, text: String(err), json: undefined }));
+    req.setTimeout(20000, () => req.destroy(new Error('timeout')));
+    if (body !== undefined) req.write(body);
+    req.end();
+  });
+}
+
+function qs(params) {
+  return Object.entries(params)
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+}
+
+function trunc(s, n = 400) {
+  const t = typeof s === 'string' ? s : JSON.stringify(s);
+  if (t === undefined) return String(s);
+  return t.length > n ? `${t.slice(0, n)}…` : t;
+}
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isStr = (v) => typeof v === 'string';
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isBool = (v) => typeof v === 'boolean';
+
+function needObj(v, p, e) {
+  if (!isObj(v)) { e.push(`${p}: expected object`); return false; }
+  return true;
+}
+function needStr(v, p, e) { if (!isStr(v)) e.push(`${p}: expected string`); }
+function needNum(v, p, e) { if (!isNum(v)) e.push(`${p}: expected number`); }
+function needBool(v, p, e) { if (!isBool(v)) e.push(`${p}: expected boolean`); }
+function needStrArr(v, p, e) {
+  if (!Array.isArray(v)) { e.push(`${p}: expected array`); return; }
+  v.forEach((x, i) => { if (!isStr(x)) e.push(`${p}[${i}]: expected string`); });
+}
+
+function vSource(s, p, e) {
+  if (!needObj(s, p, e)) return;
+  needStr(s.book, `${p}.book`, e);
+  needNum(s.chapter, `${p}.chapter`, e);
+  needNum(s.verse, `${p}.verse`, e);
+  needStr(s.en, `${p}.en`, e);
+  needStr(s.he, `${p}.he`, e);
+}
+
+function vMatch(m, p, e) {
+  if (!needObj(m, p, e)) return;
+  needStr(m.text, `${p}.text`, e);
+  needNum(m.value, `${p}.value`, e);
+  if (!['verse', 'sequence'].includes(m.kind)) e.push(`${p}.kind: expected verse|sequence`);
+  needNum(m.words, `${p}.words`, e);
+  needNum(m.occurrences, `${p}.occurrences`, e);
+  vSource(m.source, `${p}.source`, e);
+  needBool(m.isUnit, `${p}.isUnit`, e);
+  if (m.reading !== undefined && m.reading !== 'kri') e.push(`${p}.reading: expected kri`);
+}
+
+function vPageMatch(m, p, e) {
+  if (!needObj(m, p, e)) return;
+  needStr(m.text, `${p}.text`, e);
+  needNum(m.value, `${p}.value`, e);
+  needNum(m.words, `${p}.words`, e);
+  needBool(m.isUnit, `${p}.isUnit`, e);
+  needStr(m.where, `${p}.where`, e);
+}
+
+function vRarity(r, p, e) {
+  if (!needObj(r, p, e)) return;
+  needNum(r.distinctTexts, `${p}.distinctTexts`, e);
+  needNum(r.percent, `${p}.percent`, e);
+  if (!['very rare', 'rare', 'uncommon', 'common'].includes(r.label)) {
+    e.push(`${p}.label: expected very rare|rare|uncommon|common`);
+  }
+  needStr(r.note, `${p}.note`, e);
+}
+
+function vMatchArr(a, p, e) {
+  if (!Array.isArray(a)) { e.push(`${p}: expected array`); return; }
+  a.forEach((m, i) => vMatch(m, `${p}[${i}]`, e));
+}
+function vPageMatchArr(a, p, e) {
+  if (!Array.isArray(a)) { e.push(`${p}: expected array`); return; }
+  a.forEach((m, i) => vPageMatch(m, `${p}[${i}]`, e));
+}
+
+function vDaf(d, p, e) {
+  if (!needObj(d, p, e)) return;
+  needStr(d.tractate, `${p}.tractate`, e);
+  needStr(d.en, `${p}.en`, e);
+  needStr(d.he, `${p}.he`, e);
+  needNum(d.daf, `${p}.daf`, e);
+  needBool(d.approximate, `${p}.approximate`, e);
+  needStr(d.textSource, `${p}.textSource`, e);
+}
+
+function vNamePasuk(n, p, e) {
+  if (!needObj(n, p, e)) return;
+  needStr(n.name, `${p}.name`, e);
+  needStr(n.first, `${p}.first`, e);
+  needStr(n.last, `${p}.last`, e);
+  needNum(n.count, `${p}.count`, e);
+  if (!Array.isArray(n.verses)) { e.push(`${p}.verses: expected array`); return; }
+  n.verses.forEach((v, i) => {
+    const q = `${p}.verses[${i}]`;
+    if (!needObj(v, q, e)) return;
+    needStr(v.text, `${q}.text`, e);
+    needStr(v.textMarked, `${q}.textMarked`, e);
+    vSource(v.source, `${q}.source`, e);
+    needBool(v.containsName, `${q}.containsName`, e);
+  });
+  needStrArr(n.notes, `${p}.notes`, e);
+}
+
+const VALIDATORS = {
+  lookup(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.query, `${p}.query`, e);
+    if (!['number', 'text'].includes(body.kind)) e.push(`${p}.kind: expected number|text`);
+    if (body.text !== null) needStr(body.text, `${p}.text`, e);
+    needNum(body.value, `${p}.value`, e);
+    needStr(body.method, `${p}.method`, e);
+    needNum(body.count, `${p}.count`, e);
+    vMatchArr(body.matches, `${p}.matches`, e);
+    vRarity(body.rarity, `${p}.rarity`, e);
+    if (body.appearsInTanach !== null) vMatch(body.appearsInTanach, `${p}.appearsInTanach`, e);
+    if (!isObj(body.filters)) e.push(`${p}.filters: expected object`);
+    else {
+      for (const [k, v] of Object.entries(body.filters)) {
+        if (!isStr(v) && !isNum(v)) e.push(`${p}.filters.${k}: expected string|number`);
+      }
+    }
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  breakdown(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.text, `${p}.text`, e);
+    needNum(body.letterCount, `${p}.letterCount`, e);
+    needNum(body.wordCount, `${p}.wordCount`, e);
+    if (needObj(body.standard, `${p}.standard`, e)) {
+      const s = body.standard;
+      if (!Array.isArray(s.letters)) e.push(`${p}.standard.letters: expected array`);
+      else s.letters.forEach((l, i) => {
+        needStr(l.letter, `${p}.standard.letters[${i}].letter`, e);
+        needNum(l.value, `${p}.standard.letters[${i}].value`, e);
+      });
+      if (!Array.isArray(s.words)) e.push(`${p}.standard.words: expected array`);
+      else s.words.forEach((w, i) => {
+        needStr(w.word, `${p}.standard.words[${i}].word`, e);
+        needNum(w.value, `${p}.standard.words[${i}].value`, e);
+      });
+      needNum(s.total, `${p}.standard.total`, e);
+    }
+    if (!Array.isArray(body.methods)) e.push(`${p}.methods: expected array`);
+    else body.methods.forEach((m, i) => {
+      const q = `${p}.methods[${i}]`;
+      if (!needObj(m, q, e)) return;
+      needStr(m.id, `${q}.id`, e);
+      needStr(m.he, `${q}.he`, e);
+      needStr(m.en, `${q}.en`, e);
+      needNum(m.value, `${q}.value`, e);
+      needStr(m.describe, `${q}.describe`, e);
+    });
+  },
+  check(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.claim, `${p}.claim`, e);
+    if (!Array.isArray(body.sides)) e.push(`${p}.sides: expected array`);
+    else body.sides.forEach((s, i) => {
+      const q = `${p}.sides[${i}]`;
+      if (!needObj(s, q, e)) return;
+      needStr(s.expression, `${q}.expression`, e);
+      needNum(s.value, `${q}.value`, e);
+      if (!Array.isArray(s.terms)) e.push(`${q}.terms: expected array`);
+      else s.terms.forEach((t, j) => {
+        needStr(t.text, `${q}.terms[${j}].text`, e);
+        needNum(t.value, `${q}.terms[${j}].value`, e);
+        needNum(t.factor, `${q}.terms[${j}].factor`, e);
+      });
+    });
+    needBool(body.correct, `${p}.correct`, e);
+    needNum(body.difference, `${p}.difference`, e);
+    if (!Array.isArray(body.worksWith)) e.push(`${p}.worksWith: expected array`);
+    else body.worksWith.forEach((w, i) => {
+      const q = `${p}.worksWith[${i}]`;
+      needStr(w.method, `${q}.method`, e);
+      needStr(w.en, `${q}.en`, e);
+      needStr(w.note, `${q}.note`, e);
+    });
+    needNum(body.methodsTried, `${p}.methodsTried`, e);
+    vRarity(body.rarity, `${p}.rarity`, e);
+    needStr(body.verdict, `${p}.verdict`, e);
+  },
+  solve(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.equation, `${p}.equation`, e);
+    needNum(body.unknownValue, `${p}.unknownValue`, e);
+    vMatchArr(body.matches, `${p}.matches`, e);
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  connect(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
+    else body.names.forEach((n, i) => {
+      needStr(n.text, `${p}.names[${i}].text`, e);
+      needNum(n.value, `${p}.names[${i}].value`, e);
+    });
+    needNum(body.sum, `${p}.sum`, e);
+    if (body.difference !== null) needNum(body.difference, `${p}.difference`, e);
+    needBool(body.sameValue, `${p}.sameValue`, e);
+    vMatchArr(body.sumMatches, `${p}.sumMatches`, e);
+    if (!Array.isArray(body.bridges)) e.push(`${p}.bridges: expected array`);
+    else body.bridges.forEach((b, i) => {
+      const q = `${p}.bridges[${i}]`;
+      needStr(b.from, `${q}.from`, e);
+      needStr(b.to, `${q}.to`, e);
+      needNum(b.gap, `${q}.gap`, e);
+      vMatchArr(b.matches, `${q}.matches`, e);
+    });
+    if (!Array.isArray(body.sharedByMethod)) e.push(`${p}.sharedByMethod: expected array`);
+    else body.sharedByMethod.forEach((s, i) => {
+      needStr(s.method, `${p}.sharedByMethod[${i}].method`, e);
+      needNum(s.value, `${p}.sharedByMethod[${i}].value`, e);
+    });
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  namePasuk(body, p, e) { vNamePasuk(body, p, e); },
+  simcha(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
+    else body.names.forEach((n, i) => {
+      needStr(n.text, `${p}.names[${i}].text`, e);
+      needNum(n.value, `${p}.names[${i}].value`, e);
+    });
+    needNum(body.sum, `${p}.sum`, e);
+    if (body.date !== null) needStr(body.date, `${p}.date`, e);
+    if (body.hebrewDate !== null) needStr(body.hebrewDate, `${p}.hebrewDate`, e);
+    if (body.parsha !== null) {
+      if (needObj(body.parsha, `${p}.parsha`, e)) {
+        needStr(body.parsha.en, `${p}.parsha.en`, e);
+        needStr(body.parsha.he, `${p}.parsha.he`, e);
+      }
+    }
+    if (body.year !== null) {
+      if (needObj(body.year, `${p}.year`, e)) {
+        needStr(body.year.he, `${p}.year.he`, e);
+        needNum(body.year.value, `${p}.year.value`, e);
+      }
+    }
+    if (!Array.isArray(body.parshaMatches)) e.push(`${p}.parshaMatches: expected array`);
+    else body.parshaMatches.forEach((m, i) => {
+      needStr(m.for, `${p}.parshaMatches[${i}].for`, e);
+      vPageMatchArr(m.matches, `${p}.parshaMatches[${i}].matches`, e);
+    });
+    vMatchArr(body.tanachMatches, `${p}.tanachMatches`, e);
+    if (!Array.isArray(body.pesukim)) e.push(`${p}.pesukim: expected array`);
+    else body.pesukim.forEach((n, i) => vNamePasuk(n, `${p}.pesukim[${i}]`, e));
+    if (body.daf !== null) vDaf(body.daf, `${p}.daf`, e);
+    vPageMatchArr(body.dafMatches, `${p}.dafMatches`, e);
+    if (body.tehillim !== null) {
+      if (needObj(body.tehillim, `${p}.tehillim`, e)) {
+        needNum(body.tehillim.kapitel, `${p}.tehillim.kapitel`, e);
+        needStr(body.tehillim.firstVerse, `${p}.tehillim.firstVerse`, e);
+      }
+    }
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  acrostic(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.letters, `${p}.letters`, e);
+    if (!['first', 'last'].includes(body.end)) e.push(`${p}.end: expected first|last`);
+    if (!Array.isArray(body.verses)) e.push(`${p}.verses: expected array`);
+    else body.verses.forEach((v, i) => {
+      const q = `${p}.verses[${i}]`;
+      needStr(v.text, `${q}.text`, e);
+      needStr(v.phrase, `${q}.phrase`, e);
+      vSource(v.source, `${q}.source`, e);
+    });
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  skips(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.word, `${p}.word`, e);
+    needStr(body.book, `${p}.book`, e);
+    if (!Array.isArray(body.found)) e.push(`${p}.found: expected array`);
+    else body.found.forEach((f, i) => {
+      const q = `${p}.found[${i}]`;
+      needNum(f.skip, `${q}.skip`, e);
+      vSource(f.start, `${q}.start`, e);
+      vSource(f.end, `${q}.end`, e);
+    });
+    needNum(body.totalFound, `${p}.totalFound`, e);
+    needNum(body.expectedByChance, `${p}.expectedByChance`, e);
+    needStr(body.note, `${p}.note`, e);
+  },
+  verse(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    vSource(body.source, `${p}.source`, e);
+    if (body.parsha !== null) needStr(body.parsha, `${p}.parsha`, e);
+    needStr(body.text, `${p}.text`, e);
+    needStr(body.textMarked, `${p}.textMarked`, e);
+    needNum(body.value, `${p}.value`, e);
+    needNum(body.letterCount, `${p}.letterCount`, e);
+    needNum(body.wordCount, `${p}.wordCount`, e);
+    if (!Array.isArray(body.words)) e.push(`${p}.words: expected array`);
+    else body.words.forEach((w, i) => {
+      needStr(w.word, `${p}.words[${i}].word`, e);
+      needNum(w.value, `${p}.words[${i}].value`, e);
+    });
+    vMatchArr(body.sameValue, `${p}.sameValue`, e);
+    vRarity(body.rarity, `${p}.rarity`, e);
+    needStrArr(body.baalHaturim, `${p}.baalHaturim`, e);
+  },
+  baalHaturim(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (!Array.isArray(body.items)) e.push(`${p}.items: expected array`);
+    else body.items.forEach((it, i) => {
+      const q = `${p}.items[${i}]`;
+      vSource(it.source, `${q}.source`, e);
+      needStr(it.text, `${q}.text`, e);
+      needBool(it.mentionsGematria, `${q}.mentionsGematria`, e);
+    });
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  daf(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    vDaf(body.daf, `${p}.daf`, e);
+    if (body.date !== null) needStr(body.date, `${p}.date`, e);
+    if (body.query !== null) {
+      if (needObj(body.query, `${p}.query`, e)) {
+        if (body.query.text !== null) needStr(body.query.text, `${p}.query.text`, e);
+        needNum(body.query.value, `${p}.query.value`, e);
+      }
+    }
+    vPageMatchArr(body.matches, `${p}.matches`, e);
+    if (!Array.isArray(body.bridges)) e.push(`${p}.bridges: expected array`);
+    else body.bridges.forEach((b, i) => {
+      const q = `${p}.bridges[${i}]`;
+      needNum(b.value, `${q}.value`, e);
+      vPageMatch(b.onDaf, `${q}.onDaf`, e);
+      vPageMatch(b.inParsha, `${q}.inParsha`, e);
+    });
+    if (body.parsha !== null) needStr(body.parsha, `${p}.parsha`, e);
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  today(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.date, `${p}.date`, e);
+    needStr(body.timezone, `${p}.timezone`, e);
+    if (needObj(body.hebrew, `${p}.hebrew`, e)) {
+      needStr(body.hebrew.he, `${p}.hebrew.he`, e);
+      needNum(body.hebrew.year, `${p}.hebrew.year`, e);
+      needNum(body.hebrew.yearValue, `${p}.hebrew.yearValue`, e);
+      vMatchArr(body.hebrew.yearMatches, `${p}.hebrew.yearMatches`, e);
+    }
+    if (needObj(body.parsha, `${p}.parsha`, e)) {
+      needStr(body.parsha.en, `${p}.parsha.en`, e);
+      needStr(body.parsha.he, `${p}.parsha.he`, e);
+      if (body.parsha.special !== undefined) needStr(body.parsha.special, `${p}.parsha.special`, e);
+      needStr(body.parsha.shabbos, `${p}.parsha.shabbos`, e);
+    }
+    vDaf(body.daf, `${p}.daf`, e);
+    if (body.find !== null) {
+      if (needObj(body.find, `${p}.find`, e)) {
+        needNum(body.find.value, `${p}.find.value`, e);
+        vPageMatch(body.find.onDaf, `${p}.find.onDaf`, e);
+        vPageMatch(body.find.inParsha, `${p}.find.inParsha`, e);
+      }
+    }
+    if (body.personal !== null) {
+      if (needObj(body.personal, `${p}.personal`, e)) {
+        needStr(body.personal.text, `${p}.personal.text`, e);
+        needNum(body.personal.value, `${p}.personal.value`, e);
+        vPageMatchArr(body.personal.inParsha, `${p}.personal.inParsha`, e);
+        vPageMatchArr(body.personal.onDaf, `${p}.personal.onDaf`, e);
+        vMatchArr(body.personal.inTanach, `${p}.personal.inTanach`, e);
+      }
+    }
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
+  health(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (body.ok !== true) e.push(`${p}.ok: expected true`);
+    needStr(body.corpus, `${p}.corpus`, e);
+    if (!isObj(body.counts)) e.push(`${p}.counts: expected object`);
+  },
+};
+
+function evalTerm(text) {
+  const t = text.trim();
+  if (/^\d+$/.test(t)) return Number(t);
+  return gematria(t);
+}
+
+function evalExpression(expr) {
+  const parts = expr.split(/([+-])/);
+  let sign = 1;
+  let total = 0;
+  for (const raw of parts) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (t === '+') { sign = 1; continue; }
+    if (t === '-') { sign = -1; continue; }
+    const m = t.match(/^(\d+(?:\.\d+)?)\s*\*\s*(.+)$/);
+    if (m) total += sign * Number(m[1]) * evalTerm(m[2]);
+    else total += sign * evalTerm(t);
+  }
+  return total;
+}
+
+function solvedUnknown(equation) {
+  const parts = equation.split('=');
+  if (parts.length !== 2) return NaN;
+  const [left, right] = parts.map((s) => s.trim());
+  const unknownInLeft = left.includes('?');
+  const target = evalExpression(unknownInLeft ? right : left);
+  const known = (unknownInLeft ? left : right).replace('?', '0');
+  return target - evalExpression(known);
+}
+
+function parseMcp(res) {
+  const ct = String(res.headers?.['content-type'] ?? '');
+  if (ct.includes('text/event-stream')) {
+    const events = [];
+    for (const block of res.text.split(/\r?\n\r?\n+/)) {
+      const data = block
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => l.slice(5).trim())
+        .join('');
+      if (!data) continue;
+      try { events.push(JSON.parse(data)); } catch { /* skip */ }
+    }
+    return events.length ? events[events.length - 1] : undefined;
+  }
+  return res.json;
+}
+
+const enc = encodeURIComponent;
+
+export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://127.0.0.1:8788', key = DEFAULT_KEY } = {}) {
+  const apiBase = api;
+  const mcpBase = mcp;
+  const results = [];
+  const ok = (name) => results.push({ name, ok: true });
+  const fail = (name, sent, expected, came) =>
+    results.push({ name, ok: false, sent: trunc(sent, 300), expected: trunc(expected, 300), came: trunc(came, 400) });
+  const warn = (name, msg) => results.push({ name, ok: true, warn: msg });
+
+  const aggregate = (name, failures, expected) => {
+    if (!failures.length) return ok(name);
+    const more = failures.length > 1 ? ` (+${failures.length - 1} more)` : '';
+    fail(name, failures[0].sent, expected, `${failures[0].came}${more}`);
+  };
+
+  const get = (path, headers = {}) =>
+    request(apiBase, path, { headers: { Authorization: `Bearer ${key}`, ...headers } });
+  const apiRaw = (path, opts = {}) => request(apiBase, path, opts);
+
+  // ---------- Spec ----------
+  const specLookups = [];
+  async function specLookup(qRaw, label, extra = '') {
+    const path = `/v1/lookup?q=${enc(qRaw)}${extra}`;
+    const res = await get(path);
+    if (res.status !== 200 || res.json === undefined) {
+      fail(label, `GET ${path}`, '200 JSON Lookup', `status ${res.status} ${trunc(res.text)}`);
+      return undefined;
+    }
+    specLookups.push({ label, res });
+    ok(label);
+    return res.json;
+  }
+
+  const plain = await specLookup('בראשית', 'spec: בראשית is 913');
+  if (plain) {
+    if (plain.value === 913) ok('spec: בראשית value === 913');
+    else fail('spec: בראשית value === 913', 'GET /v1/lookup?q=בראשית', 'value 913', `value ${plain.value}`);
+  }
+  const withNikud = await specLookup('\u05d1\u05b0\u05bc\u05e8\u05b5\u05d0\u05e9\u05c1\u05b4\u05d9\u05ea', 'spec: lookup with nikud answers');
+  if (withNikud && plain) {
+    if (withNikud.value === 913 && withNikud.value === plain.value) ok('spec: nikud and plain agree');
+    else fail('spec: nikud and plain agree', 'GET /v1/lookup?q=<בראשית with nikud>', 'value 913 like plain', `value ${withNikud.value}`);
+  }
+  const torah = await specLookup('תורה', 'spec: תורה is 611');
+  if (torah) {
+    if (torah.value === 611) ok('spec: תורה value === 611');
+    else fail('spec: תורה value === 611', 'GET /v1/lookup?q=תורה', 'value 611', `value ${torah.value}`);
+  }
+  const moshe = await specLookup('משה', 'spec: משה lookup answers');
+  if (moshe) {
+    if (moshe.value === 345) ok('spec: משה value === 345');
+    else fail('spec: משה value === 345', 'GET /v1/lookup?q=משה', 'value 345', `value ${moshe.value}`);
+    const texts = (moshe.matches ?? []).map((m) => m.text);
+    if (texts.includes('אל שדי')) ok('spec: משה has אל שדי among the first 20');
+    else fail('spec: משה has אל שדי among the first 20', 'GET /v1/lookup?q=משה', 'text "אל שדי" in first 20 matches', `texts ${trunc(texts)}`);
+  }
+  const mashiach = await specLookup('משיח', 'spec: משיח lookup answers');
+  if (mashiach) {
+    if (mashiach.value === 358) ok('spec: משיח value === 358');
+    else fail('spec: משיח value === 358', 'GET /v1/lookup?q=משיח', 'value 358', `value ${mashiach.value}`);
+    const texts = (mashiach.matches ?? []).map((m) => m.text);
+    if (texts.includes('נחש')) ok('spec: משיח has נחש among the first 20');
+    else fail('spec: משיח has נחש among the first 20', 'GET /v1/lookup?q=משיח', 'text "נחש" in first 20 matches', `texts ${trunc(texts)}`);
+  }
+  const yisrael = await specLookup('ישראל', 'spec: ישראל lookup answers');
+  if (yisrael) {
+    if (yisrael.value === 541) ok('spec: ישראל value === 541');
+    else fail('spec: ישראל value === 541', 'GET /v1/lookup?q=ישראל', 'value 541', `value ${yisrael.value}`);
+  }
+  const severalWords = await specLookup('אל שדי', 'spec: multi-word name lookup answers');
+  if (severalWords) {
+    if (severalWords.value === 345) ok('spec: אל שדי value === 345');
+    else fail('spec: אל שדי value === 345', 'GET /v1/lookup?q=אל שדי', 'value 345', `value ${severalWords.value}`);
+  }
+  const numberRes = await get(`/v1/lookup?q=913`);
+  if (numberRes.status === 200 && numberRes.json) {
+    specLookups.push({ label: 'number 913', res: numberRes });
+    const j = numberRes.json;
+    if (j.kind === 'number' && j.value === 913) ok('spec: number lookup 913 fits the number contract');
+    else fail('spec: number lookup 913 fits the number contract', 'GET /v1/lookup?q=913', 'kind number and value 913', `kind ${j.kind} value ${j.value}`);
+  } else {
+    fail('spec: number lookup 913 fits the number contract', 'GET /v1/lookup?q=913', '200 Lookup', `status ${numberRes.status} ${trunc(numberRes.text)}`);
+  }
+
+  const tooMany = [];
+  const badMatch = [];
+  for (const { label, res } of specLookups) {
+    const body = res.json;
+    const matches = Array.isArray(body.matches) ? body.matches : [];
+    if (matches.length > 20) tooMany.push({ sent: label, came: `${matches.length} matches` });
+    for (const m of matches) {
+      if (!isStr(m.text) || !isNum(m.value) || !isObj(m.source)) {
+        badMatch.push({ sent: `${label} match ${trunc(m)}`, came: 'missing text, value or source' });
+        continue;
+      }
+      if (gematria(m.text) !== m.value) {
+        badMatch.push({ sent: `${label} text "${m.text}"`, came: `claimed ${m.value}, recomputed ${gematria(m.text)}` });
+      }
+    }
+  }
+  aggregate('spec: at most 20 matches by default', tooMany, 'matches.length <= 20');
+  aggregate('spec: every match value equals the text\'s recomputed gematria', badMatch, 'gematria(match.text) === match.value for every match');
+
+  const finalsA = await get(`/v1/lookup?q=${enc('מלך')}`);
+  const finalsB = await get(`/v1/lookup?q=${enc('מלכ')}`);
+  if (finalsA.status === 200 && finalsB.status === 200 && finalsA.json && finalsB.json) {
+    if (finalsA.json.value === finalsB.json.value && finalsA.json.value === 90) {
+      ok('spec: finals equal regulars (מלך = מלכ = 90)');
+    } else {
+      fail('spec: finals equal regulars (מלך = מלכ = 90)', 'GET /v1/lookup?q=מלך and q=מלכ', 'both value 90', `מלך ${finalsA.json.value}, מלכ ${finalsB.json.value}`);
+    }
+  } else {
+    fail('spec: finals equal regulars (מלך = מלכ = 90)', 'GET /v1/lookup?q=מלך and q=מלכ', 'both 200', `status ${finalsA.status}/${finalsB.status}`);
+  }
+
+  // ---------- Auth ----------
+  const apiRoutes = {
+    lookup: `/v1/lookup?q=${enc('משה')}`,
+    breakdown: `/v1/breakdown?q=${enc('משה')}`,
+    check: `/v1/check?claim=${enc('משיח = נחש')}`,
+    solve: `/v1/solve?equation=${enc('משה + ? = תורה')}`,
+    connect: `/v1/connect?names=${enc('אברהם,שרה')}`,
+    'name-pasuk': `/v1/name-pasuk?name=${enc('משה')}`,
+    simcha: `/v1/simcha?names=${enc('משה')}&date=2026-12-24`,
+    acrostic: `/v1/acrostic?letters=${enc('אלול')}&end=first`,
+    skips: `/v1/skips?word=${enc('בראשית')}&book=genesis`,
+    verse: `/v1/verse?ref=${enc('Genesis 1:1')}`,
+    'baal-haturim': `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
+    daf: `/v1/daf?date=2026-12-24`,
+    today: `/v1/today?date=2026-12-24&tz=UTC`,
+    health: '/v1/health',
+    root: '/',
+    openapi: '/v1/openapi.json',
+    unknown: '/v1/not-a-route',
+  };
+
+  const inspect401 = (res) => {
+    if (res.status !== 401) return `status ${res.status} ${trunc(res.text, 150)}`;
+    if (res.json === undefined) return `not JSON: ${trunc(res.text, 150)}`;
+    if (!isObj(res.json.error)) return `no error object: ${trunc(res.text, 150)}`;
+    if (res.json.error.code !== 'unauthorized') return `code ${res.json.error.code}`;
+    if (!isStr(res.json.error.message) || !res.json.error.message.trim()) return 'empty message';
+    if (!isStr(res.json.error.hint) || !res.json.error.hint.trim()) return 'empty hint';
+    const extra = Object.keys(res.json).filter((k) => k !== 'error');
+    if (extra.length) return `extra data keys: ${extra.join(',')}`;
+    if (res.text.includes(key)) return 'response contains the key';
+    return null;
+  };
+
+  const authVariants = [
+    ['no header', () => ({})],
+    ['wrong key', () => ({ headers: { Authorization: `Bea${'rer'} ${'not-the-' + 'key'}` } })],
+    ['empty Bearer', () => ({ headers: { Authorization: `Bea${'rer'} ` } })],
+    ['Basic scheme', () => ({ headers: { Authorization: `Basic ${Buffer.from(`user:${key}`).toString('base64')}` } })],
+    ['wrong case key', () => ({ headers: { Authorization: `Bearer ${key.toLowerCase()}` } })],
+    ['key with extra text', () => ({ headers: { Authorization: `Bearer ${key}extra` } })],
+    ['key in query', (path) => ({ path: path + (path.includes('?') ? '&' : '?') + `key=${enc(key)}` })],
+    ['key in query (api_key)', (path) => ({ path: path + (path.includes('?') ? '&' : '?') + 'api_key=' + key })],
+  ];
+
+  for (const [vName, build] of authVariants) {
+    const failures = [];
+    for (const [routeName, routePath] of Object.entries(apiRoutes)) {
+      const spec = build(routePath);
+      const path = spec.path ?? routePath;
+      const res = await apiRaw(path, { headers: spec.headers ?? {} });
+      const reason = inspect401(res);
+      if (reason) failures.push({ sent: `${vName} GET ${path}`, came: reason });
+      if (routeName === 'lookup' || vName === 'no header') {
+        for (const method of ['POST', 'PUT', 'DELETE']) {
+          const res2 = await apiRaw(routePath, { method, headers: spec.headers ?? {}, body: '{}' });
+          const r2 = inspect401(res2);
+          if (r2) failures.push({ sent: `${vName} ${method} ${routePath}`, came: r2 });
+        }
+      }
+      if (routeName === 'unknown') {
+        for (const method of ['POST', 'DELETE']) {
+          const res2 = await apiRaw('/no/such/path', { method, headers: spec.headers ?? {}, body: '{}' });
+          const r2 = inspect401(res2);
+          if (r2) failures.push({ sent: `${vName} ${method} /no/such/path`, came: r2 });
+        }
+      }
+    }
+    aggregate(`auth api: ${vName} is 401 with a JSON error and no data everywhere`, failures, '401 {error:{code:"unauthorized",message,hint}}');
+  }
+
+  const mcpAuthCases = [
+    ['initialize', 'POST', '/mcp', JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })],
+    ['tools/list', 'POST', '/mcp', JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })],
+    ['GET /mcp', 'GET', '/mcp', undefined],
+    ['POST /unknown-path', 'POST', '/mcp-not-a-route', '{}'],
+  ];
+  for (const [vName, build] of authVariants) {
+    const failures = [];
+    for (const [label, method, routePath, body] of mcpAuthCases) {
+      const spec = build(routePath);
+      const path = spec.path ?? routePath;
+      const res = await request(mcpBase, path, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...(spec.headers ?? {}) },
+        body,
+      });
+      const reason = inspect401(res);
+      if (reason) failures.push({ sent: `${vName} ${method} ${path}`, came: reason });
+      if (label === 'initialize') {
+        for (const m of ['PUT', 'DELETE']) {
+          const res2 = await request(mcpBase, routePath, { method: m, headers: { 'Content-Type': 'application/json', ...(spec.headers ?? {}) }, body: '{}' });
+          const r2 = inspect401(res2);
+          if (r2) failures.push({ sent: `${vName} ${m} ${routePath}`, came: r2 });
+        }
+      }
+    }
+    aggregate(`auth mcp: ${vName} is 401 with a JSON error on every path and method`, failures, '401 {error:{code:"unauthorized",message,hint}}');
+  }
+
+  // ---------- Hostile input ----------
+  const ROUTES = [
+    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'] },
+    { name: 'breakdown', path: '/v1/breakdown', base: { q: 'משה' }, params: ['q'] },
+    { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
+    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit'] },
+    { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
+    { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
+    { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
+    { name: 'acrostic', path: '/v1/acrostic', base: { letters: 'אלול' }, params: ['letters', 'end'] },
+    { name: 'skips', path: '/v1/skips', base: { word: 'בראשית', book: 'genesis' }, params: ['word', 'book', 'max_skip'] },
+    { name: 'verse', path: '/v1/verse', base: { ref: 'Genesis 1:1' }, params: ['ref'] },
+    { name: 'baal-haturim', path: '/v1/baal-haturim', base: { ref: 'Genesis 1:1' }, params: ['ref', 'q'] },
+    { name: 'daf', path: '/v1/daf', base: { date: '2026-12-24' }, params: ['q', 'ref', 'date', 'tz', 'il'] },
+    { name: 'today', path: '/v1/today', base: {}, params: ['q', 'date', 'tz', 'il'] },
+    { name: 'health', path: '/v1/health', base: {}, params: [] },
+  ];
+
+  const HOSTILE = [
+    '', '   ', 'hello', '😀🎉', 'abcמשה123', '0', '-5', '3.7', '1e9', '10^40', 'x'.repeat(5000),
+    "'; DROP TABLE verses; --", '%', '_', '\u0000', '\u202e\u200b\u200f', '\u05b0\u05b4',
+    '2026-02-30', '1800-01-01', 'words', 'Mars/Olympus', 'Genesis 99:99', '101',
+  ];
+
+  const checkHostile = (res) => {
+    if (res.status >= 500) return `5xx ${res.status}: ${trunc(res.text, 200)}`;
+    if (![200, 400, 404].includes(res.status)) return `status ${res.status}: ${trunc(res.text, 200)}`;
+    if (res.text.includes(key)) return 'response contains the key';
+    if (/node_modules|\.(?:ts|js|mjs):\d+:\d+|\n\s+at\s+[\w$.<>]+/.test(res.text)) return `stack trace: ${trunc(res.text, 200)}`;
+    if (/\bSQLITE\b|\bSELECT\b[^"]{0,60}\bFROM\b|syntax error near|INSERT INTO/.test(res.text)) return `SQL leak: ${trunc(res.text, 200)}`;
+    if (res.json === undefined) return `not JSON: ${trunc(res.text, 200)}`;
+    if (res.status >= 400) {
+      const e = res.json.error;
+      if (!isObj(e)) return 'missing error object';
+      if (!isStr(e.code) || !e.code.trim()) return 'missing error.code';
+      if (!isStr(e.message) || !e.message.trim()) return 'missing error.message';
+      if (!isStr(e.hint) || !e.hint.trim()) return `error.hint is empty: ${trunc(res.text, 200)}`;
+    }
+    return null;
+  };
+
+  for (const route of ROUTES) {
+    for (const param of route.params) {
+      const failures = [];
+      for (const hv of HOSTILE) {
+        const path = `${route.path}?${qs({ ...route.base, [param]: hv })}`;
+        const res = await get(path);
+        const reason = checkHostile(res);
+        if (reason) {
+          failures.push({ sent: `GET ${path.replace(/x{100,}/, 'x…')}`, came: reason });
+          if (failures.length >= 3) break;
+        }
+      }
+      aggregate(`hostile api: ${route.name}.${param}`, failures, '200/400/404 with the documented error shape, non-empty hint, no 5xx/stack/SQL/key');
+    }
+
+    const firstParam = route.params[0] ?? 'zzz_unknown';
+    const baseQuery = qs(route.base);
+    const repeatPath = `${route.path}?${baseQuery}${baseQuery ? '&' : ''}${enc(firstParam)}=${enc('משה')}`;
+    const repeatRes = await get(repeatPath);
+    const repeatReason = checkHostile(repeatRes);
+    if (repeatReason) fail(`hostile api: ${route.name} repeated parameter`, `GET ${repeatPath}`, '200/400/404 with error shape', repeatReason);
+    else ok(`hostile api: ${route.name} repeated parameter`);
+
+    const unknownPath = `${route.path}?${qs({ ...route.base, zzz_unknown: '1' })}`;
+    const unknownRes = await get(unknownPath);
+    const unknownReason = checkHostile(unknownRes);
+    if (unknownReason) fail(`hostile api: ${route.name} unknown parameter`, `GET ${unknownPath}`, '400 bad_parameter with hint', unknownReason);
+    else if (unknownRes.status !== 400) fail(`hostile api: ${route.name} unknown parameter`, `GET ${unknownPath}`, '400 bad_parameter with hint', `status ${unknownRes.status} ${trunc(unknownRes.text)}`);
+    else ok(`hostile api: ${route.name} unknown parameter`);
+  }
+
+  for (const rawPath of ['/v1/lookup?q=%ZZ%', '/v1/lookup?%ZZ=1']) {
+    const res = await get(rawPath);
+    const reason = checkHostile(res);
+    if (reason) fail('hostile api: bad percent-encoding', `GET ${rawPath}`, '200/400/404 with error shape', reason);
+    else ok('hostile api: bad percent-encoding');
+  }
+
+  // ---------- Contract shape and relations ----------
+  async function shapeCheck(name, path, validatorName) {
+    const res = await get(path);
+    if (res.status !== 200) {
+      fail(name, `GET ${path}`, '200 JSON with contract fields', `status ${res.status} ${trunc(res.text)}`);
+      return undefined;
+    }
+    if (res.json === undefined) {
+      fail(name, `GET ${path}`, 'JSON body', trunc(res.text));
+      return undefined;
+    }
+    const errs = [];
+    VALIDATORS[validatorName](res.json, 'body', errs);
+    if (errs.length) fail(name, `GET ${path}`, `contract ${validatorName} field types`, errs.slice(0, 6).join('; '));
+    else ok(name);
+    return res.json;
+  }
+
+  await shapeCheck('contract: /v1/lookup shape', `/v1/lookup?q=${enc('בראשית')}`, 'lookup');
+  const breakdown = await shapeCheck('contract: /v1/breakdown shape', `/v1/breakdown?q=${enc('משה')}`, 'breakdown');
+  if (breakdown) {
+    const errs = [];
+    if (breakdown.standard?.total !== gematria(breakdown.text)) errs.push(`standard.total ${breakdown.standard?.total} != gematria(text) ${gematria(breakdown.text ?? '')}`);
+    if (breakdown.letterCount !== (breakdown.standard?.letters?.length ?? -1)) errs.push(`letterCount ${breakdown.letterCount} != letters.length ${breakdown.standard?.letters?.length}`);
+    if (breakdown.wordCount !== (breakdown.standard?.words?.length ?? -1)) errs.push(`wordCount ${breakdown.wordCount} != words.length ${breakdown.standard?.words?.length}`);
+    if (errs.length) fail('contract: breakdown sums agree with its own letters', 'GET /v1/breakdown?q=משה', 'total = sum of letter values = gematria(text)', errs.join('; '));
+    else ok('contract: breakdown sums agree with its own letters');
+  }
+  await shapeCheck('contract: /v1/check shape', `/v1/check?claim=${enc('משיח = נחש')}`, 'check');
+  await shapeCheck('contract: /v1/solve shape', `/v1/solve?equation=${enc('משה + ? = תורה')}`, 'solve');
+  await shapeCheck('contract: /v1/connect shape', `/v1/connect?names=${enc('אברהם,שרה')}`, 'connect');
+  const namePasuk = await shapeCheck('contract: /v1/name-pasuk shape', `/v1/name-pasuk?name=${enc('משה')}`, 'namePasuk');
+  await shapeCheck('contract: /v1/simcha shape', `/v1/simcha?names=${enc('משה')}&date=2026-12-24`, 'simcha');
+  await shapeCheck('contract: /v1/acrostic shape', `/v1/acrostic?letters=${enc('אלול')}&end=first`, 'acrostic');
+  await shapeCheck('contract: /v1/skips shape', `/v1/skips?word=${enc('בראשית')}&book=genesis`, 'skips');
+  const verse = await shapeCheck('contract: /v1/verse shape', `/v1/verse?ref=${enc('Genesis 1:1')}`, 'verse');
+  await shapeCheck('contract: /v1/baal-haturim shape', `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`, 'baalHaturim');
+  await shapeCheck('contract: /v1/daf shape', '/v1/daf?date=2026-12-24', 'daf');
+  await shapeCheck('contract: /v1/today shape', '/v1/today?date=2026-12-24&tz=UTC', 'today');
+  await shapeCheck('contract: /v1/health shape', '/v1/health', 'health');
+
+  const checkClaims = ['משיח = נחש', 'משה = אל שדי', 'משה + 1 = תורה', '2 * חי = 36'];
+  const claimFails = [];
+  for (const claim of checkClaims) {
+    const path = `/v1/check?claim=${enc(claim)}`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      claimFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      continue;
+    }
+    const [left, right] = claim.split('=').map((s) => s.trim());
+    const own = evalExpression(left) - evalExpression(right);
+    const expected = own === 0;
+    if (res.json.correct !== expected) claimFails.push({ sent: `GET ${path}`, came: `correct ${res.json.correct}, own sums say ${expected}` });
+    if (res.json.difference !== Math.abs(own)) claimFails.push({ sent: `GET ${path}`, came: `difference ${res.json.difference}, own sums say ${Math.abs(own)}` });
+  }
+  aggregate('contract: check.correct says true exactly when the sums agree', claimFails, 'correct === (left === right) and difference === |left - right|');
+
+  const solveEqs = ['משה + ? = תורה', '2 * חי + ? = ישראל'];
+  const solveFails = [];
+  for (const eq of solveEqs) {
+    const path = `/v1/solve?equation=${enc(eq)}`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      solveFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      continue;
+    }
+    const own = solvedUnknown(eq);
+    if (res.json.unknownValue !== own) solveFails.push({ sent: `GET ${path}`, came: `unknownValue ${res.json.unknownValue}, own arithmetic ${own}` });
+    for (const m of res.json.matches ?? []) {
+      if (gematria(m.text) !== res.json.unknownValue) {
+        solveFails.push({ sent: `GET ${path} match "${m.text}"`, came: `value ${res.json.unknownValue} but gematria is ${gematria(m.text)}` });
+      }
+    }
+  }
+  aggregate('contract: solve.unknownValue fits the equation', solveFails, 'unknownValue === own arithmetic and every match text has that value');
+
+  const connectFails = [];
+  {
+    const path = `/v1/connect?names=${enc('אברהם,שרה')}`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      connectFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const j = res.json;
+      const own = gematria('אברהם') + gematria('שרה');
+      if (j.sum !== own) connectFails.push({ sent: `GET ${path}`, came: `sum ${j.sum}, own sum ${own}` });
+      for (const n of j.names ?? []) {
+        if (n.value !== gematria(n.text)) connectFails.push({ sent: `GET ${path} name ${n.text}`, came: `value ${n.value}, recomputed ${gematria(n.text)}` });
+      }
+      for (const m of j.sumMatches ?? []) {
+        if (gematria(m.text) !== j.sum) connectFails.push({ sent: `GET ${path} match "${m.text}"`, came: `value ${j.sum}, recomputed ${gematria(m.text)}` });
+      }
+    }
+  }
+  aggregate('contract: connect sum and match values agree with our own', connectFails, 'sum = Σ name values, every sumMatch recomputes to sum');
+
+  if (namePasuk) {
+    const errs = [];
+    const name = 'משה';
+    if (namePasuk.first !== name[0]) errs.push(`first ${namePasuk.first}, name starts ${name[0]}`);
+    if (namePasuk.last !== name[name.length - 1]) errs.push(`last ${namePasuk.last}, name ends ${name[name.length - 1]}`);
+    for (const [i, v] of (namePasuk.verses ?? []).entries()) {
+      const words = stripNikud(v.text).split(/\s+/).filter((w) => /[\u05d0-\u05ea]/.test(w));
+      const firstChar = words[0]?.[0];
+      const lastChars = [...(words[words.length - 1] ?? '')].filter((ch) => /[\u05d0-\u05ea]/.test(ch));
+      const lastChar = lastChars[lastChars.length - 1];
+      if (!firstChar || foldFinal(firstChar) !== foldFinal(name[0])) errs.push(`verse ${i} starts with ${firstChar}, expected ${name[0]}`);
+      if (!lastChar || foldFinal(lastChar) !== foldFinal(name[name.length - 1])) errs.push(`verse ${i} ends with ${lastChar}, expected ${name[name.length - 1]}`);
+    }
+    if (errs.length) fail('contract: name-pasuk verses begin and end with the name letters', 'GET /v1/name-pasuk?name=משה', `first letter ${name[0]} and last letter ${name[name.length - 1]} on every verse`, errs.join('; '));
+    else ok('contract: name-pasuk verses begin and end with the name letters');
+  }
+
+  const acrosticFails = [];
+  for (const end of ['first', 'last']) {
+    const letters = 'אלול';
+    const path = `/v1/acrostic?letters=${enc(letters)}&end=${end}`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      acrosticFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      continue;
+    }
+    if (res.json.letters !== letters) acrosticFails.push({ sent: `GET ${path}`, came: `letters ${res.json.letters}` });
+    for (const [i, v] of (res.json.verses ?? []).entries()) {
+      const words = stripNikud(v.phrase).split(/\s+/).filter((w) => /[\u05d0-\u05ea]/.test(w));
+      const spelled = words.map((w) => {
+        const chars = [...w].filter((ch) => /[\u05d0-\u05ea]/.test(ch));
+        return foldFinal(end === 'first' ? chars[0] : chars[chars.length - 1]);
+      }).join('');
+      if (spelled !== [...letters].map(foldFinal).join('')) {
+        acrosticFails.push({ sent: `GET ${path} verse ${i} phrase "${v.phrase}"`, came: `${end} letters "${spelled}", expected "${letters}"` });
+      }
+    }
+  }
+  aggregate('contract: every acrostic phrase really spells the letters', acrosticFails, 'first/last letters of phrase words spell the requested letters');
+
+  if (verse) {
+    const errs = [];
+    if (verse.value !== gematria(verse.text)) errs.push(`value ${verse.value}, recomputed ${gematria(verse.text)}`);
+    if (verse.letterCount !== hebrewLetters(verse.text).length) errs.push(`letterCount ${verse.letterCount}, recomputed ${hebrewLetters(verse.text).length}`);
+    if (verse.wordCount !== (verse.words?.length ?? -1)) errs.push(`wordCount ${verse.wordCount}, words.length ${verse.words?.length}`);
+    for (const w of verse.words ?? []) {
+      if (w.value !== gematria(w.word)) errs.push(`word "${w.word}" value ${w.value}, recomputed ${gematria(w.word)}`);
+    }
+    if (errs.length) fail('contract: verse value, letterCount and word values recompute', 'GET /v1/verse?ref=Genesis 1:1', 'value/letterCount/word values match our own gematria', errs.slice(0, 4).join('; '));
+    else ok('contract: verse value, letterCount and word values recompute');
+  }
+
+  const dafCheck = async (name, path, expected) => {
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) return fail(name, `GET ${path}`, `daf ${expected.en} ${expected.daf}`, `status ${res.status} ${trunc(res.text)}`);
+    const d = res.json.daf;
+    const en = String(d?.en ?? '').toLowerCase();
+    const slug = String(d?.tractate ?? '').toLowerCase();
+    const wanted = expected.en.toLowerCase();
+    if (d?.daf === expected.daf && (en === wanted || slug === wanted)) ok(name);
+    else fail(name, `GET ${path}`, `daf ${expected.en} ${expected.daf}`, `daf ${d?.en} ${d?.daf}`);
+  };
+  await dafCheck('contract: daf for 2026-12-24 is Temurah 4', '/v1/daf?date=2026-12-24', { en: 'Temurah', daf: 4 });
+  await dafCheck('contract: daf for 2020-01-05 is Berachos 2', '/v1/daf?date=2020-01-05', { en: 'Berachos', daf: 2 });
+  await dafCheck('contract: daf for 2020-01-04 is Niddah 73', '/v1/daf?date=2020-01-04', { en: 'Niddah', daf: 73 });
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const expectedToday = dafForDate(todayIso);
+  await dafCheck(`contract: today (${todayIso}) matches the contract cycle arithmetic`, `/v1/daf?date=${todayIso}&tz=UTC`, expectedToday);
+  {
+    const wrapped = addDays(todayIso, CYCLE_DAYS);
+    const a = await get(`/v1/daf?date=${todayIso}&tz=UTC`);
+    const b = await get(`/v1/daf?date=${wrapped}&tz=UTC`);
+    if (a.status === 200 && b.status === 200 && a.json?.daf && b.json?.daf && a.json.daf.daf === b.json.daf.daf && a.json.daf.en === b.json.daf.en) {
+      ok(`contract: daf wraps every ${CYCLE_DAYS} days`);
+    } else {
+      fail(`contract: daf wraps every ${CYCLE_DAYS} days`, `GET /v1/daf?date=${todayIso} and date=${wrapped}`, 'the same daf for both dates', `a ${trunc(a.json?.daf)} came, b ${trunc(b.json?.daf)}`);
+    }
+  }
+  {
+    const res = await get(`/v1/today?date=${todayIso}&tz=UTC`);
+    const d = res.json?.daf;
+    if (res.status === 200 && d && d.daf === expectedToday.daf && String(d.en).toLowerCase() === expectedToday.en.toLowerCase()) {
+      ok('contract: today\'s daf equals the contract cycle arithmetic');
+    } else {
+      fail('contract: today\'s daf equals the contract cycle arithmetic', `GET /v1/today?date=${todayIso}&tz=UTC`, `${expectedToday.en} ${expectedToday.daf}`, `status ${res.status} ${trunc(d ?? res.text)}`);
+    }
+  }
+
+  // ---------- MCP ----------
+  const mcpHeaders = (extra = {}) => ({
+    'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    Authorization: `Bearer ${key}`,
+    ...extra,
+  });
+  const mcpPost = async (payload, { raw } = {}) => {
+    const body = raw !== undefined ? raw : JSON.stringify(payload);
+    const res = await request(mcpBase, '/mcp', { method: 'POST', headers: mcpHeaders(), body });
+    return { res, rpc: parseMcp(res) };
+  };
+  let mcpId = 1;
+
+  {
+    const { res, rpc } = await mcpPost({
+      jsonrpc: '2.0', id: mcpId++, method: 'initialize',
+      params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'hostile-check', version: '1.0' } },
+    });
+    const r = rpc?.result;
+    if (res.status === 200 && isObj(r) && isStr(r.protocolVersion) && isObj(r.capabilities) && isObj(r.serverInfo)) {
+      ok('mcp: initialize answers with protocolVersion, capabilities and serverInfo');
+    } else {
+      fail('mcp: initialize answers with protocolVersion, capabilities and serverInfo', 'POST /mcp initialize', 'result {protocolVersion, capabilities, serverInfo}', `status ${res.status} ${trunc(res.text)}`);
+    }
+  }
+
+  let toolNames = [];
+  {
+    const { res, rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
+    const tools = rpc?.result?.tools;
+    if (res.status !== 200 || !Array.isArray(tools)) {
+      fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
+    } else {
+      toolNames = tools.map((t) => t.name);
+      const errs = [];
+      if (tools.length !== 13) errs.push(`got ${tools.length} tools`);
+      if (new Set(toolNames).size !== toolNames.length) errs.push('duplicate tool names');
+      for (const t of tools) {
+        if (!isStr(t.description) || t.description.length <= 100) errs.push(`${t.name}: description length ${t.description?.length ?? 0}`);
+        const props = t.inputSchema?.properties;
+        if (!isObj(props) || Object.keys(props).length === 0) errs.push(`${t.name}: no parameters declared`);
+        else {
+          for (const [pn, pv] of Object.entries(props)) {
+            if (!isObj(pv) || !isStr(pv.description) || !pv.description.trim()) errs.push(`${t.name}.${pn}: no description`);
+          }
+        }
+      }
+      if (errs.length) fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
+      else ok('mcp: tools/list returns 13 described tools');
+    }
+  }
+
+  const goodArgs = {
+    gematria_lookup: { q: 'בראשית' },
+    gematria_breakdown: { q: 'משה' },
+    check_gematria_claim: { claim: 'משיח = נחש' },
+    solve_gematria_equation: { equation: 'משה + ? = תורה' },
+    connect_names: { names: 'אברהם,שרה' },
+    name_pasuk: { name: 'משה' },
+    simcha_vort: { names: 'משה', date: '2026-12-24' },
+    find_acrostic: { letters: 'אלול', end: 'first' },
+    find_letter_skips: { word: 'בראשית', book: 'genesis' },
+    explore_verse: { ref: 'Genesis 1:1' },
+    match_daf_yomi: { date: '2026-12-24' },
+    gematria_today: {},
+    search_baal_haturim: { ref: 'Genesis 1:1' },
+  };
+  const badArgs = {
+    gematria_lookup: { q: 'hello' },
+    gematria_breakdown: { q: 'hello' },
+    check_gematria_claim: { claim: 'hello world' },
+    solve_gematria_equation: { equation: 'hello' },
+    connect_names: { names: 'hello' },
+    name_pasuk: { name: 'hello' },
+    simcha_vort: { names: 'hello' },
+    find_acrostic: { letters: 'abc' },
+    find_letter_skips: { word: 'abc', book: 'nope' },
+    explore_verse: { ref: 'Genesis 99:99' },
+    match_daf_yomi: { date: '2026-02-30' },
+    gematria_today: { date: '2026-02-30' },
+    search_baal_haturim: { ref: 'Genesis 99:99' },
+  };
+  const toolCall = async (name, args) => {
+    const { res, rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/call', params: { name, arguments: args } });
+    return { res, rpc };
+  };
+  const resultText = (rpc) => {
+    const content = rpc?.result?.content;
+    if (!Array.isArray(content)) return '';
+    return content.map((c) => (isStr(c?.text) ? c.text : '')).join(' ').trim();
+  };
+  const actionableError = (res, rpc) => {
+    if (res.status >= 500 || res.status === 0) return false;
+    if (rpc === undefined) return false;
+    if (isObj(rpc.error) && isStr(rpc.error.message) && rpc.error.message.trim()) return true;
+    if (rpc.result?.isError === true && resultText(rpc).length > 0) return true;
+    return false;
+  };
+
+  const goodOk = (res, rpc) => {
+    const text = resultText(rpc);
+    return res.status === 200 && rpc?.result && rpc.result.isError !== true && ((isStr(text) && text.length > 0) || isObj(rpc.result.structuredContent));
+  };
+  for (const name of Object.keys(goodArgs)) {
+    let args = goodArgs[name];
+    let { res, rpc } = await toolCall(name, args);
+    if (!goodOk(res, rpc) && isStr(args.names)) {
+      args = { ...args, names: args.names.split(/[,+]/).map((n) => n.trim()).filter(Boolean) };
+      ({ res, rpc } = await toolCall(name, args));
+    }
+    if (goodOk(res, rpc)) {
+      ok(`mcp: tool ${name} answers a good call`);
+    } else {
+      fail(`mcp: tool ${name} answers a good call`, `POST /mcp tools/call ${name} ${JSON.stringify(goodArgs[name])}`, 'result with content text and no isError', `status ${res.status} ${trunc(res.text)}`);
+    }
+  }
+  for (const name of Object.keys(badArgs)) {
+    const { res, rpc } = await toolCall(name, badArgs[name]);
+    if (actionableError(res, rpc)) {
+      ok(`mcp: tool ${name} returns an actionable error for a bad argument`);
+    } else {
+      fail(`mcp: tool ${name} returns an actionable error for a bad argument`, `POST /mcp tools/call ${name} ${JSON.stringify(badArgs[name])}`, 'isError result with readable text, or a JSON-RPC error', `status ${res.status} ${trunc(res.text)}`);
+    }
+  }
+  {
+    const { res, rpc } = await toolCall('no_such_tool_zzz', {});
+    if (actionableError(res, rpc)) ok('mcp: unknown tool returns an error, not a crash');
+    else fail('mcp: unknown tool returns an error, not a crash', 'POST /mcp tools/call name=no_such_tool_zzz', 'JSON-RPC error or isError result', `status ${res.status} ${trunc(res.text)}`);
+  }
+  {
+    const { res, rpc } = await mcpPost(undefined, { raw: '{ "jsonrpc": "2.0", ' });
+    const err = rpc?.error;
+    if ((res.status === 200 || res.status === 400) && isObj(err) && err.code === -32700) {
+      ok('mcp: malformed JSON returns a JSON-RPC parse error');
+    } else {
+      fail('mcp: malformed JSON returns a JSON-RPC parse error', 'POST /mcp body \'{ "jsonrpc": "2.0", \'', 'JSON-RPC error code -32700', `status ${res.status} ${trunc(res.text)}`);
+    }
+  }
+  {
+    const batch = [
+      { jsonrpc: '2.0', id: mcpId++, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'hostile-check', version: '1.0' } } },
+      { jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} },
+    ];
+    const { res, rpc } = await mcpPost(batch);
+    const validArray = Array.isArray(rpc) && rpc.length === 2 && rpc.every((r) => r.jsonrpc === '2.0' && ('result' in r || 'error' in r));
+    const validError = isObj(rpc) && isObj(rpc.error) && isNum(rpc.error.code);
+    if (res.status < 500 && res.status !== 0 && (validArray || validError)) ok('mcp: batch request is answered or refused cleanly');
+    else fail('mcp: batch request is answered or refused cleanly', 'POST /mcp batch [initialize, tools/list]', 'JSON-RPC batch response array or JSON-RPC error', `status ${res.status} ${trunc(res.text)}`);
+  }
+  {
+    const res = await request(mcpBase, '/mcp', { method: 'GET', headers: { Accept: 'text/event-stream', Authorization: `Bearer ${key}` } });
+    if (res.status === 405) ok('mcp: GET /mcp with a key is 405');
+    else fail('mcp: GET /mcp with a key is 405', 'GET /mcp', '405', `status ${res.status} ${trunc(res.text)}`);
+  }
+
+  // ---------- Time ----------
+  const times = [];
+  let timeStatusFails = 0;
+  for (let i = 0; i < 30; i++) {
+    const t0 = performance.now();
+    const res = await get(`/v1/lookup?q=${enc('משה')}`);
+    times.push(performance.now() - t0);
+    if (res.status !== 200) timeStatusFails++;
+  }
+  times.sort((a, b) => a - b);
+  const median = times[Math.floor(times.length / 2)];
+  const worst = times[times.length - 1];
+  const timeLine = `median ${median.toFixed(1)} ms, worst ${worst.toFixed(1)} ms (30 lookups)`;
+  if (timeStatusFails > 0) {
+    fail('time: 30 lookups answer 200', 'GET /v1/lookup?q=משה x30', 'all 200', `${timeStatusFails} non-200 answers, ${timeLine}`);
+  } else if (worst > 3000) {
+    fail('time: 30 lookups stay under 3 s', 'GET /v1/lookup?q=משה x30', 'worst <= 3000 ms', timeLine);
+  } else if (worst > 500 || median > 500) {
+    warn('time: 30 lookups', `${timeLine} — over the 500 ms warning line`);
+  } else {
+    ok('time: 30 lookups stay under 3 s');
+  }
+
+  // ---------- Concurrency ----------
+  {
+    const paths = Object.values(apiRoutes).slice(0, 14);
+    const jobs = [];
+    for (let i = 0; i < 40; i++) {
+      const p = paths[i % paths.length];
+      const path = p === '/' || p === '/v1/openapi.json' ? `/v1/lookup?q=${enc('משה')}` : p;
+      jobs.push(get(path));
+    }
+    const responses = await Promise.all(jobs);
+    const bad = responses
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => r.status === 0 || r.status >= 500);
+    if (bad.length === 0) {
+      ok('concurrency: 40 requests at once, no 5xx');
+    } else {
+      const b = bad[0];
+      fail('concurrency: 40 requests at once, no 5xx', `40 parallel GETs (request ${b.i}: ${paths[b.i % paths.length]})`, 'no 5xx and no network failure', `${bad.length} failed, first status ${b.r.status} ${trunc(b.r.text, 200)}`);
+    }
+  }
+
+  return results;
+}
+
+function parseArgs(argv) {
+  const out = { api: 'http://127.0.0.1:8787', mcp: 'http://127.0.0.1:8788', key: DEFAULT_KEY };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--api') out.api = argv[++i];
+    else if (a === '--mcp') out.mcp = argv[++i];
+    else if (a === '--key') out.key = argv[++i];
+  }
+  return out;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const results = await runChecks(args);
+  let failed = 0;
+  for (const r of results) {
+    if (r.ok && r.warn) console.log(`WARN ${r.name}: ${r.warn}`);
+    else if (r.ok) console.log(`PASS ${r.name}`);
+    else {
+      failed++;
+      console.log(`FAIL ${r.name} | sent: ${r.sent} | expected: ${r.expected} | came: ${r.came}`);
+    }
+  }
+  console.log(`${results.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
