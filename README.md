@@ -1,0 +1,187 @@
+# Parperaos (פרפראות)
+
+> תקופות וגימטריאות, פרפראות לחכמה. (Avos 3:18)
+
+The gematria of every pasuk in Tanach, and of every phrase of one to three words, in a database; a REST API over it; and a remote MCP server that lets Claude use it. MCON 368 homework.
+
+| | |
+|---|---|
+| MCP server | `https://gematria-mcp.siachshai.online/mcp` |
+| REST API | `https://gematria-api.siachshai.online` |
+| Playground | <https://gematria.siachshai.online> |
+| Key | `Authorization: Bearer MCON_368`, on the API and on the MCP server |
+
+```
+Claude ──MCP, with the key──> gematria-mcp ──HTTPS, with the key──> gematria-api ──> D1 database
+```
+
+The MCP server knows only the API's address and the key. It never touches the database.
+
+## Try it
+
+```sh
+curl -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/v1/lookup?q=345"
+curl -G -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=משה"
+```
+
+In Claude: Settings → Connectors → Add custom connector, give it the MCP address above, choose the API key sign-in, and enter `MCON_368` as the bearer key. Then ask:
+
+- What is the gematria of משה, and what else in Tanach has it?
+- I heard that משיח equals נחש. Is that right, and how special is it?
+- I need a vort for a bar mitzvah on 2026-03-14. His name is חיים.
+- Is there anything for my name on today's daf?
+
+## The text
+
+Tanach is **Miqra according to the Masorah** (מקרא על פי המסורה), CC-BY-SA, from Sefaria. It was chosen because it carries the teamim, and the ranking below uses them.
+
+- Nikud, teamim and punctuation are stripped. Final letters count as their regular forms. A maqaf separates words.
+- The text indexed is the ksiv. The kri is indexed as well, and each of its rows is marked `reading: "kri"`.
+- Where the edition notes a Sefard/Ashkenaz spelling, that is the one used. The Torah then has exactly 304,805 letters, book by book, and the build stops if it does not.
+
+The other texts are used only by the Part 4 tools:
+
+| Text | Edition | Licence |
+|---|---|---|
+| Bavli | William Davidson Edition, vocalized | CC-BY-NC |
+| Yerushalmi Shekalim | Guggenheimer | CC-BY |
+| Mishnah Kinnim and Middos | Torat Emet 357 | CC-BY-NC |
+| Kitzur Baal HaTurim | On Your Way | Public domain |
+
+The CC-BY-NC texts may not be used commercially.
+
+## The index
+
+The database has **949,682** rows, covering 23,204 pesukim and 305,449 words:
+
+| Rows | Ksiv | Kri |
+|---|---:|---:|
+| Whole pesukim | 23,204 | 934 |
+| One word | 305,449 | 1,036 |
+| Two words | 282,245 | 1,928 |
+| Three words | 258,899 | 2,606 |
+| Four words (units only) | 41,758 | 541 |
+| Five words (units only) | 30,587 | 495 |
+
+Every row holds the Hebrew text, its gematria, and its source (book, chapter, verse). Besides the pesukim and the one-, two- and three-word phrases, there are four- and five-word phrases where the trop reads them as one unit.
+
+The rows were checked by a second program, `scripts/recount.py`. It is written in another language, by a worker who had not seen the first program, and it rebuilds every row from the source text and compares.
+
+## Ranking rule
+
+A value can have hundreds of matches, and the API returns the top 20. They are chosen like this:
+
+1. **A phrase is listed once.** If it occurs many times, it appears with its count and its first source. The repeats are stored, but ranked last.
+2. **Whole pesukim come first**, five at most.
+3. **Then phrases that are a unit.** The teamim are punctuation: they show where a pasuk pauses. A phrase that starts after a pause and ends on one is a thought; the rest are cut from the middle of one, so they come later.
+4. **Lengths take turns**, longest first: five words, four, three, two, one, and round again. No one length fills the page.
+5. **Within a length, more occurrences first**, then the order of Tanach. An occurrence is a place where the phrase stands, ksiv and kri counted together.
+
+The rank is worked out when the index is built, so a lookup is a short read from the start of the list.
+
+## REST API
+
+All `GET`. Every request needs the key; without it the answer is 401, even for a path that does not exist. The one exception is a browser's `OPTIONS` preflight, which cannot carry a key: it gets an empty 204.
+
+| Path | Answers |
+|---|---|
+| `/v1/lookup?q=` | a number, word or name → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit` |
+| `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
+| `/v1/check?claim=` | is `משיח = נחש` true? |
+| `/v1/solve?equation=` | `משה + ? = תורה` |
+| `/v1/connect?names=` | what links two to five names |
+| `/v1/name-pasuk?name=` | pesukim for a name |
+| `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
+| `/v1/acrostic?letters=` | roshei teivos, or sofei teivos with `end=last` |
+| `/v1/skips?word=&book=` | letter skips. Optional: `max_skip` |
+| `/v1/verse?ref=` | one pasuk in depth |
+| `/v1/daf?q=` | today's daf, or the daf of a `date` or a `ref` |
+| `/v1/today` | Hebrew date, parsha, daf and a find. Optional: `q`, `date`, `tz`, `il` |
+| `/v1/baal-haturim` | by `ref` or `q` |
+| `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
+
+Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request. `q=Moshe` gets a 400 which asks for the name in Hebrew letters.
+
+## MCP tools
+
+| Tool | What it does |
+|---|---|
+| `gematria_lookup` | The value of a word or name and its top matches in Tanach, or the top matches for a number |
+| `gematria_breakdown` | The arithmetic letter by letter, in every method |
+| `check_gematria_claim` | Whether a gematria is right; if not, by how much it is off or which method makes it work; and how rare it is |
+| `solve_gematria_equation` | The Tanach phrases that fill the `?` in an equation |
+| `connect_names` | What links two to five names: shared values, phrases worth their sum, words that bridge the gap |
+| `name_pasuk` | Pesukim that begin and end with the letters of a name, as said after Shemoneh Esrei |
+| `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
+| `find_acrostic` | Roshei and sofei teivos, such as אלול in אני לדודי ודודי לי |
+| `find_letter_skips` | Letter skips in one book, with the number to expect from chance alone |
+| `explore_verse` | One pasuk: its value word by word, its matches, and the Kitzur Baal HaTurim on it |
+| `match_daf_yomi` | A name, word or number on today's daf, or any daf |
+| `gematria_today` | The Hebrew date, parsha, daf and year, with one find for the day |
+| `search_baal_haturim` | What the Kitzur Baal HaTurim says, by pasuk, word or number |
+
+There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool is read-only.
+
+## What was added, and why
+
+- **Checking a vort** (`check_gematria_claim`, `gematria_breakdown`). People mostly meet gematria as a claim someone else made. The useful question is whether it is right.
+- **Rarity.** Nearly any two words can be matched somehow. Each answer says how common the value is, and a claim says how many methods were tried, so an ordinary match is not dressed up as a wonder. Letter skips come with the number chance would give.
+- **Eleven methods**: standard, gadol, katan, siduri, kolel, im ha-osiyos, milui, atbash, albam, boneh and perati. Standard is the default, and an answer in any other method names it.
+- **Names and simchos** (`connect_names`, `name_pasuk`, `simcha_vort`). This is what people want gematria for: a wedding, a bar mitzvah, a bris.
+- **Daf yomi, parsha and today** (`match_daf_yomi`, `gematria_today`). There is something new every day, and it ties to what people are learning.
+- **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
+- **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
+- **Filters** on the lookup: book, section, parsha and number of words.
+- **A playground** for people without Claude.
+
+Known limits: Kinnim and Middos have no daf marks in this text, so those seven dapim answer with a whole perek and `approximate: true`. Dates follow the civil day; the Hebrew date changes at nightfall. For methods other than standard, the index keeps the first 40 phrases for each value.
+
+## Code
+
+```
+packages/core     letters, methods, ranking, calendar; no input or output
+packages/ingest   source text -> index -> SQL
+packages/stores   the database, behind one interface: D1, SQLite or libSQL (Turso)
+packages/engines  the logic behind each endpoint
+apps/api          REST API (Hono), for Cloudflare Workers or Node
+apps/mcp          MCP server, stateless Streamable HTTP
+apps/site         playground
+scripts           the recount, and a checker for the live servers
+```
+
+`DESIGN.md` has the reasons behind the design.
+
+### Run it locally
+
+```sh
+npm install
+npx vitest run packages/core packages/stores packages/engines apps   # these use a small built-in index
+
+# API on the built-in sample index (use data/parperaos.sqlite after a full build)
+PARPERAOS_DB=packages/ingest/fixtures/fixture.sqlite STORE=sqlite API_KEY=MCON_368 PORT=8791 npx tsx apps/api/src/node.ts
+
+# MCP server, in a second terminal
+API_BASE_URL=http://127.0.0.1:8791 API_KEY=MCON_368 PORT=8792 npx tsx apps/mcp/src/index.ts
+```
+
+A full build needs the source texts, as `segments.jsonl` files in the folder `PARPERAOS_CORPUS` points to:
+
+```sh
+npm run ingest                                  # data/parperaos.sqlite
+npx tsx packages/ingest/src/export.ts           # data/sql/*.sql
+npx vitest run packages/ingest                  # these tests read the source texts too
+python3 scripts/recount.py data/parperaos.sqlite --corpus DIR/works
+```
+
+### Deploy
+
+```sh
+npx wrangler d1 create parperaos                # put its id in apps/api/wrangler.toml
+cd apps/api
+for f in ../../data/sql/*.sql; do npx wrangler d1 execute parperaos --remote --yes --file "$f"; done
+npx wrangler secret put API_KEY && npx wrangler deploy
+cd ../mcp  && npx wrangler secret put API_KEY && npx wrangler deploy
+cd ../site && npx wrangler deploy
+
+node scripts/live/check.mjs --api https://gematria-api.siachshai.online --mcp https://gematria-mcp.siachshai.online --key MCON_368
+```
