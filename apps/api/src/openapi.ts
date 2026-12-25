@@ -79,14 +79,14 @@ export const OPENAPI = {
         operationId: 'lookup',
         parameters: [
           param('q', 'A number, a Hebrew word or a name.', { type: 'string' }, true),
-          param('book', 'Slug of a book, for example genesis.', { type: 'string' }),
+          param('book', 'Book name, alias or slug, for example genesis, Genesis or Bereshit.', { type: 'string' }),
           param('section', 'One part of Tanach.', { type: 'string', enum: ['torah', 'neviim', 'ksuvim'] }),
-          param('parsha', 'Slug of a parsha, for example bereshit.', { type: 'string' }),
+          param('parsha', 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.', { type: 'string' }),
           param('words', 'Only phrases of this many words.', { type: 'integer', minimum: 1, maximum: 5 }),
           param('method', 'Gematria method, default standard.', { type: 'string' }),
           param('limit', 'How many matches to return, default 20.', { type: 'integer', minimum: 1, maximum: 100 }),
         ],
-        responses: { '200': jsonResponse('The value, its matches and how rare the value is.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The value, its matches and how rare the value is; rarity is null for methods other than standard.'), ...COMMON_RESPONSES },
       },
     },
     '/v1/breakdown': {
@@ -143,7 +143,7 @@ export const OPENAPI = {
         parameters: [
           param('names', 'One to five names, separated by commas or +.', { type: 'string' }, true),
           param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
-          param('parsha', 'Slug of a parsha, instead of the date.', { type: 'string' }),
+          param('parsha', 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.', { type: 'string' }),
           param('occasion', 'What is being celebrated.', {
             type: 'string',
             enum: ['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'],
@@ -171,7 +171,7 @@ export const OPENAPI = {
         operationId: 'skips',
         parameters: [
           param('word', 'Three to twelve Hebrew letters.', { type: 'string' }, true),
-          param('book', 'Slug of a book, for example genesis.', { type: 'string' }, true),
+          param('book', 'Book name, alias or slug, for example genesis, Genesis or Bereshit.', { type: 'string' }, true),
           param('max_skip', 'Largest skip to try, default 50.', { type: 'integer', minimum: 2, maximum: 500 }),
         ],
         responses: { '200': jsonResponse('The skips found and the number expected by chance.'), ...COMMON_RESPONSES },
@@ -189,13 +189,13 @@ export const OPENAPI = {
     },
     '/v1/baal-haturim': {
       get: {
-        summary: 'What the Baal HaTurim said, by pasuk, word or number.',
+        summary: 'What the Kitzur Baal HaTurim says, by pasuk, word or number.',
         operationId: 'baalHaturim',
         parameters: [
           param('ref', 'A verse reference.', { type: 'string' }),
           param('q', 'A Hebrew word or a number.', { type: 'string' }),
         ],
-        responses: { '200': jsonResponse('The Baal HaTurim comments found.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The Kitzur Baal HaTurim comments found, each with its own verse.'), ...COMMON_RESPONSES },
       },
     },
     '/v1/daf': {
@@ -227,9 +227,9 @@ export const OPENAPI = {
     },
     '/v1/health': {
       get: {
-        summary: 'Whether the API is up, what corpus it holds and how much of it.',
+        summary: 'Whether the API is up, what corpus it holds and how much of it, from the counts kept in meta.',
         operationId: 'health',
-        responses: { '200': jsonResponse('ok, the corpus name and its counts.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('ok, the corpus name and the row counts from meta, with no local path.'), ...COMMON_RESPONSES },
       },
     },
   },

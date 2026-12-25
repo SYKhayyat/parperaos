@@ -1,5 +1,7 @@
 node_modules/
 dist/
+.comtai/
+__pycache__/
 .wrangler/
 data/
 *.sqlite

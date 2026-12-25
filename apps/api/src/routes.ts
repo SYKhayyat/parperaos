@@ -40,9 +40,13 @@ function splitNames(raw: string): string[] {
     .filter((s) => s.length > 0);
 }
 
+function withoutLocalPath(value: string | null): string | null {
+  return value !== null && value.includes('/home/') ? null : value;
+}
+
 async function health(ctx: RouteContext): Promise<unknown> {
   const meta = await ctx.store.meta();
-  const corpus = meta.corpus ?? meta.corpus_name ?? meta.corpusName ?? null;
+  const corpus = withoutLocalPath(meta.corpus ?? meta.corpus_name ?? meta.corpusName ?? null);
   const counts: Record<string, number> = {};
   for (const [key, value] of Object.entries(meta)) {
     if (/^\d+$/.test(value.trim())) counts[key] = Number(value);
@@ -57,9 +61,9 @@ export const ROUTES: readonly RouteDef[] = [
     example: '/v1/lookup?q=משה',
     params: [
       { name: 'q', type: 'string', required: true, description: 'A number, a Hebrew word or a name.' },
-      { name: 'book', type: 'string', description: 'Slug of a book, for example genesis.' },
+      { name: 'book', type: 'string', description: 'Book name, alias or slug, for example genesis, Genesis or Bereshit.' },
       { name: 'section', type: 'string', values: SECTION, description: 'One part of Tanach.' },
-      { name: 'parsha', type: 'string', description: 'Slug of a parsha, for example bereshit.' },
+      { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.' },
       { name: 'words', type: 'integer', min: 1, max: 5, description: 'Only phrases of this many words.' },
       { name: 'method', type: 'string', description: 'Gematria method, default standard.' },
       { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return, default 20.' },
@@ -149,7 +153,7 @@ export const ROUTES: readonly RouteDef[] = [
     params: [
       { name: 'names', type: 'string', required: true, description: 'One to five names, separated by commas or +.' },
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
-      { name: 'parsha', type: 'string', description: 'Slug of a parsha, instead of the date.' },
+      { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.' },
       { name: 'occasion', type: 'string', values: OCCASIONS, description: 'What is being celebrated.' },
       { name: 'age', type: 'integer', min: 1, max: 130, description: 'Age, for a birthday.' },
       { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
@@ -189,7 +193,7 @@ export const ROUTES: readonly RouteDef[] = [
     example: '/v1/skips?word=תורה&book=genesis',
     params: [
       { name: 'word', type: 'string', required: true, description: 'Three to twelve Hebrew letters.' },
-      { name: 'book', type: 'string', required: true, description: 'Slug of a book, for example genesis.' },
+      { name: 'book', type: 'string', required: true, description: 'Book name, alias or slug, for example genesis, Genesis or Bereshit.' },
       { name: 'max_skip', type: 'integer', min: 2, max: 500, description: 'Largest skip to try, default 50.' },
     ],
     run: ({ store, params, now }) =>
@@ -210,7 +214,7 @@ export const ROUTES: readonly RouteDef[] = [
   },
   {
     path: '/v1/baal-haturim',
-    summary: 'What the Baal HaTurim said, by pasuk, word or number.',
+    summary: 'What the Kitzur Baal HaTurim says, by pasuk, word or number.',
     example: '/v1/baal-haturim?ref=Genesis%201:1',
     params: [
       { name: 'ref', type: 'string', description: 'A verse reference.' },
@@ -220,8 +224,8 @@ export const ROUTES: readonly RouteDef[] = [
       if (params.ref === undefined && params.q === undefined) {
         throw new InputError(
           'missing_parameter',
-          'Either ref or q is required.',
-          'Add ref=Genesis 1:1 or q=345 to the query string.',
+          'Kitzur Baal HaTurim needs ref or q.',
+          'Add ref=Genesis 1:1 or q=בראשית to the query string.',
         );
       }
       return engines.baalHaturim(store, { ref: params.ref, q: params.q }, { now });
@@ -270,7 +274,7 @@ export const ROUTES: readonly RouteDef[] = [
   },
   {
     path: '/v1/health',
-    summary: 'Whether the API is up, what corpus it holds and how much of it.',
+    summary: 'Whether the API is up, what corpus it holds and how much of it, from the counts kept in meta.',
     example: '/v1/health',
     params: [],
     run: health,

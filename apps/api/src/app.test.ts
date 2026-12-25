@@ -31,6 +31,7 @@ const GOOD: [string, string][] = [
   ['lookup by word', '/v1/lookup?q=משה'],
   ['lookup by number', '/v1/lookup?q=345'],
   ['lookup with filters', '/v1/lookup?q=משה&section=torah&words=1&limit=5'],
+  ['lookup with a book name and a parsha alias', '/v1/lookup?q=358&book=Genesis&parsha=Bereishis'],
   ['lookup with a method', '/v1/lookup?q=משה&method=standard'],
   ['breakdown', '/v1/breakdown?q=משה'],
   ['check', '/v1/check?claim=משה%20%3D%20345'],
@@ -213,6 +214,35 @@ describe('routing', () => {
     const res = await withCounts.request('/v1/health', { headers: auth });
     const body = (await res.json()) as { ok: boolean; corpus: string; counts: Record<string, number> };
     expect(body).toEqual({ ok: true, corpus: 'test corpus', counts: { verses: 23213, books: 39 } });
+  });
+
+  it('takes its row counts from the meta keys rows_entries, rows_verses and distinct_texts', async () => {
+    const counting = {
+      ...(memoryStore() as object),
+      meta: async () => ({ corpus: 'test corpus', rows_entries: '900000', rows_verses: '23213', distinct_texts: '305000' }),
+    } as unknown as IndexStore;
+    const withCounts = createApp({ store: counting, apiKey: KEY, now: NOW });
+    const body = (await (await withCounts.request('/v1/health', { headers: auth })).json()) as {
+      ok: boolean;
+      counts: Record<string, number>;
+    };
+    expect(body.counts).toEqual({ rows_entries: 900000, rows_verses: 23213, distinct_texts: 305000 });
+  });
+
+  it('never puts a local path in the health response', async () => {
+    const leaky = {
+      ...(memoryStore() as object),
+      meta: async () => ({
+        corpus: '/home/shaul/data/index.sqlite',
+        source_path: '/home/shaul/projects/parperaos/data/index.sqlite',
+        rows_entries: '900000',
+      }),
+    } as unknown as IndexStore;
+    const withLeak = createApp({ store: leaky, apiKey: KEY, now: NOW });
+    const res = await withLeak.request('/v1/health', { headers: auth });
+    const text = await res.text();
+    expect(text).not.toContain('/home/');
+    expect(JSON.parse(text)).toEqual({ ok: true, corpus: null, counts: { rows_entries: 900000 } });
   });
 });
 
