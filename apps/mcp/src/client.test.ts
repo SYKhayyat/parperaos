@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { METHODS } from '@parperaos/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createMcpApp } from './app.js';
 import { UNAVAILABLE_MESSAGE } from './api.js';
@@ -165,6 +166,67 @@ describe('tools/list', () => {
       expect(description, `${toolName}.${field}`).toMatch(/Hebrew/);
       expect(description, `${toolName}.${field}`).toMatch(/e\.g\./);
     }
+  });
+
+  it('every Hebrew text field says Hebrew letters only and how to spell an English name', async () => {
+    const { tools } = await client.listTools();
+    const hebrewFields = ['q', 'name', 'names', 'claim', 'equation', 'letters', 'word'];
+    let seen = 0;
+    for (const tool of tools) {
+      const properties = (tool.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+      for (const field of hebrewFields) {
+        const description = properties[field]?.description;
+        if (!description) continue;
+        seen += 1;
+        expect(description, `${tool.name}.${field}`).toContain('Hebrew letters only');
+        expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
+      }
+    }
+    expect(seen).toBe(12);
+  });
+
+  it('gematria_lookup takes the core method ids as an enum and says to leave method out unless asked', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'gematria_lookup');
+    const method = (tool?.inputSchema.properties as Record<string, { enum?: string[]; description?: string }>).method;
+    expect(method.enum).toEqual(Object.keys(METHODS));
+    expect(method.description).toMatch(/Leave out unless the user names a method/);
+    for (const id of ['gadol', 'katan', 'kolel', 'milui', 'atbash']) {
+      expect(method.description, id).toContain(id);
+    }
+  });
+
+  it('gematria_lookup says how the matches are ordered', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'gematria_lookup');
+    const description = tool?.description ?? '';
+    expect(description).toMatch(/whole pesukim first/);
+    expect(description).toMatch(/trop reads as one unit/);
+    expect(description).toMatch(/more frequent phrases earlier/);
+    expect(description).toMatch(/each phrase once with its count/);
+  });
+
+  it('gematria_lookup and match_daf_yomi say a number must be digits, not Hebrew numerals', async () => {
+    const { tools } = await client.listTools();
+    for (const toolName of ['gematria_lookup', 'match_daf_yomi']) {
+      const tool = tools.find((t) => t.name === toolName);
+      const properties = (tool?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+      expect(properties.q?.description, toolName).toMatch(/digits/);
+      expect(properties.q?.description, toolName).toContain('Hebrew numerals are read as a word');
+    }
+  });
+
+  it('simcha_vort sends only a lone name\'s pasuk to name_pasuk', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'simcha_vort');
+    const description = tool?.description ?? '';
+    expect(description).toContain('For only the pasuk of a name use name_pasuk');
+    expect(description).not.toMatch(/For one name only/);
+  });
+
+  it('find_letter_skips does not describe the book field as English only', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'find_letter_skips');
+    const properties = (tool?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+    expect(tool?.description ?? '').not.toContain('the English book name');
+    expect(properties.book?.description ?? '').toMatch(/Hebrew/);
+    expect(properties.book?.description ?? '').toMatch(/spelling/);
   });
 
   it('accepts an age up to 130 for a simcha', async () => {

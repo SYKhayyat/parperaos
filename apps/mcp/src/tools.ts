@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { METHODS, type MethodId } from '@parperaos/core';
 import { z } from 'zod';
 import type {
   Acrostic,
@@ -35,6 +36,10 @@ import {
 } from './render.js';
 
 const readOnly = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
+
+const HEBREW_ONLY = 'Hebrew letters only; write an English name in Hebrew first, e.g. Moshe → משה.';
+const DIGITS_ONLY = 'A number must be digits: Hebrew numerals are read as a word.';
+const METHOD_IDS = Object.keys(METHODS) as [MethodId, ...MethodId[]];
 
 interface ToolResult {
   content: { type: 'text'; text: string }[];
@@ -87,55 +92,58 @@ async function run<T>(call: () => Promise<T>, render: (data: T) => string): Prom
 }
 
 const lookupInput = {
-  q: z.string().describe('A Hebrew word or name, or a number, e.g. משה or 345'),
+  q: z.string().describe(`A Hebrew word or name, or a number, e.g. משה or 345. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
   book: z
     .string()
     .optional()
-    .describe('Limit to one book of Tanach: English name, common spelling, slug or Hebrew name (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
+    .describe('Limit to one book of Tanach: English name, common spelling, slug or a Hebrew name in Hebrew letters (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
   section: z.enum(['torah', 'neviim', 'ksuvim']).optional().describe('Limit to one section of Tanach, e.g. torah'),
   parsha: z
     .string()
     .optional()
-    .describe('Limit to one parsha: English name, common spelling, slug or Hebrew name (Bereishit, bereshit, בראשית), e.g. bereshit or בראשית'),
+    .describe('Limit to one parsha: English name, common spelling, slug or a Hebrew name in Hebrew letters (Bereishit, bereshit, בראשית), e.g. bereshit or בראשית'),
   words: z.number().int().min(1).max(5).optional().describe('Only phrases of exactly this many words, 1 to 5, e.g. 2'),
-  method: z.string().optional().describe('Gematria method, default standard, e.g. atbash, katan or milui'),
+  method: z
+    .enum(METHOD_IDS)
+    .optional()
+    .describe('Leave out unless the user names a method, e.g. gadol. gadol counts finals 500-900, katan drops the zeros, kolel adds one, milui spells each letter out, im_haosiyos adds the letters, atbash and albam swap letters, siduri numbers the letters 1-22, boneh sums running totals, perati squares each letter'),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
 };
 type LookupArgs = z.infer<z.ZodObject<typeof lookupInput>>;
 
 const breakdownInput = {
-  q: z.string().describe('Hebrew text to break down, e.g. משה'),
+  q: z.string().describe(`Hebrew text to break down, e.g. משה. ${HEBREW_ONLY}`),
 };
 type BreakdownArgs = z.infer<z.ZodObject<typeof breakdownInput>>;
 
 const checkInput = {
-  claim: z.string().describe('A claim with two sides joined by =, e.g. משיח = נחש or 2 * חי + 322 = משיח'),
+  claim: z.string().describe(`A claim with two sides joined by =, e.g. משיח = נחש or 2 * חי + 322 = משיח. ${HEBREW_ONLY}`),
 };
 type CheckArgs = z.infer<z.ZodObject<typeof checkInput>>;
 
 const solveInput = {
-  equation: z.string().describe('An equation with one ?, e.g. משה + ? = תורה'),
+  equation: z.string().describe(`An equation with one ?, e.g. משה + ? = תורה. ${HEBREW_ONLY}`),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
 };
 type SolveArgs = z.infer<z.ZodObject<typeof solveInput>>;
 
 const connectInput = {
-  names: z.string().describe('Two to five Hebrew names, comma or + separated, e.g. חיים + שרה'),
+  names: z.string().describe(`Two to five Hebrew names, comma or + separated, e.g. חיים + שרה. ${HEBREW_ONLY}`),
 };
 type ConnectArgs = z.infer<z.ZodObject<typeof connectInput>>;
 
 const namePasukInput = {
-  name: z.string().describe('A Hebrew name, e.g. שרה'),
+  name: z.string().describe(`A Hebrew name, e.g. שרה. ${HEBREW_ONLY}`),
 };
 type NamePasukArgs = z.infer<z.ZodObject<typeof namePasukInput>>;
 
 const simchaInput = {
-  names: z.string().describe('One to five Hebrew names, comma or + separated, e.g. חיים + שרה'),
+  names: z.string().describe(`One to five Hebrew names, comma or + separated, e.g. חיים + שרה. ${HEBREW_ONLY}`),
   date: z.string().optional().describe('Civil date of the simcha as YYYY-MM-DD, e.g. 2026-03-15'),
   parsha: z
     .string()
     .optional()
-    .describe('Parsha to build the vort from: English name, common spelling, slug or Hebrew name (Ki Tavo, ki-tavo, כי תבוא), e.g. ki-tavo or כי תבוא'),
+    .describe('Parsha to build the vort from: English name, common spelling, slug or a Hebrew name in Hebrew letters (Ki Tavo, ki-tavo, כי תבוא), e.g. ki-tavo or כי תבוא'),
   occasion: z
     .enum(['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'])
     .optional()
@@ -146,16 +154,16 @@ const simchaInput = {
 type SimchaArgs = z.infer<z.ZodObject<typeof simchaInput>>;
 
 const acrosticInput = {
-  letters: z.string().describe('Two to twenty Hebrew letters, e.g. אלול'),
+  letters: z.string().describe(`Two to twenty Hebrew letters, e.g. אלול. ${HEBREW_ONLY}`),
   end: z.enum(['first', 'last']).optional().describe('Take the first letter of each word or the last, e.g. first'),
 };
 type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
 
 const skipsInput = {
-  word: z.string().describe('A Hebrew word of 3 to 12 letters, e.g. תורה'),
+  word: z.string().describe(`A Hebrew word of 3 to 12 letters, e.g. תורה. ${HEBREW_ONLY}`),
   book: z
     .string()
-    .describe('One book of Tanach: English name, common spelling, slug or Hebrew name (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
+    .describe('One book of Tanach: English name, common spelling, slug or a Hebrew name in Hebrew letters (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
   max_skip: z.number().int().min(2).max(500).optional().describe('Largest skip to search, 2 to 500, e.g. 50 (default 50)'),
 };
 type SkipsArgs = z.infer<z.ZodObject<typeof skipsInput>>;
@@ -166,7 +174,7 @@ const verseInput = {
 type VerseArgs = z.infer<z.ZodObject<typeof verseInput>>;
 
 const dafInput = {
-  q: z.string().optional().describe('A Hebrew name or word, or a number, e.g. משה or 345'),
+  q: z.string().optional().describe(`A Hebrew name or word, or a number, e.g. משה or 345. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
   ref: z.string().optional().describe('A daf to look at, e.g. Temurah 4 or Berachos 2a'),
   date: z.string().optional().describe('Civil date of the daf as YYYY-MM-DD, e.g. 2026-03-15'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
@@ -175,7 +183,7 @@ const dafInput = {
 type DafArgs = z.infer<z.ZodObject<typeof dafInput>>;
 
 const todayInput = {
-  q: z.string().optional().describe('A Hebrew name or word to make it personal, e.g. משה'),
+  q: z.string().optional().describe(`A Hebrew name or word to make it personal, e.g. משה. ${HEBREW_ONLY}`),
   date: z.string().optional().describe('Civil date as YYYY-MM-DD, e.g. 2026-03-15 (default today)'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha, e.g. true'),
@@ -184,7 +192,7 @@ type TodayArgs = z.infer<z.ZodObject<typeof todayInput>>;
 
 const baalHaturimInput = {
   ref: z.string().optional().describe('A pasuk reference, e.g. Genesis 1:1'),
-  q: z.string().optional().describe('A Hebrew word or a number, e.g. שרה or 345'),
+  q: z.string().optional().describe(`A Hebrew word or a number, e.g. שרה or 345. ${HEBREW_ONLY}`),
 };
 type BaalHaturimArgs = z.infer<z.ZodObject<typeof baalHaturimInput>>;
 
@@ -195,7 +203,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source and a rarity note. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the letter-by-letter arithmetic use gematria_breakdown instead; to test whether a claimed equation is right use check_gematria_claim; for an equation with a gap use solve_gematria_equation.',
+        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the letter-by-letter arithmetic use gematria_breakdown instead; to test whether a claimed equation is right use check_gematria_claim; to fill a gap in an equation use solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -303,7 +311,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A vort for a simcha',
       description:
-        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and the phrases in it worth those values, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf with its matches, and for a birthday the kapitel Tehillim of the new year. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 Hebrew names in names; optional date, parsha, occasion, age and il. For one name only use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
+        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and the phrases in it worth those values, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf with its matches, and for a birthday the kapitel Tehillim of the new year. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 Hebrew names in names; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
       inputSchema: simchaInput,
       outputSchema: out.simchaOutput,
       annotations: readOnly,
@@ -339,7 +347,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Letter skips (dilugim) in one book',
       description:
-        'Looks for a Hebrew word spelled at equal letter steps (dilugim) inside one book of Tanach, in both directions. It returns each find with its skip and start and end source, the total found, and the number of finds expected by pure chance, which the note says means nothing follows. Use it for "Is תורה spelled in skips in Genesis?". Put a 3 to 12 letter Hebrew word in word, the English book name in book (required), and optional max_skip. For letters running consecutively through the words of a pasuk use find_acrostic; for a word\'s ordinary value and matches use gematria_lookup.',
+        'Looks for a Hebrew word spelled at equal letter steps (dilugim) inside one book of Tanach, in both directions. It returns each find with its skip and start and end source, the total found, and the number of finds expected by pure chance, which the note says means nothing follows. Use it for "Is תורה spelled in skips in Genesis?". Put a 3 to 12 letter Hebrew word in word, the book in book (required), and optional max_skip. For letters running consecutively through the words of a pasuk use find_acrostic; for a word\'s ordinary value and matches use gematria_lookup.',
       inputSchema: skipsInput,
       outputSchema: out.skipsOutput,
       annotations: readOnly,
