@@ -1,0 +1,19 @@
+{
+  "name": "@parperaos/stores",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sqlite": "./src/sqlite.ts",
+    "./libsql": "./src/libsql.ts",
+    "./d1": "./src/d1.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "@libsql/client": "^0.14.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12"
+  }
+}
