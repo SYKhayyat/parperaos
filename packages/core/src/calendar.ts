@@ -331,7 +331,7 @@ export function toHebrew(civil: string): HebrewDate {
   const { year, month, day } = jdnToHebrew(parseCivil(civil));
   const leap = isLeapHebrewYear(year);
   const mn = monthName(month, leap);
-  const heYear = hebrewNumeral(year % 1000);
+  const heYear = hebrewNumeral(year % 1000 === 0 ? year / 1000 : year % 1000);
   return {
     year, month, day, monthName: mn,
     he: `${hebrewNumeral(day)} ${mn} ${heYear}`,

@@ -44,6 +44,12 @@ describe('Hebrew calendar', () => {
     expect(hebrewNumeral(24)).toBe('כ״ד');
     expect(toHebrew(fromHebrew(5787, 10, 24)).he).toBe('כ״ד טבת תשפ״ז');
   });
+
+  it('gives a year that is a round thousand its thousands letter with a geresh', () => {
+    expect(toHebrew(fromHebrew(5000, 7, 1))).toMatchObject({ year: 5000, month: 7, day: 1, heYear: 'ה׳', he: 'א׳ תשרי ה׳' });
+    expect(toHebrew('1239-09-10')).toMatchObject({ year: 5000, monthName: 'תשרי', heYear: 'ה׳' });
+    expect(toHebrew(fromHebrew(6000, 7, 1)).he).toBe('א׳ תשרי ו׳');
+  });
 });
 
 describe('PARSHIYOS', () => {
