@@ -136,6 +136,33 @@ describe('routing', () => {
     expect(body.error.code).toBe(-32700);
   });
 
+  it('refuses a JSON-RPC batch with 400 and an invalid request error', async () => {
+    const app = makeApp();
+    const batch = JSON.stringify([
+      { jsonrpc: '2.0', id: 1, method: 'ping' },
+      { jsonrpc: '2.0', id: 2, method: 'ping' },
+    ]);
+    const response = await app.fetch(post(batch));
+    expect(response.status).toBe(400);
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body = (await response.json()) as { jsonrpc: string; error: { code: number; message: string }; id: unknown };
+    expect(body.jsonrpc).toBe('2.0');
+    expect(body.id).toBeNull();
+    expect(body.error.code).toBe(-32600);
+    expect(body.error.message).toContain('batch');
+  });
+
+  it('refuses a batch sent without a content-length header', async () => {
+    const app = makeApp();
+    const request = post(JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'ping' }]));
+    expect(request.headers.get('content-length')).toBeNull();
+    const response = await app.fetch(request);
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: { code: number } };
+    expect(body.error.code).toBe(-32600);
+  });
+
   it('rejects a body over 100 KB with 413', async () => {
     const app = makeApp();
     const big = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { pad: 'x'.repeat(MAX_BODY_BYTES) } });

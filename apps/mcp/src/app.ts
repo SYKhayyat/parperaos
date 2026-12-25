@@ -41,6 +41,16 @@ export function createMcpApp(options: McpAppOptions): McpApp {
       if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
         return bodyTooLarge();
       }
+      const raw = await readBody(request);
+      if (raw === null) {
+        return bodyTooLarge();
+      }
+      if (isBatch(raw)) {
+        return batchNotAllowed();
+      }
+      const headers = new Headers(request.headers);
+      headers.delete('content-length');
+      const replay = new Request(request.url, { method: request.method, headers, body: raw });
 
       const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
       registerTools(server, api);
@@ -52,7 +62,7 @@ export function createMcpApp(options: McpAppOptions): McpApp {
       });
       await server.connect(transport);
       try {
-        return await transport.handleRequest(request);
+        return await transport.handleRequest(replay);
       } finally {
         await transport.close().catch(() => undefined);
         await server.close().catch(() => undefined);
@@ -97,4 +107,47 @@ function bodyTooLarge(): Response {
     }),
     { status: 413, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } },
   );
+}
+
+function batchNotAllowed(): Response {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: '2.0',
+      error: { code: -32600, message: 'JSON-RPC batches are not accepted: send one request per POST.' },
+      id: null,
+    }),
+    { status: 400, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } },
+  );
+}
+
+async function readBody(request: Request): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function isBatch(raw: string): boolean {
+  try {
+    return Array.isArray(JSON.parse(raw));
+  } catch {
+    return false;
+  }
 }

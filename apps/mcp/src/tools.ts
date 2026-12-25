@@ -383,7 +383,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A name, word or number on the daf',
       description:
-        'Finds a name, word or number on today\'s daf, or on any daf or date: the tractate and daf, the date, the phrases on the daf with that value, and with no name the daf\'s best matches and the phrases it shares with this week\'s parsha. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the Hebrew word or number in q; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with optional tz and il. For the whole day including the Hebrew date, parsha and year\'s gematria use gematria_today; for a simcha use simcha_vort.',
+        'Finds a name, word or number on today\'s daf, or on any daf or date: the tractate and daf, the date, and the phrases on the daf with that value. With no name in q it returns no matches of its own, only the phrases the daf shares with this week\'s parsha (the bridges), rarest value first. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the Hebrew word or number in q; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with optional tz and il. For the whole day including the Hebrew date, parsha and year\'s gematria use gematria_today; for a simcha use simcha_vort.',
       inputSchema: dafInput,
       outputSchema: out.dafOutput,
       annotations: readOnly,

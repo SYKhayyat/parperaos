@@ -34,8 +34,8 @@ export function matchLine(m: Match): string {
   return `• ${m.text} = ${m.value} — ${source(m.source)}${notes.length ? ` [${notes.join('; ')}]` : ''}`;
 }
 
-function rarityLine(r: Rarity): string {
-  return `Rarity: ${r.label} — ${r.note}`;
+function rarityLine(r: Rarity, subject = ''): string {
+  return `Rarity${subject ? ` of ${subject}` : ''}: ${r.label} — ${r.note}`;
 }
 
 function pageMatchLine(p: PageMatch): string {
@@ -64,15 +64,39 @@ function pesukimBlock(pesukim: NamePasuk[]): string[] {
     const lines = p.verses.map(
       (v) => `• ${v.text} — ${source(v.source)}${v.containsName ? ' [contains the name]' : ''}`,
     );
-    return [head, ...(lines.length ? lines : ['No pesukim.']), ...noteLines(p.notes)].join('\n');
+    const shown = lines.length ? lines : ['No pesukim.'];
+    const cut = p.verses.length < p.count ? [`Showing ${p.verses.length} of ${p.count}.`] : [];
+    return [head, ...shown, ...cut, ...noteLines(p.notes)].join('\n');
   });
+}
+
+function lookupFilters(filters: Record<string, string | number>): string | null {
+  const parts = Object.entries(filters)
+    .filter(([name]) => name !== 'method' && name !== 'limit')
+    .map(([name, value]) => `${name} ${value}`);
+  return parts.length ? `Filters: ${parts.join(', ')}` : null;
+}
+
+function lookupCount(l: Lookup): string {
+  const limit = typeof l.filters.limit === 'number' ? l.filters.limit : null;
+  const narrowed = Object.keys(l.filters).some((name) => name !== 'method' && name !== 'limit');
+  const cut = limit !== null && l.count >= limit;
+  const total = l.method === 'standard' && !narrowed && l.rarity ? l.rarity.distinctTexts : null;
+  if (!cut || (total !== null && total <= l.count)) return count(l.count, 'match', 'matches');
+  if (total !== null) return `top ${l.count} of ${total} matches`;
+  return `top ${l.count} matches`;
 }
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
-  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${count(l.count, 'match', 'matches')}`);
+  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
+  const filters = lookupFilters(l.filters);
+  if (filters) lines.push(filters);
   if (l.rarity) lines.push(rarityLine(l.rarity));
-  if (l.appearsInTanach) lines.push(`Appears in Tanach: ${matchLine(l.appearsInTanach)}`);
+  if (l.appearsInTanach) {
+    const note = l.method === 'standard' ? '' : ` (standard gematria, not ${l.method})`;
+    lines.push(`Appears in Tanach${note}: ${matchLine(l.appearsInTanach)}`);
+  }
   lines.push(...matchesBlock(l.matches));
   lines.push(...noteLines(l.notes));
   return lines.join('\n');
@@ -108,7 +132,7 @@ export function renderCheck(c: Check): string {
     lines.push('Works with no method tried.');
   }
   lines.push(`Methods tried: ${c.methodsTried}`);
-  lines.push(rarityLine(c.rarity));
+  lines.push(rarityLine(c.rarity, `the left side (${c.sides[0].value})`));
   return lines.join('\n');
 }
 
@@ -160,6 +184,7 @@ export function renderSkips(s: Skips): string {
   for (const f of s.found) {
     lines.push(`• skip ${f.skip}: ${source(f.start)} → ${source(f.end)}`);
   }
+  if (s.found.length < s.totalFound) lines.push(`Showing ${s.found.length} of ${s.totalFound}.`);
   return lines.join('\n');
 }
 
@@ -199,13 +224,17 @@ export function renderDaf(d: Daf): string {
   if (d.parsha) lines.push(`Parsha: ${d.parsha}`);
   if (d.query) {
     lines.push(`Looking for: ${d.query.text ?? ''}${d.query.text ? ' = ' : ''}${d.query.value}`);
+    lines.push(...pageMatchesBlock(d.matches));
+  } else if (d.matches.length) {
+    lines.push(...d.matches.map(pageMatchLine));
   }
-  lines.push(...pageMatchesBlock(d.matches));
   if (d.bridges.length) {
     lines.push('Bridges with the parsha:');
     for (const b of d.bridges) {
       lines.push(`• ${b.value}: ${b.onDaf.text} (${b.onDaf.where}) ↔ ${b.inParsha.text} (${b.inParsha.where})`);
     }
+  } else if (!d.query && !d.matches.length) {
+    lines.push('No bridges with the parsha today.');
   }
   lines.push(...noteLines(d.notes));
   return lines.join('\n');
