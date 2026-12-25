@@ -14,4 +14,4 @@ enabled = true
 [[d1_databases]]
 binding = "DB"
 database_name = "parperaos"
-database_id = "FILL_AT_DEPLOY"
+database_id = "902b247f-6675-4b35-8b70-534c955c05e5"
