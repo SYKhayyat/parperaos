@@ -150,9 +150,13 @@ describe('routing', () => {
     expect(response.status).toBe(413);
   });
 
-  it('fails closed when no key is configured', async () => {
+  it('answers 500 with a clear message when no key is configured, never serving a tool', async () => {
     const app = createMcpApp({ apiBaseUrl: API_BASE, apiKey: '', fetcher: makeFakeFetch([]) });
     const response = await app.fetch(post(INIT));
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { error: { code: string; message: string; hint: string } };
+    expect(body.error.code).toBe('misconfigured');
+    expect(body.error.message).toContain('API key');
+    expect(body.error.hint).toContain('API_KEY');
   });
 });

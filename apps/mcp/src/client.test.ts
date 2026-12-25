@@ -67,6 +67,10 @@ const errorFetch: HttpFetch = async (url, init) => {
   if (q === 'offline') {
     throw new TypeError('fetch failed');
   }
+  if (q === 'no-rarity') {
+    const body = { ...(FIXTURES['/v1/lookup'] as Record<string, unknown>), rarity: null };
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   return fakeFetch(url, init);
 };
 
@@ -143,6 +147,33 @@ describe('tools/list', () => {
       expect(mentioned.length, tool.name).toBeGreaterThan(0);
     }
   });
+
+  it('book and parsha fields say they take English names, spellings, slugs and Hebrew, with an example', async () => {
+    const { tools } = await client.listTools();
+    const fields: [string, string][] = [
+      ['gematria_lookup', 'book'],
+      ['gematria_lookup', 'parsha'],
+      ['simcha_vort', 'parsha'],
+      ['find_letter_skips', 'book'],
+    ];
+    for (const [toolName, field] of fields) {
+      const tool = tools.find((t) => t.name === toolName);
+      const properties = (tool?.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+      const description = properties[field]?.description ?? '';
+      expect(description, `${toolName}.${field}`).toMatch(/English/);
+      expect(description, `${toolName}.${field}`).toMatch(/slug/);
+      expect(description, `${toolName}.${field}`).toMatch(/Hebrew/);
+      expect(description, `${toolName}.${field}`).toMatch(/e\.g\./);
+    }
+  });
+
+  it('accepts an age up to 130 for a simcha', async () => {
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'simcha_vort');
+    const age = (tool?.inputSchema.properties as Record<string, { maximum?: number }>).age;
+    expect(age.maximum).toBe(130);
+    const result = await client.callTool({ name: 'simcha_vort', arguments: { names: 'חיים, שרה', age: 130 } });
+    expect(result.isError).toBeFalsy();
+  });
 });
 
 describe('tools/call', () => {
@@ -201,6 +232,14 @@ describe('tools/call', () => {
     expect(todayText).toContain('כ״ד כסלו תשפ״ז');
     expect(todayText).toContain('787');
     expect(todayText).toContain('Vayigash');
+  });
+
+  it('renders a lookup whose rarity is null without a rarity line', async () => {
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'no-rarity' } });
+    expect(result.isError).toBeFalsy();
+    const text = (result.content as { text: string }[])[0].text;
+    expect(text).not.toContain('Rarity:');
+    expect(result.structuredContent).toMatchObject({ rarity: null });
   });
 
   it('turns an api 400 into a readable tool error with the hint', async () => {

@@ -88,9 +88,15 @@ async function run<T>(call: () => Promise<T>, render: (data: T) => string): Prom
 
 const lookupInput = {
   q: z.string().describe('A Hebrew word or name, or a number, e.g. משה or 345'),
-  book: z.string().optional().describe('Limit to one book of Tanach, e.g. Genesis or בראשית'),
+  book: z
+    .string()
+    .optional()
+    .describe('Limit to one book of Tanach: English name, common spelling, slug or Hebrew name (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
   section: z.enum(['torah', 'neviim', 'ksuvim']).optional().describe('Limit to one section of Tanach, e.g. torah'),
-  parsha: z.string().optional().describe('Limit to one parsha, e.g. bereshit or בראשית'),
+  parsha: z
+    .string()
+    .optional()
+    .describe('Limit to one parsha: English name, common spelling, slug or Hebrew name (Bereishit, bereshit, בראשית), e.g. bereshit or בראשית'),
   words: z.number().int().min(1).max(5).optional().describe('Only phrases of exactly this many words, 1 to 5, e.g. 2'),
   method: z.string().optional().describe('Gematria method, default standard, e.g. atbash, katan or milui'),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
@@ -126,12 +132,15 @@ type NamePasukArgs = z.infer<z.ZodObject<typeof namePasukInput>>;
 const simchaInput = {
   names: z.string().describe('One to five Hebrew names, comma or + separated, e.g. חיים + שרה'),
   date: z.string().optional().describe('Civil date of the simcha as YYYY-MM-DD, e.g. 2026-03-15'),
-  parsha: z.string().optional().describe('Parsha to build the vort from, e.g. ki-tavo or כי תבוא'),
+  parsha: z
+    .string()
+    .optional()
+    .describe('Parsha to build the vort from: English name, common spelling, slug or Hebrew name (Ki Tavo, ki-tavo, כי תבוא), e.g. ki-tavo or כי תבוא'),
   occasion: z
     .enum(['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'])
     .optional()
     .describe('Kind of simcha, e.g. bar-mitzvah'),
-  age: z.number().int().min(1).max(120).optional().describe('Age being celebrated for a birthday, e.g. 30'),
+  age: z.number().int().min(1).max(130).optional().describe('Age being celebrated for a birthday, e.g. 30'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha and dates, e.g. true'),
 };
 type SimchaArgs = z.infer<z.ZodObject<typeof simchaInput>>;
@@ -144,7 +153,9 @@ type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
 
 const skipsInput = {
   word: z.string().describe('A Hebrew word of 3 to 12 letters, e.g. תורה'),
-  book: z.string().describe('English name of one book of Tanach, e.g. Genesis'),
+  book: z
+    .string()
+    .describe('One book of Tanach: English name, common spelling, slug or Hebrew name (Genesis, Bereshit, genesis, בראשית), e.g. Genesis or בראשית'),
   max_skip: z.number().int().min(2).max(500).optional().describe('Largest skip to search, 2 to 500, e.g. 50 (default 50)'),
 };
 type SkipsArgs = z.infer<z.ZodObject<typeof skipsInput>>;
@@ -346,7 +357,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Explore one pasuk',
       description:
-        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, other pesukim and phrases with the same value, how rare that value is, its parsha and any Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
+        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, other pesukim and phrases with the same value, how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
       inputSchema: verseInput,
       outputSchema: out.exploreVerseOutput,
       annotations: readOnly,
@@ -398,9 +409,9 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     server,
     'search_baal_haturim',
     {
-      title: 'What the Baal HaTurim said',
+      title: 'What the Kitzur Baal HaTurim said',
       description:
-        'Searches what the Baal HaTurim himself wrote, by pasuk, by Hebrew word or by number. It returns each comment with its source and whether it mentions gematria, plus notes. Use it for "What does the Baal HaTurim say on Genesis 1:1?" or "Any Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk — its value, word-by-word values, matches and rarity — use explore_verse; for the value of a word or number use gematria_lookup.',
+        'Searches what the Kitzur Baal HaTurim wrote, by pasuk, by Hebrew word or by number. It returns each comment with its own source and whether it mentions gematria, plus notes. Use it for "What does the Kitzur Baal HaTurim say on Genesis 1:1?" or "Any Kitzur Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk — its value, word-by-word values, matches and rarity — use explore_verse; for the value of a word or number use gematria_lookup.',
       inputSchema: baalHaturimInput,
       outputSchema: out.baalHaturimOutput,
       annotations: readOnly,

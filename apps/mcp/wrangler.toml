@@ -11,9 +11,5 @@ API_BASE_URL = "https://gematria-api.siachshai.online"
 pattern = "gematria-mcp.siachshai.online"
 custom_domain = true
 
-[[services]]
-binding = "API"
-service = "gematria-api"
-
 [observability]
 enabled = true

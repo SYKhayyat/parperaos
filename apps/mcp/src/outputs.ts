@@ -67,7 +67,7 @@ export const lookupOutput = z.object({
   method: z.string(),
   count: z.number(),
   matches: z.array(matchSchema),
-  rarity: raritySchema,
+  rarity: raritySchema.nullable(),
   appearsInTanach: matchSchema.nullable(),
   filters: z.record(z.union([z.string(), z.number()])),
   notes: z.array(z.string()),

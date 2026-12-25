@@ -21,6 +21,9 @@ export const MAX_BODY_BYTES = 100 * 1024;
 export const SERVER_INFO = { name: 'gematria-mcp', version: '1.0.0' };
 
 export function createMcpApp(options: McpAppOptions): McpApp {
+  if (!options.apiKey) {
+    return { fetch: async () => missingApiKeyResponse() };
+  }
   const api = new ApiClient(options);
   return {
     async fetch(request: Request): Promise<Response> {
@@ -56,6 +59,15 @@ export function createMcpApp(options: McpAppOptions): McpApp {
       }
     },
   };
+}
+
+export function missingApiKeyResponse(): Response {
+  return jsonError(
+    500,
+    'misconfigured',
+    'This MCP server has no API key set.',
+    'Set the API_KEY secret on the MCP server, then try again.',
+  );
 }
 
 function jsonError(status: number, code: string, message: string, hint: string): Response {

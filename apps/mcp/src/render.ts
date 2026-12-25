@@ -21,9 +21,13 @@ function source(source: { en: string; he: string }): string {
   return `${source.en} (${source.he})`;
 }
 
+function count(n: number, singular: string, plural = `${singular}s`): string {
+  return `${n} ${n === 1 ? singular : plural}`;
+}
+
 export function matchLine(m: Match): string {
   const notes: string[] = [];
-  if (m.kind === 'sequence') notes.push(`${m.words} words`);
+  if (m.kind === 'sequence') notes.push(count(m.words, 'word'));
   if (!m.isUnit) notes.push('cut mid-thought');
   if (m.occurrences > 1) notes.push(`${m.occurrences} times`);
   if (m.reading === 'kri') notes.push('kri');
@@ -36,7 +40,7 @@ function rarityLine(r: Rarity): string {
 
 function pageMatchLine(p: PageMatch): string {
   const notes: string[] = [];
-  if (p.words > 1) notes.push(`${p.words} words`);
+  if (p.words > 1) notes.push(count(p.words, 'word'));
   if (!p.isUnit) notes.push('cut mid-thought');
   return `• ${p.text} = ${p.value} — ${p.where}${notes.length ? ` [${notes.join('; ')}]` : ''}`;
 }
@@ -55,7 +59,8 @@ function pageMatchesBlock(matches: PageMatch[], empty = 'No matches.'): string[]
 
 function pesukimBlock(pesukim: NamePasuk[]): string[] {
   return pesukim.map((p) => {
-    const head = `${p.name}: ${p.count} pesukim begin with ${p.first} and end with ${p.last}`;
+    const verb = p.count === 1 ? 'begins' : 'begin';
+    const head = `${p.name}: ${count(p.count, 'pasuk', 'pesukim')} ${verb} with ${p.first} and ${p.count === 1 ? 'ends' : 'end'} with ${p.last}`;
     const lines = p.verses.map(
       (v) => `• ${v.text} — ${source(v.source)}${v.containsName ? ' [contains the name]' : ''}`,
     );
@@ -65,8 +70,8 @@ function pesukimBlock(pesukim: NamePasuk[]): string[] {
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
-  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${l.count} matches`);
-  lines.push(rarityLine(l.rarity));
+  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${count(l.count, 'match', 'matches')}`);
+  if (l.rarity) lines.push(rarityLine(l.rarity));
   if (l.appearsInTanach) lines.push(`Appears in Tanach: ${matchLine(l.appearsInTanach)}`);
   lines.push(...matchesBlock(l.matches));
   lines.push(...noteLines(l.notes));
@@ -75,7 +80,7 @@ export function renderLookup(l: Lookup): string {
 
 export function renderBreakdown(b: Breakdown): string {
   const lines: string[] = [];
-  lines.push(`${b.text} — ${b.letterCount} letters, ${b.wordCount} words`);
+  lines.push(`${b.text} — ${count(b.letterCount, 'letter')}, ${count(b.wordCount, 'word')}`);
   lines.push(`Standard total: ${b.standard.total}`);
   lines.push(`Letters: ${b.standard.letters.map((l) => `${l.letter}(${l.value})`).join(' ')}`);
   lines.push(`Words: ${b.standard.words.map((w) => `${w.word}(${w.value})`).join(' ')}`);
@@ -162,13 +167,13 @@ export function renderExploreVerse(e: ExploreVerse): string {
   const lines: string[] = [];
   lines.push(`${source(e.source)}${e.parsha ? ` · parsha ${e.parsha}` : ''}`);
   lines.push(e.text);
-  lines.push(`Value ${e.value} · ${e.letterCount} letters · ${e.wordCount} words`);
+  lines.push(`Value ${e.value} · ${count(e.letterCount, 'letter')} · ${count(e.wordCount, 'word')}`);
   lines.push(`Words: ${e.words.map((w) => `${w.word}(${w.value})`).join(' ')}`);
   lines.push(rarityLine(e.rarity));
   lines.push('Same value:');
   lines.push(...matchesBlock(e.sameValue));
   if (e.baalHaturim.length) {
-    lines.push('Baal HaTurim:');
+    lines.push('Kitzur Baal HaTurim:');
     for (const comment of e.baalHaturim) lines.push(`• ${comment}`);
   }
   return lines.join('\n');
@@ -177,7 +182,7 @@ export function renderExploreVerse(e: ExploreVerse): string {
 export function renderBaalHaturim(b: BaalHaturim): string {
   const lines: string[] = [];
   if (b.items.length === 0) {
-    lines.push('No Baal HaTurim comments found.');
+    lines.push('No Kitzur Baal HaTurim comments found.');
   } else {
     for (const item of b.items) {
       lines.push(`• ${source(item.source)} — ${item.text}${item.mentionsGematria ? ' [mentions gematria]' : ''}`);
@@ -209,7 +214,7 @@ export function renderDaf(d: Daf): string {
 export function renderToday(t: Today): string {
   const lines: string[] = [];
   lines.push(`${t.date} (${t.timezone}) — ${t.hebrew.he}`);
-  lines.push(`Year ${t.hebrew.he} = ${t.hebrew.yearValue}`);
+  lines.push(`Year ${t.hebrew.year} = ${t.hebrew.yearValue}`);
   lines.push('Year matches:');
   lines.push(...matchesBlock(t.hebrew.yearMatches));
   lines.push(`Parsha: ${t.parsha.en} (${t.parsha.he}) for ${t.parsha.shabbos}${t.parsha.special ? ` — ${t.parsha.special}` : ''}`);

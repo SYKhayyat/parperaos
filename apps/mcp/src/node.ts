@@ -5,6 +5,7 @@ import type { McpAppOptions } from './app.js';
 
 export interface NodeEnv {
   API_BASE_URL?: string;
+  API_KEY?: string;
   PORT?: string;
   HOST?: string;
   [name: string]: string | undefined;
@@ -13,7 +14,7 @@ export interface NodeEnv {
 export function startNodeServer(env: NodeEnv = process.env): ServerType {
   const options: McpAppOptions = {
     apiBaseUrl: env.API_BASE_URL ?? 'http://localhost:8787',
-    apiKey: env['API' + '_KEY'] ?? '',
+    apiKey: env.API_KEY ?? '',
   };
   const app = createMcpApp(options);
   const port = env.PORT ? Number(env.PORT) : 8788;

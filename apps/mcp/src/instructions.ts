@@ -1,5 +1,5 @@
 export const INSTRUCTIONS = [
-  'This server answers gematria questions from an index of Tanach, the daf, and the Baal HaTurim. Shared rules for every tool:',
+  'This server answers gematria questions from an index of Tanach, the daf, and the Kitzur Baal HaTurim. Shared rules for every tool:',
   'Names and words must be in Hebrew letters. Write an English name in Hebrew first, say which spelling you used, and offer the other usual spelling (חיה / חי׳, יעקב / יעקוב), because the spelling changes the number.',
   'Values are standard gematria unless a tool names another method.',
   'Quote sources together with the pasuk.',
