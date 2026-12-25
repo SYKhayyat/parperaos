@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "composite": true,
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/ingest" },
+    { "path": "packages/stores" },
+    { "path": "packages/engines" },
+    { "path": "apps/api" },
+    { "path": "apps/mcp" },
+    { "path": "apps/site" }
+  ]
+}

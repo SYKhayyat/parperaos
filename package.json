@@ -1,0 +1,25 @@
+{
+  "name": "parperaos",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "ingest": "tsx packages/ingest/src/index.ts",
+    "dev:api": "tsx apps/api/src/index.ts",
+    "dev:mcp": "tsx apps/mcp/src/index.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241224.0",
+    "@types/node": "^22.10.2",
+    "miniflare": "^3.20241230.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wrangler": "^3.99.0"
+  }
+}
