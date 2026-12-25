@@ -1,0 +1,42 @@
+import { buildDatabase, type BuildCounts } from './build';
+import { loadBaalHaturim } from './baal';
+import { loadAllDapim } from './dapim';
+import { loadTanach } from './tanach';
+
+export const FIXTURE_VERSES: { book: string; chapters: [number, number] }[] = [
+  { book: 'genesis', chapters: [1, 3] },
+  { book: 'exodus', chapters: [1, 2] },
+  { book: 'psalms', chapters: [1, 1] },
+  { book: 'ruth', chapters: [1, 1] },
+];
+
+export const FIXTURE_BAAL: { book: string; chapter: number; from: number; to: number } = {
+  book: 'genesis',
+  chapter: 1,
+  from: 1,
+  to: 5,
+};
+
+export function buildFixture(dbPath: string, log?: (line: string) => void): BuildCounts {
+  const inFixture = (book: string, chapter: number, verse: number): boolean => {
+    void verse;
+    for (const entry of FIXTURE_VERSES) {
+      if (entry.book === book && chapter >= entry.chapters[0] && chapter <= entry.chapters[1]) return true;
+    }
+    return false;
+  };
+  const tanach = loadTanach(inFixture);
+  const dapim = loadAllDapim().filter((d) => d.tractate === 'temurah' && d.daf === 4);
+  const baal = loadBaalHaturim(
+    (book, chapter, verse) =>
+      book === FIXTURE_BAAL.book && chapter === FIXTURE_BAAL.chapter && verse >= FIXTURE_BAAL.from && verse <= FIXTURE_BAAL.to,
+  ).rows;
+  const meta: Record<string, string> = {
+    corpus: 'parperaos fixture',
+    licence: 'CC-BY-SA',
+    built_at: new Date().toISOString().slice(0, 10),
+    fixture: 'genesis 1-3, exodus 1-2, psalms 1, ruth 1, temurah 4, baal haturim genesis 1:1-5',
+    sources: 'Girsa corpus (Sefaria)',
+  };
+  return buildDatabase({ verses: tanach.verses, dapim, baal, meta, dbPath, log });
+}
