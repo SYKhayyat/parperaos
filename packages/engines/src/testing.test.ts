@@ -42,6 +42,21 @@ describe('memoryStore', () => {
     expect(info.verseStarts[0]).toEqual({ chapter: 1, verse: 1, at: 0 });
   });
 
+  it('filters method rows like the SQL stores and answers valueStatsMany in the order asked', async () => {
+    const store = memoryStore();
+    const rows = await store.lookupMethod('standard', 913, { limit: 10 });
+    expect(rows.map((r) => r.text)).toEqual(['בראשית', 'תליני אלין עמך עמי ואלהיך']);
+    expect(rows.every((r) => r.occurrences >= 1 && typeof r.isUnit === 'boolean')).toBe(true);
+    expect((await store.lookupMethod('standard', 913, { limit: 10, book: 'genesis' })).map((r) => r.text)).toEqual(['בראשית']);
+    expect((await store.lookupMethod('standard', 913, { limit: 10, parsha: 'bereshit' })).map((r) => r.text)).toEqual(['בראשית']);
+    expect((await store.lookupMethod('standard', 913, { limit: 10, words: 5 })).map((r) => r.text)).toEqual(['תליני אלין עמך עמי ואלהיך']);
+    expect(await store.lookupMethod('standard', 913, { limit: 10, section: 'neviim' })).toEqual([]);
+    const stats = await store.valueStatsMany([913, 999999, 358]);
+    expect(stats.map((s) => s.value)).toEqual([913, 999999, 358]);
+    expect(stats[1]).toMatchObject({ distinctTexts: 0, totalRows: 0 });
+    expect(stats[0].distinctTexts).toBeGreaterThan(0);
+  });
+
   it('serves the daf rows, the Baal HaTurim rows and the meta', async () => {
     const store = memoryStore();
     const dafRows = await store.daf('berakhot', 2);
@@ -49,6 +64,10 @@ describe('memoryStore', () => {
     expect(dafRows[0].amud).toBe('a');
     const comments = await store.baalHaturim({ verseId: 1, limit: 10 });
     expect(comments).toHaveLength(2);
+    expect(comments[0]).toMatchObject({ book: 'genesis', chapter: 1, verse: 1 });
+    const byWord = await store.baalHaturim({ text: 'שמות', limit: 10 });
+    expect(byWord).toHaveLength(1);
+    expect(byWord[0]).toMatchObject({ book: 'genesis', chapter: 1, verse: 4 });
     const meta = await store.meta();
     expect(meta.daf_text_source).toContain('Girsa');
   });

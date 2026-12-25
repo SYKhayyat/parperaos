@@ -1,5 +1,5 @@
-import { InputError, METHODS, formatRef, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
-import type { Match, PageMatch, Rarity } from './types';
+import { BOOKS, InputError, METHODS, PARSHIYOS, formatRef, normalize, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
+import type { Match, Rarity } from './types';
 
 export interface Ctx {
   now: Date;
@@ -58,15 +58,25 @@ export function entryMatch(entry: Entry): Match {
   return match;
 }
 
-export function methodRowMatch(row: { text: string; value: number; kind: 'verse' | 'sequence'; words: number; book: string; chapter: number; verse: number }): Match {
+export function methodRowMatch(row: {
+  text: string;
+  value: number;
+  kind: 'verse' | 'sequence';
+  words: number;
+  book: string;
+  chapter: number;
+  verse: number;
+  occurrences: number;
+  isUnit: boolean;
+}): Match {
   return {
     text: row.text,
     value: row.value,
     kind: row.kind,
     words: row.words,
-    occurrences: 1,
+    occurrences: row.occurrences,
     source: sourceOf(row.book, row.chapter, row.verse),
-    isUnit: false,
+    isUnit: row.isUnit,
   };
 }
 
@@ -86,8 +96,93 @@ export function checkLimit(limit: number | undefined, fallback = DEFAULT_LIMIT):
   return value;
 }
 
-export function pageMatch(text: string, value: number, words: number, isUnit: boolean, where: string): PageMatch {
-  return { text, value, words, isUnit, where };
+function foldName(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[\u05F3\u05F4'"`׳״.\-_\s]/g, '')
+    .trim();
+}
+
+export function resolveBook(input: string): { slug: string; en: string } {
+  const raw = input.trim();
+  const lower = raw.toLowerCase();
+  const folded = foldName(raw);
+  const book = BOOKS.find(
+    (b) =>
+      b.slug === raw ||
+      b.slug === lower ||
+      b.en.toLowerCase() === lower ||
+      foldName(b.en) === folded ||
+      foldName(b.he) === folded ||
+      b.aliases.some((a) => a.toLowerCase() === lower || foldName(a) === folded),
+  );
+  if (!book) {
+    throw new InputError('bad_reference', `There is no book called ${input}.`, 'Send a book name, alias or slug, for example genesis, Genesis or Bereshit.');
+  }
+  return { slug: book.slug, en: book.en };
+}
+
+const PARSHA_ALIASES: Record<string, string[]> = {
+  bereshit: ['bereishit', 'bereshis', 'bereishis', 'beraishit'],
+  noach: ['noah'],
+  'lech-lecha': ['lech lecha', 'lech lechah'],
+  vayera: ['vayeira', 'vayaira'],
+  'chayei-sara': ['chayei sara', 'chaye sara', 'chaye sarah', 'chayei sarah'],
+  toldot: ['toldos'],
+  vayetzei: ['vayetze', 'vayaitzei'],
+  vayishlach: ['vayishlah'],
+  vayeshev: ['vayaishev'],
+  miketz: ['mikeitz'],
+  shemot: ['shemos', 'shemoth'],
+  vaera: ["va'eira"],
+  beshalach: ['beshalah'],
+  yitro: ['yisro', 'yithro'],
+  terumah: ['trumah'],
+  tetzaveh: ['titzaveh'],
+  'ki-tisa': ['ki tissa'],
+  vayakhel: ['vayakheil'],
+  pekudei: ['pkudei'],
+  tzav: ['tsav'],
+  shmini: ['shemini'],
+  tazria: ['tazriah'],
+  metzora: ['metzorah'],
+  'achrei-mot': ['acharei mot', 'achrei mos', 'acharei mos'],
+  bechukotai: ['bechukosai', 'bchukosai'],
+  nasso: ['naso'],
+  behaalotcha: ["beha'alotcha", 'behaaloscha', "beha'aloscha"],
+  shlach: ['shelach'],
+  korach: ['korah'],
+  chukat: ['chukas', 'hukat'],
+  pinchas: ['pinhas'],
+  matot: ['mattot', 'matos'],
+  masei: ['masey'],
+  devarim: ['dvarim'],
+  vaetchanan: ["va'eschanan"],
+  eikev: ['ekev', 'aikev'],
+  reeh: ["re'eh"],
+  'ki-teitzei': ['ki seitzei', 'ki tetzei', 'ki taitzei'],
+  'ki-tavo': ['ki savo'],
+  vayeilech: ['vayelech'],
+  haazinu: ["ha'azinu"],
+  'vzot-haberachah': ['vzos habracha', 'vzot habracha', "v'zot haberachah", 'vzot haberachah'],
+};
+
+export function resolveParsha(input: string): { slug: string; en: string; he: string } {
+  const raw = input.trim();
+  const folded = foldName(raw);
+  const parsha = PARSHIYOS.find(
+    (p) =>
+      p.slug === raw.toLowerCase() ||
+      foldName(p.slug) === folded ||
+      foldName(p.en) === folded ||
+      foldName(p.he) === folded ||
+      foldName(normalize(raw)) === foldName(p.he) ||
+      (PARSHA_ALIASES[p.slug] ?? []).some((a) => foldName(a) === folded),
+  );
+  if (!parsha) {
+    throw new InputError('bad_parameter', `There is no parsha called ${input}.`, 'Send a parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.');
+  }
+  return { slug: parsha.slug, en: parsha.en, he: parsha.he };
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;

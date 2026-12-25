@@ -17,7 +17,7 @@ describe('daf', () => {
       textSource: 'Girsa Bavli (William Davidson)',
     });
     expect(result.date).toBeNull();
-    expect(result.parsha).toBe('bereshit');
+    expect(result.parsha).toBe('Bereshit');
     expect(result.bridges.length).toBeGreaterThan(0);
     for (const bridge of result.bridges) {
       expect(bridge.onDaf.value).toBe(bridge.value);
@@ -53,6 +53,27 @@ describe('daf', () => {
     const result = await daf(store, { ref: 'Berakhot 2a', q: '999999' }, ctx);
     expect(result.matches).toEqual([]);
     expect(result.notes.some((n) => n.includes('999999'))).toBe(true);
+  });
+
+  it('says a bridge is shared by value, not that the phrase itself is in the parsha', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const result = await daf(store, { ref: 'Berakhot 2a', q: '999999' }, ctx);
+    expect(result.notes.some((n) => n.includes('999999'))).toBe(true);
+    const noTextToday = await daf(store, { ref: 'Temurah 4' }, ctx);
+    expect(noTextToday.bridges).toEqual([]);
+    expect(noTextToday.notes.some((n) => n.includes('shares a value with a phrase in the week'))).toBe(true);
+  });
+
+  it('treats Tamid as a real daf and names only Kinnim and Midos as approximate', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const tamid = await daf(store, { ref: 'Tamid 26a' }, ctx);
+    expect(tamid.daf.approximate).toBe(false);
+    expect(tamid.notes.some((n) => n.includes('has no daf marks'))).toBe(false);
+    const kinnim = await daf(store, { ref: 'Kinnim 23a' }, ctx);
+    expect(kinnim.daf.approximate).toBe(true);
+    const note = kinnim.notes.find((n) => n.includes('daf marks'));
+    expect(note).toContain('Kinnim and Midos');
+    expect(note).not.toContain('Tamid');
   });
 
   it('rejects ref and date together and a bad date', async () => {

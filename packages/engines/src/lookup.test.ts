@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IndexStore, LookupFilter, MethodId, MethodRow } from '@parperaos/core';
 import { memoryStore } from './testing';
 import { lookup } from './lookup';
 
@@ -14,7 +15,7 @@ describe('lookup', () => {
     expect(result.method).toBe('standard');
     expect(result.matches.every((m) => m.value === 345)).toBe(true);
     expect(result.count).toBe(result.matches.length);
-    expect(result.rarity.note).toMatch(/of .* different phrases in Tanach have this value/);
+    expect(result.rarity!.note).toMatch(/of .* different phrases in Tanach have this value/);
   });
 
   it('takes a number and reports the rarity of that value', async () => {
@@ -40,12 +41,62 @@ describe('lookup', () => {
     expect(result.matches.every((m) => m.source.book === 'genesis' && m.words === 1)).toBe(true);
   });
 
-  it('uses another method and says so', async () => {
+  it('uses another method and says so, with no rarity and a note about the 40-phrase index', async () => {
     const result = await lookup(store, { q: 'ששך', method: 'atbash' }, ctx);
     expect(result.value).toBe(34);
     expect(result.method).toBe('atbash');
     expect(result.notes.some((n) => n.includes('Atbash'))).toBe(true);
+    expect(result.notes.some((n) => n.includes('first 40'))).toBe(true);
+    expect(result.rarity).toBeNull();
     expect(result.matches.every((m) => m.value === 34)).toBe(true);
+  });
+
+  it('passes every filter to the method lookup and takes occurrences and isUnit from the row', async () => {
+    let seen: unknown = null;
+    const base = memoryStore();
+    const synthetic: IndexStore = {
+      ...base,
+      async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
+        seen = { method, value, f };
+        return [{
+          method: 'atbash', value, text: 'ששך', kind: 'sequence', words: 1,
+          book: 'genesis', chapter: 1, verse: 1, isUnit: false, occurrences: 7,
+        }];
+      },
+    };
+    const result = await lookup(synthetic, { q: '345', method: 'atbash', book: 'Genesis', parsha: 'Bereishis', words: 1, limit: 3 }, ctx);
+    expect(seen).toEqual({
+      method: 'atbash',
+      value: 345,
+      f: { limit: 3, book: 'genesis', parsha: 'bereshit', words: 1 },
+    });
+    expect(result.matches[0].occurrences).toBe(7);
+    expect(result.matches[0].isUnit).toBe(false);
+    expect(result.rarity).toBeNull();
+  });
+
+  it('accepts a book and parsha by English name, alias or Hebrew name', async () => {
+    const byEnglish = await lookup(store, { q: '358', book: 'Genesis' }, ctx);
+    expect(byEnglish.filters.book).toBe('genesis');
+    expect(byEnglish.matches.every((m) => m.source.book === 'genesis')).toBe(true);
+    const byHebrew = await lookup(store, { q: '358', book: 'בראשית' }, ctx);
+    expect(byHebrew.filters.book).toBe('genesis');
+    const byAlias = await lookup(store, { q: '358', parsha: 'Bereishis' }, ctx);
+    expect(byAlias.filters.parsha).toBe('bereshit');
+    const byParshaHebrew = await lookup(store, { q: '358', parsha: 'בראשית' }, ctx);
+    expect(byParshaHebrew.filters.parsha).toBe('bereshit');
+  });
+
+  it('rejects an unknown book or parsha with a hint that is true', async () => {
+    await expect(lookup(store, { q: '345', book: 'nowhere' }, ctx)).rejects.toMatchObject({ code: 'bad_reference' });
+    try {
+      await lookup(store, { q: '345', book: 'nowhere' }, ctx);
+      expect.unreachable();
+    } catch (error) {
+      expect((error as { hint: string }).hint).toContain('genesis');
+      expect((error as { hint: string }).hint).toContain('Bereshit');
+    }
+    await expect(lookup(store, { q: '345', parsha: 'nowhere' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
   });
 
   it('gives an empty list and a note when nothing matches', async () => {

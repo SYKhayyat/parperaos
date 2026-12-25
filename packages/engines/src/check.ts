@@ -1,4 +1,4 @@
-import { METHODS, valueOf, type IndexStore, type MethodId } from '@parperaos/core';
+import { METHODS, type IndexStore, type MethodId } from '@parperaos/core';
 import type { Check } from './types';
 import { parseSide, sideLetters, sideValue, sideWords, splitEquation, termValue, type Term } from './equation';
 import { rarityOf, type Ctx } from './shared';
@@ -37,9 +37,9 @@ export async function check(store: IndexStore, input: CheckInput, ctx: Ctx): Pro
     });
   } else {
     const ids = Object.keys(METHODS) as MethodId[];
-    methodsTried = ids.length + 2;
     for (const id of ids) {
       if (id === 'standard') continue;
+      methodsTried++;
       const l = sideValue(left, id);
       const r = sideValue(right, id);
       if (l === r) {
@@ -50,23 +50,36 @@ export async function check(store: IndexStore, input: CheckInput, ctx: Ctx): Pro
         });
       }
     }
-    if (difference === 1 && !worksWith.some((w) => w.method === 'kolel')) {
-      worksWith.push({
-        method: 'im_hakolel',
-        en: 'Im hakolel (off by one)',
-        note: 'The sides differ by exactly one; im hakolel counts the word itself and adds one.',
-      });
+    if (difference === 1) {
+      methodsTried++;
+      if (!worksWith.some((w) => w.method === 'kolel')) {
+        worksWith.push({
+          method: 'im_hakolel',
+          en: 'Im hakolel (off by one)',
+          note: 'The sides differ by exactly one; im hakolel counts the word itself and adds one.',
+        });
+      }
     }
-    const letterAdd =
+    const letterGap =
       leftStandard + sideLetters(left) === rightStandard ||
-      rightStandard + sideLetters(right) === leftStandard ||
-      leftStandard + sideWords(left) === rightStandard ||
-      rightStandard + sideWords(right) === leftStandard;
-    if (letterAdd && !worksWith.some((w) => w.method === 'im_haosiyos')) {
+      rightStandard + sideLetters(right) === leftStandard;
+    methodsTried++;
+    if (letterGap && !worksWith.some((w) => w.method === 'im_haosiyos')) {
       worksWith.push({
         method: 'im_haosiyos',
         en: 'Im haosiyos (with the letters counted)',
-        note: 'The gap equals the number of letters or words on one side.',
+        note: 'The gap equals the number of letters on one side.',
+      });
+    }
+    const wordGap =
+      leftStandard + sideWords(left) === rightStandard ||
+      rightStandard + sideWords(right) === leftStandard;
+    methodsTried++;
+    if (wordGap && !worksWith.some((w) => w.method === 'im_hateivos')) {
+      worksWith.push({
+        method: 'im_hateivos',
+        en: 'Im hateivos (with the words counted)',
+        note: 'The gap equals the number of words on one side.',
       });
     }
   }

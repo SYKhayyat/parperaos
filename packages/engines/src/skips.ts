@@ -1,6 +1,6 @@
-import { BOOKS, InputError, letters, normalize, type IndexStore } from '@parperaos/core';
+import { InputError, letters, normalize, type IndexStore } from '@parperaos/core';
 import type { Skips } from './types';
-import { sourceOf, type Ctx } from './shared';
+import { resolveBook, sourceOf, type Ctx } from './shared';
 
 export interface SkipsInput {
   word: string;
@@ -9,21 +9,6 @@ export interface SkipsInput {
 }
 
 const MAX_WORK = 30_000_000;
-
-function resolveBook(input: string): { slug: string; en: string } {
-  const lower = input.trim().toLowerCase();
-  const book = BOOKS.find(
-    (b) =>
-      b.slug === input.trim() ||
-      b.slug === lower ||
-      b.en.toLowerCase() === lower ||
-      b.aliases.some((a) => a.toLowerCase() === lower),
-  );
-  if (!book) {
-    throw new InputError('bad_reference', `There is no book called ${input}.`, 'Send a book name such as genesis or Genesis.');
-  }
-  return { slug: book.slug, en: book.en };
-}
 
 function verseAt(starts: { chapter: number; verse: number; at: number }[], pos: number): { chapter: number; verse: number } {
   let lo = 0;

@@ -46,6 +46,21 @@ describe('simcha', () => {
     expect(result.date).toBeNull();
   });
 
+  it('accepts a parsha by English name, alias or Hebrew name', async () => {
+    const byName = await simcha(store, { names: ['בראשית'], parsha: 'Bereishis' }, ctx);
+    expect(byName.parsha).toEqual({ en: 'Bereshit', he: 'בראשית' });
+    const byHebrew = await simcha(store, { names: ['בראשית'], parsha: 'בראשית' }, ctx);
+    expect(byHebrew.parsha).toEqual({ en: 'Bereshit', he: 'בראשית' });
+  });
+
+  it('says when it used this week\'s parsha because no date was given', async () => {
+    const result = await simcha(store, { names: ['בראשית'] }, ctx);
+    expect(result.date).toBeNull();
+    expect(result.notes.some((n) => n.includes("this week's parsha"))).toBe(true);
+    const given = await simcha(store, { names: ['בראשית'], parsha: 'bereshit' }, ctx);
+    expect(given.notes.some((n) => n.includes("this week's parsha"))).toBe(false);
+  });
+
   it('needs an age for a birthday and rejects bad input', async () => {
     await expect(simcha(store, { names: ['משה'], occasion: 'birthday' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(simcha(store, { names: ['משה'], occasion: 'picnic' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });

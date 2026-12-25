@@ -101,6 +101,15 @@ describe('skips', () => {
     }
   });
 
+  it('accepts a book by English name, alias or Hebrew name', async () => {
+    const byName = await skips(store, { word: 'אלהים', book: 'Genesis', max_skip: 5 }, ctx);
+    expect(byName.book).toBe('genesis');
+    const byHebrew = await skips(store, { word: 'אלהים', book: 'בראשית', max_skip: 5 }, ctx);
+    expect(byHebrew.book).toBe('genesis');
+    const byAlias = await skips(store, { word: 'אלהים', book: 'Bereshit', max_skip: 5 }, ctx);
+    expect(byAlias.book).toBe('genesis');
+  });
+
   it('rejects bad words, books and skip ranges', async () => {
     await expect(skips(store, { word: 'אב', book: 'genesis' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(skips(store, { word: 'אבגד', book: 'nowhere' }, ctx)).rejects.toMatchObject({ code: 'bad_reference' });

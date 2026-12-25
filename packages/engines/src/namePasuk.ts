@@ -39,6 +39,7 @@ export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: C
     throw new InputError('not_hebrew', 'A name-pasuk needs a name, not a number.', 'Send the name in Hebrew letters, for example משה for Moshe.');
   }
   const name = parsed.text;
+  const MAX_VERSES = 25000;
   const nameWords = splitWords(name);
   const folded = foldedLetters(name);
   const first = folded[0];
@@ -51,7 +52,7 @@ export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: C
     const firstLetter = foldedLetters(variantWords[0])[0];
     const lastLetter = foldedLetters(variantWords[variantWords.length - 1]).slice(-1);
     const pair = [firstLetter, lastLetter];
-    const rows = await store.versesByEnds(pair[0], pair[1], 100);
+    const rows = await store.versesByEnds(pair[0], pair[1], MAX_VERSES);
     for (const row of rows) {
       const key = `${row.book}:${row.chapter}:${row.verse}`;
       if (!seen.has(key)) seen.set(key, row);

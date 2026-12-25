@@ -1,13 +1,4 @@
-import {
-  BOOKS,
-  InputError,
-  METHODS,
-  PARSHIYOS,
-  parseQuery,
-  valueOf,
-  type IndexStore,
-  type LookupFilter,
-} from '@parperaos/core';
+import { InputError, METHODS, parseQuery, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
 import type { Lookup, Match } from './types';
 import {
   checkLimit,
@@ -15,6 +6,8 @@ import {
   entryMatch,
   methodRowMatch,
   rarityOf,
+  resolveBook,
+  resolveParsha,
   type Ctx,
 } from './shared';
 
@@ -33,10 +26,7 @@ const SECTIONS = ['torah', 'neviim', 'ksuvim'];
 function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 'neviim' | 'ksuvim'; parsha?: string; words?: number } {
   const out: { book?: string; section?: 'torah' | 'neviim' | 'ksuvim'; parsha?: string; words?: number } = {};
   if (input.book !== undefined) {
-    if (!BOOKS.some((b) => b.slug === input.book)) {
-      throw new InputError('bad_parameter', `There is no book called ${input.book}.`, 'Use the English name or the corpus slug, for example genesis or Genesis.');
-    }
-    out.book = input.book;
+    out.book = resolveBook(input.book).slug;
   }
   if (input.section !== undefined) {
     if (!SECTIONS.includes(input.section)) {
@@ -45,10 +35,7 @@ function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 
     out.section = input.section;
   }
   if (input.parsha !== undefined) {
-    if (!PARSHIYOS.some((p) => p.slug === input.parsha)) {
-      throw new InputError('bad_parameter', `There is no parsha called ${input.parsha}.`, 'Use the parsha slug, for example bereshit.');
-    }
-    out.parsha = input.parsha;
+    out.parsha = resolveParsha(input.parsha).slug;
   }
   if (input.words !== undefined) {
     if (!Number.isInteger(input.words) || input.words < 1 || input.words > 5) {
@@ -70,6 +57,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   let text: string | null;
   let matches: Match[];
   let appearsInTanach: Match | null = null;
+  let rarity: Lookup['rarity'] = null;
   const notes: string[] = [];
 
   if (parsed.kind === 'number') {
@@ -80,31 +68,16 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     value = valueOf(parsed.text, method);
   }
 
+  const filter: LookupFilter = { ...filters, limit };
   if (method === 'standard') {
-    const filter: LookupFilter = { ...filters, limit };
     const rows = await store.lookup(value, filter);
     matches = rows.map(entryMatch);
+    rarity = await rarityOf(store, value);
   } else {
-    const hasFilter =
-      filters.book !== undefined || filters.section !== undefined || filters.parsha !== undefined || filters.words !== undefined;
-    const rows = await store.lookupMethod(method, value, hasFilter ? 100 : limit);
-    let filtered = rows;
-    if (filters.book !== undefined) filtered = filtered.filter((r) => r.book === filters.book);
-    if (filters.section !== undefined) {
-      const slugs = new Set(BOOKS.filter((b) => b.section === filters.section).map((b) => b.slug));
-      filtered = filtered.filter((r) => slugs.has(r.book));
-    }
-    if (filters.words !== undefined) filtered = filtered.filter((r) => r.words === filters.words);
-    if (filters.parsha !== undefined) {
-      const keep: typeof filtered = [];
-      for (const row of filtered) {
-        const verse = await store.verse(row.book, row.chapter, row.verse);
-        if (verse && verse.parsha === filters.parsha) keep.push(row);
-      }
-      filtered = keep;
-    }
-    matches = filtered.slice(0, limit).map(methodRowMatch);
+    const rows = await store.lookupMethod(method, value, filter);
+    matches = rows.map(methodRowMatch);
     notes.push(`These matches use the ${METHODS[method].en} method, not standard gematria.`);
+    notes.push('Only the first 40 phrases for each value are indexed for this method, so there may be more.');
   }
 
   if (parsed.kind === 'text') {
@@ -133,7 +106,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     method,
     count: matches.length,
     matches,
-    rarity: await rarityOf(store, value),
+    rarity,
     appearsInTanach,
     filters: applied,
     notes,

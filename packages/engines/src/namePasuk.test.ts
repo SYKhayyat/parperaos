@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IndexStore } from '@parperaos/core';
 import { memoryStore } from './testing';
 import { namePasuk } from './namePasuk';
 
@@ -35,6 +36,21 @@ describe('namePasuk', () => {
     const result = await namePasuk(store, { name: 'אבגדהוז' }, ctx);
     expect(result.verses).toEqual([]);
     expect(result.notes.some((n) => n.includes('No pasuk'))).toBe(true);
+  });
+
+  it('asks for every verse with the letter pair, not a capped page of 100', async () => {
+    const base = memoryStore();
+    const limits: number[] = [];
+    const synthetic: IndexStore = {
+      ...base,
+      async versesByEnds(first: string, last: string, limit: number) {
+        limits.push(limit);
+        return base.versesByEnds(first, last, limit);
+      },
+    };
+    await namePasuk(synthetic, { name: 'משה' }, ctx);
+    expect(limits.length).toBeGreaterThan(0);
+    expect(limits.every((n) => n === 25000)).toBe(true);
   });
 
   it('rejects a number', async () => {

@@ -53,4 +53,9 @@ export const TEST_BAAL_HATURIM: { verseId: number; text: string; mentionsGematri
     text: "בראשית ברא אלהים ס''ת אמת מלמד שברא העולם באמת כמו שנאמר ראש דברך אמת וכן יש הרבה פסוקים ס''ת אמת:",
     mentionsGematria: false,
   },
+  {
+    verseId: 4,
+    text: "ואלה שמות — לשון בני ישראל",
+    mentionsGematria: false,
+  },
 ];

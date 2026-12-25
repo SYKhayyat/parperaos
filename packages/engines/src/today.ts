@@ -55,16 +55,16 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   const rows = await store.daf(info.tractate, info.daf);
   const dafSeqs = dafPageSeqs(rows, info.en, info.daf);
   const slugs = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
-  const { seqs: parshaSeqs } = await parshaSeqsForSlugs(store, slugs);
+  const parshaSeqs = await parshaSeqsForSlugs(store, slugs);
   const bridges = await buildBridges(store, dafSeqs, parshaSeqs);
   const best = bridges.length > 0 ? bridges[0] : null;
 
   const notes: string[] = [];
   notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
   if (info.approximate) {
-    notes.push('Kinnim, Tamid and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
+    notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
   }
-  if (!best) notes.push("No phrase of two words or more on the daf is in the week's parsha.");
+  if (!best) notes.push("No phrase of two words or more on the daf shares a value with a phrase in the week's parsha.");
 
   let personal: Today['personal'] = null;
   if (input.q !== undefined && input.q !== '') {

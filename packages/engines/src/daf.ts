@@ -45,7 +45,7 @@ function tractateNames(slug: string): { en: string; he: string; approximate: boo
   const main = TRACTATES.find((t) => t.slug === slug);
   if (main) return { en: main.en, he: main.he, approximate: false };
   const sub = SUB_TRACTATES.find((t) => t.slug === slug);
-  if (sub) return { en: sub.en, he: sub.he, approximate: true };
+  if (sub) return { en: sub.en, he: sub.he, approximate: sub.approximate };
   return null;
 }
 
@@ -98,7 +98,7 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
     textSource,
   };
   if (resolved.approximate) {
-    notes.push('Kinnim, Tamid and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
+    notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
   }
 
   let rows = await store.daf(resolved.tractate, resolved.daf);
@@ -120,9 +120,15 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   const readingDate = dateUsed ?? civilDateAt(ctx.now, zone);
   if (wantParsha) {
     const reading = parshaFor(readingDate, { il });
-    const names = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
-    parshaSlugs = names;
-    parshaOut = names.length > 0 ? names.join('-') : reading.special ?? null;
+    if (reading.names.length > 0) {
+      parshaSlugs = reading.names;
+      parshaOut = reading.en;
+    } else if (reading.next && reading.next.names.length > 0) {
+      parshaSlugs = reading.next.names;
+      parshaOut = reading.next.en;
+    } else {
+      parshaOut = reading.special ?? null;
+    }
   }
 
   if (queryValue !== null) {
@@ -141,11 +147,11 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
     };
   }
 
-  const { seqs: parshaSeqs } = parshaSlugs.length > 0 ? await parshaSeqsForSlugs(store, parshaSlugs) : { seqs: [] };
+  const parshaSeqs = parshaSlugs.length > 0 ? await parshaSeqsForSlugs(store, parshaSlugs) : [];
   const bridges = await buildBridges(store, seqs, parshaSeqs);
   const matches: PageMatch[] = [];
   if (bridges.length === 0) {
-    notes.push("No phrase of two words or more on the daf is in the week's parsha.");
+    notes.push("No phrase of two words or more on the daf shares a value with a phrase in the week's parsha.");
   }
 
   return {

@@ -1,6 +1,6 @@
 import { InputError, type IndexStore } from '@parperaos/core';
 import type { Solve } from './types';
-import { parseSide, sideValue, splitEquation, termValue, type Term } from './equation';
+import { parseSide, splitEquation, termValue, type Term } from './equation';
 import { checkLimit, entryMatch, type Ctx } from './shared';
 
 export interface SolveInput {
@@ -24,7 +24,6 @@ export async function solve(store: IndexStore, input: SolveInput, ctx: Ctx): Pro
   const [leftExpr, rightExpr] = splitEquation(input.equation, 'bad_claim');
   const left = parseSide(leftExpr, true, 'bad_claim');
   const right = parseSide(rightExpr, true, 'bad_claim');
-  void sideValue;
 
   const unknowns = [...left, ...right].filter((t) => t.unknown).length;
   if (unknowns === 0) {

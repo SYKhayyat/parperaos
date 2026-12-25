@@ -3,6 +3,7 @@ import {
   PARSHIYOS,
   letters,
   normalize,
+  plainText,
   sequences,
   tokenize,
   tropRanker,
@@ -194,12 +195,19 @@ export function memoryStore(): IndexStore {
     entry.letters += letters(v.text);
   }
 
-  const baalRows: BaalHaturimRow[] = TEST_BAAL_HATURIM.map((b, i) => ({
-    id: i + 1,
-    verseId: b.verseId,
-    text: b.text,
-    mentionsGematria: b.mentionsGematria,
-  }));
+  const verseById = new Map(verses.map((v) => [v.id, v]));
+  const baalRows: BaalHaturimRow[] = TEST_BAAL_HATURIM.map((b, i) => {
+    const v = verseById.get(b.verseId)!;
+    return {
+      id: i + 1,
+      verseId: b.verseId,
+      text: b.text,
+      mentionsGematria: b.mentionsGematria,
+      book: v.book,
+      chapter: v.chapter,
+      verse: v.verse,
+    };
+  });
 
   const dafRows: DafRow[] = [
     {
@@ -213,6 +221,17 @@ export function memoryStore(): IndexStore {
   ];
 
   const allDistinct = distinctTexts.length;
+  const statsFor = (value: number): ValueStats => {
+    const entries = byValue.get(value) ?? [];
+    const distinct = new Set(entries.map((e) => e.text));
+    return {
+      value,
+      distinctTexts: distinct.size,
+      totalRows: entries.length,
+      allDistinctTexts: allDistinct,
+    };
+  };
+  const sections = new Map(BOOKS.map((b) => [b.slug, b.section]));
 
   return {
     async lookup(value: number, f: LookupFilter): Promise<Entry[]> {
@@ -230,11 +249,15 @@ export function memoryStore(): IndexStore {
       return entries.slice(0, f.limit).map((e) => ({ ...e }));
     },
 
-    async lookupMethod(method: MethodId, value: number, limit: number): Promise<MethodRow[]> {
+    async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
       const out: MethodRow[] = [];
       for (const text of distinctTexts) {
         if (valueOf(text, method) !== value) continue;
         const entry = textFirst.get(text)!;
+        if (f.book !== undefined && entry.book !== f.book) continue;
+        if (f.section !== undefined && sections.get(entry.book) !== f.section) continue;
+        if (f.parsha !== undefined && verseByKey.get(`${entry.book}:${entry.chapter}:${entry.verse}`)?.parsha !== f.parsha) continue;
+        if (f.words !== undefined && entry.words !== f.words) continue;
         out.push({
           method,
           value,
@@ -244,21 +267,20 @@ export function memoryStore(): IndexStore {
           book: entry.book,
           chapter: entry.chapter,
           verse: entry.verse,
+          isUnit: entry.isUnit,
+          occurrences: entry.occurrences,
         });
-        if (out.length >= limit) break;
+        if (out.length >= f.limit) break;
       }
       return out;
     },
 
     async valueStats(value: number): Promise<ValueStats> {
-      const entries = byValue.get(value) ?? [];
-      const distinct = new Set(entries.map((e) => e.text));
-      return {
-        value,
-        distinctTexts: distinct.size,
-        totalRows: entries.length,
-        allDistinctTexts: allDistinct,
-      };
+      return statsFor(value);
+    },
+
+    async valueStatsMany(values: number[]): Promise<ValueStats[]> {
+      return values.map((value) => statsFor(value));
     },
 
     async findText(text: string): Promise<Entry | null> {
@@ -312,8 +334,12 @@ export function memoryStore(): IndexStore {
       let rows = baalRows;
       if (f.verseId !== undefined) rows = rows.filter((r) => r.verseId === f.verseId);
       if (f.onlyGematria) rows = rows.filter((r) => r.mentionsGematria);
-      const searchText = f.text;
-      if (searchText !== undefined) rows = rows.filter((r) => r.text.includes(searchText));
+      if (f.text !== undefined && f.text !== '') {
+        const needle = plainText(f.text);
+        rows = needle === ''
+          ? []
+          : rows.filter((r) => (` ${plainText(r.text)} `).includes(` ${needle} `));
+      }
       return rows.slice(0, f.limit).map((r) => ({ ...r }));
     },
 

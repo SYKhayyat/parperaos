@@ -24,7 +24,7 @@ export interface Lookup {
   method: string;
   count: number;
   matches: Match[];
-  rarity: Rarity;
+  rarity: Rarity | null;
   appearsInTanach: Match | null;
   filters: Record<string, string | number>;
   notes: string[];

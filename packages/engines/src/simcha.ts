@@ -1,6 +1,5 @@
 import {
   InputError,
-  PARSHIYOS,
   dafFor,
   parseQuery,
   parshaFor,
@@ -22,6 +21,7 @@ import {
   checkTimezone,
   civilDateAt,
   entryMatch,
+  resolveParsha,
   type Ctx,
 } from './shared';
 
@@ -97,10 +97,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   let slugs: string[] = [];
   let parshaOut: Simcha['parsha'] = null;
   if (input.parsha !== undefined) {
-    const p = PARSHIYOS.find((x) => x.slug === input.parsha);
-    if (!p) {
-      throw new InputError('bad_parameter', `There is no parsha called ${input.parsha}.`, 'Use the parsha slug, for example bereshit.');
-    }
+    const p = resolveParsha(input.parsha);
     slugs = [p.slug];
     parshaOut = { en: p.en, he: p.he };
   } else if (date) {
@@ -113,6 +110,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
       parshaOut = { en: reading.next.en, he: reading.next.he };
     }
   } else {
+    notes.push("No date was given, so this week's parsha was used.");
     const civil = civilDateAt(ctx.now, zone);
     const reading = parshaFor(civil, { il });
     if (reading.names.length > 0) {
@@ -124,7 +122,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     }
   }
 
-  const { seqs: parshaSeqs } = slugs.length > 0 ? await parshaSeqsForSlugs(store, slugs) : { seqs: [] };
+  const parshaSeqs = slugs.length > 0 ? await parshaSeqsForSlugs(store, slugs) : [];
 
   const parshaMatches = names.map((n) => ({
     for: n.text,
@@ -148,7 +146,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
       textSource: await dafTextSource(store),
     };
     if (info.approximate) {
-      notes.push('Kinnim, Tamid and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
+      notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
     }
     const rows = await store.daf(info.tractate, info.daf);
     const dafSeqs = dafPageSeqs(rows, info.en, info.daf);

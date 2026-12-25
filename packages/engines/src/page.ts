@@ -1,5 +1,4 @@
 import {
-  PARSHIYOS,
   formatRef,
   punctuationTokens,
   rankOnPage,
@@ -26,18 +25,12 @@ export async function dafTextSource(store: IndexStore): Promise<string> {
   return meta.daf_text_source ?? meta.daf_source ?? 'Girsa Bavli';
 }
 
-export function parshaSlugInfo(slug: string): { en: string; he: string; book: string; from: [number, number]; to: [number, number] } {
-  const p = PARSHIYOS.find((x) => x.slug === slug);
-  if (!p) throw new Error(`unknown parsha ${slug}`);
-  return p;
-}
-
 export function verseWhere(book: string, chapter: number, verse: number): string {
   return formatRef(book, chapter, verse).en;
 }
 
 export function candidatesFromSeqs(seqs: PageSeq[]): Candidate[] {
-  return seqs.map((s, i) => ({
+  return seqs.map((s) => ({
     text: s.text,
     kind: 'sequence',
     words: s.words,
@@ -49,7 +42,7 @@ export function candidatesFromSeqs(seqs: PageSeq[]): Candidate[] {
 }
 
 export function pickOnPage(seqs: PageSeq[], limit: number, onlyUnits: boolean, minWords = 1): PageMatch[] {
-  let filtered = seqs.filter((s) => (!onlyUnits || s.isUnit) && s.words >= minWords);
+  const filtered = seqs.filter((s) => (!onlyUnits || s.isUnit) && s.words >= minWords);
   const rankedTexts = rankOnPage(candidatesFromSeqs(filtered)).map((c) => c.text);
   const byText = new Map<string, PageSeq>();
   for (const s of filtered) if (!byText.has(s.text)) byText.set(s.text, s);
@@ -128,13 +121,13 @@ export function parshaPageSeqs(rows: VerseRow[]): PageSeq[] {
   return seqs;
 }
 
-export async function parshaSeqsForSlugs(store: IndexStore, slugs: string[]): Promise<{ seqs: PageSeq[]; rows: VerseRow[] }> {
+export async function parshaSeqsForSlugs(store: IndexStore, slugs: string[]): Promise<PageSeq[]> {
   const rows: VerseRow[] = [];
   for (const slug of slugs) {
     const part = await store.versesInParsha(slug);
     rows.push(...part);
   }
-  return { seqs: parshaPageSeqs(rows), rows };
+  return parshaPageSeqs(rows);
 }
 
 export async function buildBridges(store: IndexStore, dafInfos: PageSeq[], parshaSeqs: PageSeq[]): Promise<{ value: number; onDaf: PageMatch; inParsha: PageMatch }[]> {
@@ -143,11 +136,9 @@ export async function buildBridges(store: IndexStore, dafInfos: PageSeq[], parsh
   const shared: number[] = [];
   for (const value of dafMap.keys()) if (parshaMap.has(value)) shared.push(value);
   if (shared.length === 0) return [];
+  const answers = await store.valueStatsMany(shared);
   const stats = new Map<number, number>();
-  for (const value of shared) {
-    const st = await store.valueStats(value);
-    stats.set(value, st.distinctTexts);
-  }
+  shared.forEach((value, i) => stats.set(value, answers[i].distinctTexts));
   shared.sort((a, b) => {
     const sa = stats.get(a)!;
     const sb = stats.get(b)!;

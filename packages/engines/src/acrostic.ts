@@ -42,7 +42,8 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
     throw new InputError('bad_parameter', `Acrostic letters must be 2 to 20 letters, and got ${letterText.length}.`, 'Send between 2 and 20 Hebrew letters.');
   }
 
-  const rows = await store.acrostic(letterText, end, 50);
+  const CAP = 50;
+  const rows = await store.acrostic(letterText, end, CAP);
   const verses = rows
     .map((row) => ({
       text: row.text,
@@ -54,6 +55,9 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
   const notes: string[] = [];
   if (verses.length === 0) {
     notes.push(`No pasuk spells ${letterText} with its ${end} letters.`);
+  }
+  if (rows.length >= CAP) {
+    notes.push(`Only the first ${CAP} matches are shown; there may be more.`);
   }
 
   return {

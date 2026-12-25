@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dateOfDaf } from '@parperaos/core';
 import { memoryStore } from './testing';
 import { today } from './today';
 
@@ -46,6 +47,25 @@ describe('today', () => {
     expect(ny.date).toBe('2026-12-24');
     expect(il.date).toBe('2026-12-25');
     expect(il.timezone).toBe('Asia/Jerusalem');
+  });
+
+  it('names only Kinnim and Midos as approximate, never Tamid', async () => {
+    const ctx = { now: new Date('2020-01-05T12:00:00Z') };
+    const kinnim = await today(store, { date: dateOfDaf('kinnim', 23, '2020-01-01') }, ctx);
+    expect(kinnim.daf.approximate).toBe(true);
+    const note = kinnim.notes.find((n) => n.includes('daf marks'));
+    expect(note).toContain('Kinnim and Midos');
+    expect(note).not.toContain('Tamid');
+    const tamid = await today(store, { date: dateOfDaf('tamid', 26, '2020-01-01') }, ctx);
+    expect(tamid.daf.approximate).toBe(false);
+    expect(tamid.notes.some((n) => n.includes('daf marks'))).toBe(false);
+  });
+
+  it('says a missing bridge means no shared value with the parsha', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const result = await today(store, { date: '2026-12-24' }, ctx);
+    expect(result.find).toBeNull();
+    expect(result.notes.some((n) => n.includes('shares a value with a phrase in the week'))).toBe(true);
   });
 
   it('rejects a bad date and a bad timezone', async () => {

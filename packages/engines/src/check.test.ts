@@ -32,7 +32,9 @@ describe('check', () => {
     expect(result.difference).toBe(1);
     expect(result.worksWith.length).toBeGreaterThan(0);
     expect(result.worksWith.some((w) => w.method === 'kolel' || w.method === 'im_hakolel')).toBe(true);
-    expect(result.methodsTried).toBe(13);
+    expect(result.worksWith.some((w) => w.method === 'im_hateivos')).toBe(true);
+    expect(result.worksWith.some((w) => w.method === 'im_haosiyos')).toBe(false);
+    expect(result.methodsTried).toBe(14);
     expect(result.verdict.toLowerCase()).toContain('the more methods one tries, the less a match means');
     expect(result.verdict).toContain('not correct in standard gematria');
   });
@@ -50,10 +52,29 @@ describe('check', () => {
     expect(result.worksWith.some((w) => w.method === 'im_haosiyos')).toBe(true);
   });
 
+  it('reports a gap equal to the number of words as im hateivos, and both when both are true', async () => {
+    const byWords = await check(store, { claim: 'אב גד = 12' }, ctx);
+    expect(byWords.worksWith.some((w) => w.method === 'im_hateivos')).toBe(true);
+    expect(byWords.worksWith.some((w) => w.method === 'im_haosiyos')).toBe(false);
+    const byLetters = await check(store, { claim: 'אב גד = 14' }, ctx);
+    expect(byLetters.worksWith.some((w) => w.method === 'im_haosiyos')).toBe(true);
+    expect(byLetters.worksWith.some((w) => w.method === 'im_hateivos')).toBe(false);
+    const both = await check(store, { claim: 'א = 2' }, ctx);
+    expect(both.worksWith.some((w) => w.method === 'im_haosiyos')).toBe(true);
+    expect(both.worksWith.some((w) => w.method === 'im_hateivos')).toBe(true);
+  });
+
+  it('keeps the spaces inside a phrase on one side', async () => {
+    const result = await check(store, { claim: 'בראשית ברא = 1116' }, ctx);
+    expect(result.correct).toBe(true);
+    expect(result.sides[0].terms).toEqual([{ text: 'בראשית ברא', value: 1116, factor: 1 }]);
+  });
+
   it('reports a wrong claim with no method', async () => {
     const result = await check(store, { claim: 'משה = 100000' }, ctx);
     expect(result.correct).toBe(false);
     expect(result.worksWith).toEqual([]);
+    expect(result.methodsTried).toBe(13);
     expect(result.verdict).toContain('not correct under any');
     expect(result.verdict.toLowerCase()).toContain('the more methods one tries, the less a match means');
   });

@@ -118,7 +118,7 @@ describe('daf yomi', () => {
       const info = dafFor(civil);
       expect(info.tractate).toBe(slug);
       expect(info.daf).toBe(daf);
-      expect(info.approximate).toBe(true);
+      expect(info.approximate).toBe(slug !== 'tamid');
     }
   });
 

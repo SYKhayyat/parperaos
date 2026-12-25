@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { IndexStore, VerseRow } from '@parperaos/core';
 import { memoryStore } from './testing';
 import { acrostic } from './acrostic';
 
@@ -26,6 +27,18 @@ describe('acrostic', () => {
     await expect(acrostic(store, { letters: 'א' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(acrostic(store, { letters: 'אבגד', end: 'middle' as 'first' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(acrostic(store, { letters: 'abc' }, ctx)).rejects.toMatchObject({ code: 'empty_query' });
+  });
+
+  it('says there may be more when the cap of 50 is reached', async () => {
+    const base = memoryStore();
+    const rows: VerseRow[] = Array.from({ length: 50 }, (_, i) => ({
+      id: i + 1, book: 'genesis', chapter: 1, verse: i + 1, parsha: 'bereshit',
+      text: 'אני לדודי', textMarked: 'אני לדודי', value: 0, firstLetters: 'אל', lastLetters: 'יה',
+    }));
+    const synthetic: IndexStore = { ...base, async acrostic() { return rows; } };
+    const result = await acrostic(synthetic, { letters: 'אל' }, ctx);
+    expect(result.verses).toHaveLength(50);
+    expect(result.notes.some((n) => n.includes('may be more'))).toBe(true);
   });
 
   it('notes when no verse spells the letters', async () => {

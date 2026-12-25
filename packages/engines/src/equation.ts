@@ -21,18 +21,18 @@ const HEBREW = /[\u05D0-\u05EA]/;
 const LATIN = /[A-Za-z]/;
 
 function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
-  let raw = chunk;
+  let raw = chunk.trim();
   let sign: 1 | -1 = 1;
-  if (raw.startsWith('+')) raw = raw.slice(1);
+  if (raw.startsWith('+')) raw = raw.slice(1).trim();
   else if (raw.startsWith('-') || raw.startsWith('−')) {
     sign = -1;
-    raw = raw.slice(1);
+    raw = raw.slice(1).trim();
   }
   let factor = 1;
   const star = raw.indexOf('*');
   if (star >= 0) {
-    const left = raw.slice(0, star);
-    const right = raw.slice(star + 1);
+    const left = raw.slice(0, star).trim();
+    const right = raw.slice(star + 1).trim();
     if (!/^\d+$/.test(left) || right === '' || right.includes('*')) {
       throw new InputError(code, `The term ${chunk} is not a number times a word.`, 'Write a factor as 2*word, with a whole number before the star.');
     }
@@ -49,7 +49,11 @@ function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
     return { raw: chunk, text: null, number: null, unknown: true, factor, sign };
   }
   if (/^\d+$/.test(raw)) {
-    return { raw: chunk, text: null, number: Number(raw), unknown: false, factor, sign };
+    const number = Number(raw);
+    if (number > 1_000_000) {
+      throw new InputError('number_out_of_range', `The number ${raw} is above 1000000.`, 'Send a number from 1 to 1000000.');
+    }
+    return { raw: chunk, text: null, number, unknown: false, factor, sign };
   }
   if (LATIN.test(raw)) {
     throw new InputError('not_hebrew', `The term ${raw} is not in Hebrew letters.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
@@ -67,20 +71,24 @@ function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
 export function parseSide(side: string, allowUnknown: boolean, code: string): Term[] {
   const chunks: string[] = [];
   let current = '';
+  const push = () => {
+    const trimmed = current.trim();
+    if (trimmed !== '') chunks.push(trimmed);
+    current = '';
+  };
   for (const ch of side) {
-    if (ch === ' ' || ch === '\t') continue;
     if (ch === '+' || ch === '-' || ch === '−') {
-      if (current === '') {
+      if (current.trim() === '') {
         current = ch;
       } else {
-        chunks.push(current);
+        push();
         current = ch;
       }
     } else {
       current += ch;
     }
   }
-  if (current !== '') chunks.push(current);
+  push();
   if (chunks.length === 0 || chunks.some((c) => c === '' || c === '+' || c === '-' || c === '−')) {
     throw new InputError(code, `The side ${side} is not a sum of terms.`, 'Join terms with + or -, for example משה + 1.');
   }

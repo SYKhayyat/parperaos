@@ -115,7 +115,7 @@ export const TRACTATES: Tractate[] = [
 
 export const SUB_TRACTATES: { slug: string; he: string; en: string; first: number; last: number; approximate: boolean }[] = [
   { slug: 'kinnim', he: 'קינים', en: 'Kinnim', first: 23, last: 25, approximate: true },
-  { slug: 'tamid', he: 'תמיד', en: 'Tamid', first: 26, last: 33, approximate: true },
+  { slug: 'tamid', he: 'תמיד', en: 'Tamid', first: 26, last: 33, approximate: false },
   { slug: 'middot', he: 'מידות', en: 'Midos', first: 34, last: 37, approximate: true },
 ];
 
@@ -133,7 +133,7 @@ function buildDafCycle(): CycleSegment[] {
   for (const t of TRACTATES) {
     if (t.slug === 'meilah') {
       out.push({ slug: 'meilah', he: t.he, en: t.en, first: 2, last: 22, approximate: false });
-      for (const s of SUB_TRACTATES) out.push({ slug: s.slug, he: s.he, en: s.en, first: s.first, last: s.last, approximate: true });
+      for (const s of SUB_TRACTATES) out.push({ slug: s.slug, he: s.he, en: s.en, first: s.first, last: s.last, approximate: s.approximate });
     } else {
       out.push({ slug: t.slug, he: t.he, en: t.en, first: 2, last: t.last, approximate: false });
     }
@@ -370,7 +370,7 @@ export function dafFor(civil: string): DafInfo {
   throw new Error('daf cycle lookup failed');
 }
 
-function findTractate(name: string): { seg: CycleSegment; offset: number; last: number } {
+function findTractate(name: string): { seg: CycleSegment; offset: number } {
   const normalized = name.trim().toLowerCase().replace(/[_'’]/g, ' ').replace(/\s+/g, '-');
   const hebrew = name.trim();
   const all: { slug: string; he: string; en: string; first: number; last: number; approximate: boolean }[] = [];
@@ -379,7 +379,7 @@ function findTractate(name: string): { seg: CycleSegment; offset: number; last: 
   for (const seg of all) {
     const names = [seg.slug, seg.en.toLowerCase().replace(/\s+/g, '-'), seg.en.toLowerCase(), seg.he];
     if (names.includes(normalized) || names.includes(name.trim().toLowerCase()) || seg.he === hebrew) {
-      return { seg, offset, last: seg.last };
+      return { seg, offset };
     }
     offset += seg.last - seg.first + 1;
   }
