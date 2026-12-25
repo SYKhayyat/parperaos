@@ -40,7 +40,17 @@ function stripBrackets(s: string): string {
   return s.replace(/[()[\]{}]/g, '');
 }
 
-/** Read the two halves of a mam-kq block starting at the opening span. */
+/** A half that ends in a maqaf or a space closes its word. */
+function endsWord(s: string): boolean {
+  const last = s.at(-1);
+  return last === '\u05BE' || last === ' ';
+}
+
+/**
+ * Read the two halves of a mam-kq block starting at the opening span.
+ * A maqaf or space closing one half closes the other half too, so the two
+ * readings split into the same number of words (DESIGN 3).
+ */
 function readKq(tokens: string[], start: number): { ksiv: string; kri: string; next: number } {
   const stack: string[] = [];
   const ksivParts: string[] = [];
@@ -70,9 +80,35 @@ function readKq(tokens: string[], start: number): { ksiv: string; kri: string; n
   if (!closed) throw new Error('Unbalanced mam-kq span');
   const ksivWord = stripBrackets(ksivParts.join(''));
   const kriWord = stripBrackets(kriParts.join(''));
-  if (!ksivWord || !kriWord) throw new Error('mam-kq without ksiv or kri part');
-  const kriMarks = [...kriWord].filter(isMarkChar).join('');
-  return { ksiv: ksivWord + kriMarks, kri: kriWord, next: i + 1 };
+  if (!ksivWord && !kriWord) throw new Error('mam-kq without ksiv or kri part');
+  const ksivText = ksivWord || kriWord;
+  const kriText = kriWord || ksivWord;
+  let ksivEnd = '';
+  let kriEnd = '';
+  if (endsWord(kriText) && !endsWord(ksivText)) ksivEnd = kriText.at(-1)!;
+  else if (endsWord(ksivText) && !endsWord(kriText)) kriEnd = ksivText.at(-1)!;
+  const kriMarks = [...kriText].filter(isMarkChar).join('');
+  return { ksiv: ksivText + kriMarks + ksivEnd, kri: kriText + kriEnd, next: i + 1 };
+}
+
+export interface KqHalves {
+  /** Ksiv half with the kri's marks and the pair's closing maqaf or space. */
+  ksiv: string;
+  /** Kri half with the pair's closing maqaf or space. */
+  kri: string;
+}
+
+/** The two halves of every mam-kq block in a segment, in order. */
+export function kqHalves(raw: string): KqHalves[] {
+  const tokens = tokenizeMarkup(raw);
+  const out: KqHalves[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!tokens[i].startsWith('<') || classOf(tokens[i]) !== 'mam-kq') continue;
+    const inner = readKq(tokens, i);
+    out.push({ ksiv: inner.ksiv, kri: inner.kri });
+    i = inner.next - 1;
+  }
+  return out;
 }
 
 /**
