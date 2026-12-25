@@ -6,7 +6,7 @@ import {
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, addDays, CYCLE_DAYS, METHODS,
 } from './gematria.mjs';
 
-const DEFAULT_KEY = 'MCON_368';
+const DEFAULT_KEY = process.env.CLASS_KEY ?? '';
 
 function request(base, path, { method = 'GET', headers = {}, body } = {}) {
   return new Promise((resolve) => {
@@ -472,6 +472,7 @@ function parseMcp(res) {
 const enc = encodeURIComponent;
 
 export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://127.0.0.1:8788', key = DEFAULT_KEY } = {}) {
+  if (!key) throw new Error('A key is required: pass --key or set CLASS_KEY.');
   const apiBase = api;
   const mcpBase = mcp;
   const results = [];
@@ -1175,12 +1176,20 @@ function parseArgs(argv) {
     if (a === '--api') out.api = argv[++i];
     else if (a === '--mcp') out.mcp = argv[++i];
     else if (a === '--key') out.key = argv[++i];
+    else if (a === '--help' || a === '-h') {
+      console.log('Usage: check.mjs [--api URL] [--mcp URL] --key KEY (or set CLASS_KEY)');
+      process.exit(0);
+    }
   }
   return out;
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (!args.key) {
+    console.error('A key is required: pass --key or set CLASS_KEY.');
+    process.exit(1);
+  }
   const results = await runChecks(args);
   let failed = 0;
   for (const r of results) {

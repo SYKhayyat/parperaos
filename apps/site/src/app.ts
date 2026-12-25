@@ -38,8 +38,8 @@ export function problemFromResponse(status: number, body: unknown): Problem {
   if (status === 401) {
     return {
       code: fromApi?.code ?? 'unauthorized',
-      message: fromApi?.message ?? 'המפתח חסר או שגוי.',
-      hint: fromApi?.hint ?? 'הזינו מפתח API תקין בתיבת המפתח ונסו שוב.',
+      message: 'המפתח חסר או שגוי.',
+      hint: 'הזינו מפתח API תקין בתיבת המפתח ונסו שוב.',
       retryable: false,
     };
   }

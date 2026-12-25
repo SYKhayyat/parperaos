@@ -3,7 +3,7 @@ import type { IndexStore } from '@parperaos/core';
 import { createApp } from './app';
 import { authorized } from './http';
 
-const KEY = 'MCON_368';
+const KEY = 'ClassKey_Test_1';
 
 function stubStore(): IndexStore {
   const fail = async () => {
@@ -51,7 +51,7 @@ const PATHS = [
 
 const BAD_HEADERS: [string, string | undefined][] = [
   ['missing', undefined],
-  ['wrong key', 'Bearer MCON_369'],
+  ['wrong key', `Bearer ${KEY}-wrong`],
   ['key in lower case', `Bearer ${KEY.toLowerCase()}`],
   ['Basic scheme', `Basic ${KEY}`],
   ['empty bearer', 'Bearer '],
@@ -115,7 +115,7 @@ describe('authorization', () => {
 
   it('fails closed when no key is configured', async () => {
     const closed = createApp({ store: stubStore(), apiKey: '' });
-    for (const header of [undefined, 'Bearer ', 'Bearer MCON_368', 'Bearer anything']) {
+    for (const header of [undefined, 'Bearer ', `Bearer ${KEY}`, 'Bearer anything']) {
       const headers: Record<string, string> = {};
       if (header !== undefined) headers.authorization = header;
       const res = await closed.request('/v1/health', { headers });

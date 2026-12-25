@@ -3,7 +3,7 @@ import type { IndexStore } from '@parperaos/core';
 import { memoryStore } from '@parperaos/engines/testing';
 import { createApp } from './app';
 
-const KEY = 'MCON_368';
+const KEY = 'ClassKey_Test_1';
 const NOW = () => new Date('2026-12-24T15:00:00Z');
 
 function store(): IndexStore {

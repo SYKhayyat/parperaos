@@ -2,14 +2,14 @@
 
 > תקופות וגימטריאות, פרפראות לחכמה. (Avos 3:18)
 
-The gematria of every pasuk in Tanach, and of every phrase of one to three words, in a database; a REST API over it; and a remote MCP server that lets Claude use it. MCON 368 homework.
+The gematria of every pasuk in Tanach, and of every phrase of one to three words, in a database; a REST API over it; and a remote MCP server that lets Claude use it. Class homework.
 
 | | |
 |---|---|
 | MCP server | `https://gematria-mcp.siachshai.online/mcp` |
 | REST API | `https://gematria-api.siachshai.online` |
 | Playground | <https://gematria.siachshai.online> |
-| Key | `Authorization: Bearer MCON_368`, on the API and on the MCP server |
+| Key | `Authorization: Bearer <class key>`, on the API and on the MCP server |
 
 ```
 Claude ──MCP, with the key──> gematria-mcp ──HTTPS, with the key──> gematria-api ──> D1 database
@@ -20,8 +20,8 @@ The MCP server knows only the API's address and the key. It never touches the da
 ## Try it
 
 ```sh
-curl -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/v1/lookup?q=345"
-curl -G -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=משה"
+curl -H "Authorization: Bearer $CLASS_KEY" "https://gematria-api.siachshai.online/v1/lookup?q=345"
+curl -G -H "Authorization: Bearer $CLASS_KEY" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=משה"
 ```
 
 A real answer from the live MCP server: `gematria_lookup` with `q` = משה and `limit` = 3.
@@ -35,7 +35,7 @@ Appears in Tanach: • משה = 345 — Exodus 2:10 (שמות ב:י) [1 word; 72
 • ויאמר לו אליהו = 345 — II Kings 2:4 (מלכים ב ב:ד) [3 words; 2 times]
 ```
 
-In Claude: Settings → Connectors → Add custom connector, give it the MCP address above, choose the API key sign-in, and enter `MCON_368` as the bearer key. Then ask:
+In Claude: Settings → Connectors → Add custom connector, give it the MCP address above, choose the API key sign-in, and enter the class key (the value of `CLASS_KEY`) as the bearer key. Then ask:
 
 - What is the gematria of משה, and what else in Tanach has it?
 - I heard that משיח equals נחש. Is that right, and how special is it?
@@ -169,10 +169,10 @@ npm install
 npx vitest run packages/core packages/stores packages/engines apps   # these use a small built-in index
 
 # API on the built-in sample index (use data/parperaos.sqlite after a full build)
-PARPERAOS_DB=packages/ingest/fixtures/fixture.sqlite STORE=sqlite API_KEY=MCON_368 PORT=8791 npx tsx apps/api/src/node.ts
+PARPERAOS_DB=packages/ingest/fixtures/fixture.sqlite STORE=sqlite API_KEY=$CLASS_KEY PORT=8791 npx tsx apps/api/src/node.ts
 
 # MCP server, in a second terminal
-API_BASE_URL=http://127.0.0.1:8791 API_KEY=MCON_368 PORT=8792 npx tsx apps/mcp/src/index.ts
+API_BASE_URL=http://127.0.0.1:8791 API_KEY=$CLASS_KEY PORT=8792 npx tsx apps/mcp/src/index.ts
 ```
 
 A full build needs the source texts, as `segments.jsonl` files in the folder `PARPERAOS_CORPUS` points to:
@@ -194,5 +194,5 @@ npx wrangler secret put API_KEY && npx wrangler deploy
 cd ../mcp  && npx wrangler secret put API_KEY && npx wrangler deploy
 cd ../site && npx wrangler deploy
 
-node scripts/live/check.mjs --api https://gematria-api.siachshai.online --mcp https://gematria-mcp.siachshai.online --key MCON_368
+node scripts/live/check.mjs --api https://gematria-api.siachshai.online --mcp https://gematria-mcp.siachshai.online --key "$CLASS_KEY"
 ```

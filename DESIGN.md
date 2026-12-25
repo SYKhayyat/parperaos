@@ -3,7 +3,7 @@
 > תקופות וגימטריאות, פרפראות לחכמה. (Avos 3:18)
 
 A gematria index of Tanach, a REST API over it, and a remote MCP server over the API.
-MCON 368. Status: approved 2026-12-24, daf yomi added. free-pi workers write the code; Claude writes briefs, reviews, gates, deploys.
+Class homework. Status: approved 2026-12-24, daf yomi added. free-pi workers write the code; Claude writes briefs, reviews, gates, deploys.
 
 ## 1. Rules that shape everything
 - Every outside thing sits behind a port, chosen by config: store, text source, gematria method, ranker, API address.
@@ -75,7 +75,7 @@ Default is always standard. Others run only when asked for, and the answer names
 - Dates: `date` is a civil date; default is today in `tz` (default America/New_York). Answers say the Hebrew date changes at nightfall.
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
-## 7. API (all GET, all need Authorization: Bearer MCON_368)
+## 7. API (all GET, all need Authorization: Bearer <class key>)
     /v1/lookup?q=        number, word or name -> value + top 20. Optional: book, section, parsha, words, method, limit
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"

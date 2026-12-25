@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { startFake } from './fake-server.mjs';
 import { runChecks } from './check.mjs';
 
-const KEY = 'MCON_368';
+const KEY = 'TestKey_123';
 const here = dirname(fileURLToPath(import.meta.url));
 
 function findOpenssl() {
@@ -61,7 +61,7 @@ function runCli(fake, env) {
 }
 
 async function check(lies) {
-  const fake = await startFake({ lies: lies ?? {} });
+  const fake = await startFake({ lies: lies ?? {}, key: KEY });
   try {
     return await runChecks({ api: fake.apiUrl, mcp: fake.mcpUrl, key: KEY });
   } finally {
@@ -130,7 +130,7 @@ test('a null rarity on a standard lookup is caught', async () => {
 
 test('https: the checker speaks https and verifies the certificate', async (t) => {
   if (!tls) return t.skip('openssl is not available');
-  const fake = await startFake({ tls });
+  const fake = await startFake({ tls, key: KEY });
   try {
     const trusted = await runCli(fake, { ...process.env, NODE_EXTRA_CA_CERTS: tls.certPath });
     assert.equal(trusted.code, 0, trusted.out.slice(-2000));
@@ -144,8 +144,41 @@ test('https: the checker speaks https and verifies the certificate', async (t) =
   }
 });
 
+
+test('the CLI refuses to run without a key, by --key or CLASS_KEY', async () => {
+  const env = { ...process.env };
+  delete env.CLASS_KEY;
+  const child = spawn(process.execPath, [join(here, 'check.mjs')], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env,
+  });
+  let out = '';
+  child.stdout.on('data', (c) => { out += c; });
+  child.stderr.on('data', (c) => { out += c; });
+  const code = await new Promise((resolve) => child.on('close', resolve));
+  assert.equal(code, 1, out.slice(-2000));
+  assert.match(out, /--key or set CLASS_KEY/);
+});
+
+test('the CLI reads the key from CLASS_KEY when --key is not given', async () => {
+  const fake = await startFake({ key: KEY });
+  try {
+    const child = spawn(process.execPath, [join(here, 'check.mjs'), '--api', fake.apiUrl, '--mcp', fake.mcpUrl], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, CLASS_KEY: KEY },
+    });
+    let out = '';
+    child.stdout.on('data', (c) => { out += c; });
+    child.stderr.on('data', (c) => { out += c; });
+    const code = await new Promise((resolve) => child.on('close', resolve));
+    assert.equal(code, 0, out.slice(-2000));
+  } finally {
+    await fake.close();
+  }
+});
+
 test('the CLI prints one line per check and exits 1 on a failure', async () => {
-  const fake = await startFake({ lies: { wrongValue: true } });
+  const fake = await startFake({ lies: { wrongValue: true }, key: KEY });
   try {
     const child = spawn(process.execPath, [join(here, 'check.mjs'), '--api', fake.apiUrl, '--mcp', fake.mcpUrl, '--key', KEY], {
       stdio: ['ignore', 'pipe', 'pipe'],

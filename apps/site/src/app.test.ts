@@ -260,7 +260,8 @@ describe('errors', () => {
       error: { code: 'unauthorized', message: 'Missing or invalid API key', hint: 'Send Authorization: Bearer <key>' },
     });
     expect(fromApi.code).toBe('unauthorized');
-    expect(fromApi.hint).toBe('Send Authorization: Bearer <key>');
+    expect(fromApi.message).toBe('המפתח חסר או שגוי.');
+    expect(fromApi.hint).toBe('הזינו מפתח API תקין בתיבת המפתח ונסו שוב.');
     expect(fromApi.retryable).toBe(false);
 
     const bare = problemFromResponse(401, null);

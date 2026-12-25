@@ -21,9 +21,9 @@
     <form id="lookup-form" class="big-box" novalidate>
       <label for="q">מילה, שם או מספר</label>
       <input id="q" name="q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: משה, בראשית, 345">
-      <label for="key">מפתח API</label>
-      <input id="key" name="key" type="password" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="key-note">
-      <p id="key-note" class="note">המפתח נשמר רק בלשונית הזאת (sessionStorage), ואינו נשלח לשום מקום מלבד ה-API.</p>
+      <label for="key">מפתח API (מפתח הכיתה)</label>
+      <input id="key" name="key" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="מפתח הכיתה" aria-describedby="key-note">
+      <p id="key-note" class="note">הזינו כאן את מפתח הכיתה שקיבלתם. המפתח נשמר רק בלשונית הזאת (sessionStorage), ואינו נשלח לשום מקום מלבד ה-API.</p>
       <button id="lookup-submit" type="submit">חישוב</button>
     </form>
     <p id="lookup-status" class="status" role="status" aria-live="polite"></p>

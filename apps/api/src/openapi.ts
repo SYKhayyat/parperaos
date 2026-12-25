@@ -54,7 +54,7 @@ export const OPENAPI = {
   security: [{ bearerAuth: [] }],
   components: {
     securitySchemes: {
-      bearerAuth: { type: 'http', scheme: 'bearer', description: 'The MCON key, sent as Authorization: Bearer <key>.' },
+      bearerAuth: { type: 'http', scheme: 'bearer', description: 'The class key, sent as Authorization: Bearer <key>.' },
     },
     schemas: { Error: ERROR_SCHEMA },
   },

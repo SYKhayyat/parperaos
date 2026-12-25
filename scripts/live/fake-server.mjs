@@ -4,7 +4,6 @@ import {
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, METHODS, textForValue,
 } from './gematria.mjs';
 
-const KEY = 'MCON_368';
 const BOOKS = {
   genesis: 50, exodus: 40, leviticus: 27, numbers: 36, deuteronomy: 34, joshua: 24, judges: 21,
   isaiah: 66, jeremiah: 52, ezekiel: 48, psalms: 150, proverbs: 31, job: 42, ruth: 4, esther: 10,
@@ -154,14 +153,13 @@ function makeServer(tls, handler) {
   return tls ? https.createServer(tls, handler) : http.createServer(handler);
 }
 
-function startApi(port, lies, tls) {
+function startApi(port, lies, tls, key) {
   return makeServer(tls, (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = url.pathname;
     if (!req.url.startsWith('http') && url.rawQuery) {
       // parsed below
     }
-    const key = getApiKey(req);
     if (!lies.authBypass && !authorized(req, key)) {
       return sendJson(res, 401, { error: { code: 'unauthorized', message: 'A key is required.', hint: 'Send Authorization: Bearer <key>.' } }, { 'WWW-Authenticate': 'Bearer' });
     }
@@ -409,8 +407,6 @@ function startApi(port, lies, tls) {
   });
 }
 
-function getApiKey() { return KEY; }
-
 function authorized(req, key) {
   const h = req.headers.authorization;
   if (typeof h !== 'string') return false;
@@ -447,7 +443,7 @@ function namePasuk(name) {
   return { name, first, last, count: verses.length, verses, notes: [] };
 }
 
-function startMcp(port, lies, tls) {
+function startMcp(port, lies, tls, key) {
   const TOOLS = [
     ['gematria_lookup', ['q'], ['limit']],
     ['gematria_breakdown', ['q'], []],
@@ -514,7 +510,7 @@ function startMcp(port, lies, tls) {
 
   return makeServer(tls, (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (!lies.authBypass && !authorized(req, KEY)) {
+    if (!lies.authBypass && !authorized(req, key)) {
       return sendJson(res, 401, { error: { code: 'unauthorized', message: 'A key is required.', hint: 'Send Authorization: Bearer <key>.' } }, { 'WWW-Authenticate': 'Bearer' });
     }
     if (url.pathname !== '/mcp') {
@@ -542,9 +538,9 @@ function startMcp(port, lies, tls) {
   });
 }
 
-export async function startFake({ lies = {}, tls } = {}) {
-  const apiServer = startApi(0, lies, tls);
-  const mcpServer = startMcp(0, lies, tls);
+export async function startFake({ lies = {}, tls, key = 'TestKey_123' } = {}) {
+  const apiServer = startApi(0, lies, tls, key);
+  const mcpServer = startMcp(0, lies, tls, key);
   await new Promise((r) => apiServer.listen(0, '127.0.0.1', r));
   await new Promise((r) => mcpServer.listen(0, '127.0.0.1', r));
   const apiPort = apiServer.address().port;
