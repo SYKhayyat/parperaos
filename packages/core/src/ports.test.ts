@@ -14,4 +14,13 @@ describe('SCHEMA_SQL', () => {
     expect(indexes.length).toBeGreaterThan(0);
     db.close();
   });
+
+  it('gives baal_haturim a text_plain column with an empty default', () => {
+    const db = new Database(':memory:');
+    db.exec(SCHEMA_SQL);
+    db.prepare('INSERT INTO baal_haturim (id, verse_id, text, mentions_gematria) VALUES (1, 1, ?, 0)').run('בראשית');
+    const row = db.prepare('SELECT text_plain FROM baal_haturim WHERE id = 1').get() as { text_plain: string };
+    expect(row.text_plain).toBe('');
+    db.close();
+  });
 });

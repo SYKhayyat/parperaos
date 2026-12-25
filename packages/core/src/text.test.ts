@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputError, letters, normalize, parseQuery, words } from './text';
+import { InputError, letters, normalize, parseQuery, plainText, words } from './text';
 
 describe('normalize', () => {
   it('removes nikud and teamim without splitting', () => {
@@ -50,6 +50,21 @@ describe('letters and words', () => {
   it('splits words', () => {
     expect(words('תשפ״ז טוב')).toEqual(['תשפז', 'טוב']);
     expect(words('')).toEqual([]);
+  });
+});
+
+describe('plainText', () => {
+  it('folds finals, splits words by one space and drops marks', () => {
+    expect(plainText('אֱלֹהִים אָרֶץ')).toBe('אלהימ ארצ');
+    expect(plainText('  בראשית   ברא  ')).toBe('בראשית ברא');
+    expect(plainText('')).toBe('');
+  });
+
+  it('drops a geresh or gershayim inside a word and splits on a maqaf', () => {
+    expect(plainText("גימ'")).toBe('גימ');
+    expect(plainText('גימ׳')).toBe('גימ');
+    expect(plainText('תשפ״ז')).toBe('תשפז');
+    expect(plainText('בית־המקדש')).toBe('בית המקדש');
   });
 });
 

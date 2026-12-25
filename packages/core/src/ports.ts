@@ -38,6 +38,8 @@ export interface MethodRow {
   book: string;
   chapter: number;
   verse: number;
+  isUnit: boolean;
+  occurrences: number;
 }
 
 export interface BaalHaturimRow {
@@ -45,6 +47,9 @@ export interface BaalHaturimRow {
   verseId: number;
   text: string;
   mentionsGematria: boolean;
+  book: string;
+  chapter: number;
+  verse: number;
 }
 
 export interface DafRow {
@@ -74,8 +79,9 @@ export interface ValueStats {
 
 export interface IndexStore {
   lookup(value: number, f: LookupFilter): Promise<Entry[]>;
-  lookupMethod(method: MethodId, value: number, limit: number): Promise<MethodRow[]>;
+  lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]>;
   valueStats(value: number): Promise<ValueStats>;
+  valueStatsMany(values: number[]): Promise<ValueStats[]>;
   findText(text: string): Promise<Entry | null>;
   verse(book: string, chapter: number, verse: number): Promise<VerseRow | null>;
   versesInParsha(slug: string): Promise<VerseRow[]>;
@@ -150,6 +156,7 @@ CREATE TABLE IF NOT EXISTS baal_haturim (
   id INTEGER PRIMARY KEY,
   verse_id INTEGER NOT NULL,
   text TEXT NOT NULL,
+  text_plain TEXT NOT NULL DEFAULT '',
   mentions_gematria INTEGER NOT NULL
 );
 

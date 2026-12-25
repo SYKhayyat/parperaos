@@ -94,6 +94,17 @@ export function letters(s: string): string {
   return out;
 }
 
+// Hebrew letters with finals folded, words split by one space, quotes and geresh
+// inside a word dropped, maqaf a word break. Shared by ingest and the stores.
+export function plainText(s: string): string {
+  const n = normalize(s);
+  if (!n) return '';
+  return n
+    .split(' ')
+    .map((word) => [...word].map((ch) => FINAL_TO_REGULAR[ch] ?? ch).join(''))
+    .join(' ');
+}
+
 export class InputError extends Error {
   code: string;
   hint: string;
