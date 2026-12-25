@@ -24,6 +24,17 @@ curl -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/
 curl -G -H "Authorization: Bearer MCON_368" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=משה"
 ```
 
+A real answer from the live MCP server: `gematria_lookup` with `q` = משה and `limit` = 3.
+
+```
+משה → 345 (משה) · method standard · top 3 of 392 matches
+Rarity: uncommon — 392 of 540,571 different phrases in Tanach have this value, so a match is uncommon.
+Appears in Tanach: • משה = 345 — Exodus 2:10 (שמות ב:י) [1 word; 729 times]
+• ענני יהוה כי טוב חסדך = 345 — Psalms 69:17 (תהילים סט:יז) [5 words]
+• והנה דבר יהוה אליו = 345 — Genesis 15:4 (בראשית טו:ד) [4 words; 2 times]
+• ויאמר לו אליהו = 345 — II Kings 2:4 (מלכים ב ב:ד) [3 words; 2 times]
+```
+
 In Claude: Settings → Connectors → Add custom connector, give it the MCP address above, choose the API key sign-in, and enter `MCON_368` as the bearer key. Then ask:
 
 - What is the gematria of משה, and what else in Tanach has it?
