@@ -1,0 +1,192 @@
+export interface Match {
+  text: string;
+  value: number;
+  kind: 'verse' | 'sequence';
+  words: number;
+  occurrences: number;
+  source: { book: string; chapter: number; verse: number; en: string; he: string };
+  isUnit: boolean;
+  reading?: 'kri';
+}
+
+export interface Rarity {
+  distinctTexts: number;
+  percent: number;
+  label: 'very rare' | 'rare' | 'uncommon' | 'common';
+  note: string;
+}
+
+export interface Lookup {
+  query: string;
+  kind: 'number' | 'text';
+  text: string | null;
+  value: number;
+  method: string;
+  count: number;
+  matches: Match[];
+  rarity: Rarity;
+  appearsInTanach: Match | null;
+  filters: Record<string, string | number>;
+  notes: string[];
+}
+
+export interface Breakdown {
+  text: string;
+  letterCount: number;
+  wordCount: number;
+  standard: {
+    letters: { letter: string; value: number }[];
+    words: { word: string; value: number }[];
+    total: number;
+  };
+  methods: { id: string; he: string; en: string; value: number; describe: string }[];
+}
+
+export interface Check {
+  claim: string;
+  sides: {
+    expression: string;
+    value: number;
+    terms: { text: string; value: number; factor: number }[];
+  }[];
+  correct: boolean;
+  difference: number;
+  worksWith: { method: string; en: string; note: string }[];
+  methodsTried: number;
+  rarity: Rarity;
+  verdict: string;
+}
+
+export interface Solve {
+  equation: string;
+  unknownValue: number;
+  matches: Match[];
+  notes: string[];
+}
+
+export interface Connect {
+  names: { text: string; value: number }[];
+  sum: number;
+  difference: number | null;
+  sameValue: boolean;
+  sumMatches: Match[];
+  bridges: { from: string; to: string; gap: number; matches: Match[] }[];
+  sharedByMethod: { method: string; value: number }[];
+  notes: string[];
+}
+
+export interface NamePasuk {
+  name: string;
+  first: string;
+  last: string;
+  count: number;
+  verses: {
+    text: string;
+    textMarked: string;
+    source: Match['source'];
+    containsName: boolean;
+  }[];
+  notes: string[];
+}
+
+export interface Acrostic {
+  letters: string;
+  end: 'first' | 'last';
+  verses: { text: string; phrase: string; source: Match['source'] }[];
+  notes: string[];
+}
+
+export interface Skips {
+  word: string;
+  book: string;
+  found: { skip: number; start: Match['source']; end: Match['source'] }[];
+  totalFound: number;
+  expectedByChance: number;
+  note: string;
+}
+
+export interface ExploreVerse {
+  source: Match['source'];
+  parsha: string | null;
+  text: string;
+  textMarked: string;
+  value: number;
+  letterCount: number;
+  wordCount: number;
+  words: { word: string; value: number }[];
+  sameValue: Match[];
+  rarity: Rarity;
+  baalHaturim: string[];
+}
+
+export interface BaalHaturim {
+  items: { source: Match['source']; text: string; mentionsGematria: boolean }[];
+  notes: string[];
+}
+
+export interface PageMatch {
+  text: string;
+  value: number;
+  words: number;
+  isUnit: boolean;
+  where: string;
+}
+
+export interface Daf {
+  daf: {
+    tractate: string;
+    en: string;
+    he: string;
+    daf: number;
+    approximate: boolean;
+    textSource: string;
+  };
+  date: string | null;
+  query: { text: string | null; value: number } | null;
+  matches: PageMatch[];
+  bridges: { value: number; onDaf: PageMatch; inParsha: PageMatch }[];
+  parsha: string | null;
+  notes: string[];
+}
+
+export interface Today {
+  date: string;
+  timezone: string;
+  hebrew: {
+    he: string;
+    year: number;
+    yearValue: number;
+    yearMatches: Match[];
+  };
+  parsha: { en: string; he: string; special?: string; shabbos: string };
+  daf: Daf['daf'];
+  find: { value: number; onDaf: PageMatch; inParsha: PageMatch } | null;
+  personal: {
+    text: string;
+    value: number;
+    inParsha: PageMatch[];
+    onDaf: PageMatch[];
+    inTanach: Match[];
+  } | null;
+  notes: string[];
+}
+
+export interface Simcha {
+  names: { text: string; value: number }[];
+  sum: number;
+  date: string | null;
+  hebrewDate: string | null;
+  parsha: { en: string; he: string } | null;
+  year: { he: string; value: number } | null;
+  parshaMatches: { for: string; matches: PageMatch[] }[];
+  tanachMatches: Match[];
+  pesukim: NamePasuk[];
+  daf: Daf['daf'] | null;
+  dafMatches: PageMatch[];
+  tehillim: { kapitel: number; firstVerse: string } | null;
+  notes: string[];
+}
+
+export interface ApiError {
+  error: { code: string; message: string; hint: string };
+}
