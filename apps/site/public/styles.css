@@ -1,0 +1,362 @@
+:root {
+  color-scheme: light dark;
+  --paper: #f7f1e3;
+  --ink: #241c14;
+  --muted: #6c5d4d;
+  --rule: #d9cdb8;
+  --accent: #8d4a23;
+  --field: #fffaf0;
+  --on-accent: #fff8ec;
+  --serif: "Frank Ruhl Libre", "David", "Times New Roman", Times, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #16120e;
+    --ink: #ece2d0;
+    --muted: #b2a48f;
+    --rule: #3a3127;
+    --accent: #dfa071;
+    --field: #1f1a14;
+    --on-accent: #1b140d;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.75rem 1.25rem 4rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 2.25rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.375rem;
+  line-height: 1.35;
+}
+
+h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+.lede {
+  color: var(--muted);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+section {
+  margin-top: 2.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+label {
+  display: block;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+label:first-child {
+  margin-top: 0;
+}
+
+input {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1.8;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+input#q {
+  font-size: 1.375rem;
+  line-height: 1.9;
+  padding: 0.85rem 0.9rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.6rem 1.4rem;
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.big-box {
+  padding: 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+.big-box button {
+  margin-top: 1rem;
+}
+
+.note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.status {
+  min-height: 1.75rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+
+.status .problem-title {
+  color: var(--ink);
+}
+
+.retry {
+  margin-inline-start: 0.4rem;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.result-head {
+  margin: 1rem 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.value {
+  font-size: 2.5rem;
+  line-height: 1.2;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-text {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  line-height: 1.9;
+  font-weight: 700;
+}
+
+.letters {
+  margin: 0.5rem 0;
+  font-size: 1.375rem;
+  line-height: 1.95;
+}
+
+.breakdown {
+  margin: 0.75rem 0;
+}
+
+.methods {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.methods summary {
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.methods ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.matches {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.match {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.match-phrase {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.9;
+}
+
+.match-meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.match-value {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  margin: 1rem 0 0;
+}
+
+.result .note {
+  margin-top: 1rem;
+}
+
+.today {
+  margin: 0.5rem 0 0;
+}
+
+.today dt {
+  margin-top: 0.85rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.today dd {
+  margin: 0;
+  font-size: 1.1875rem;
+  line-height: 1.85;
+}
+
+.address code {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.35rem 0.55rem;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  background: var(--field);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+code {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.steps {
+  margin: 0 0 0.75rem;
+  padding-inline-start: 1.4rem;
+}
+
+.steps li {
+  margin-bottom: 0.25rem;
+}
+
+.questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.questions li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--rule);
+  line-height: 1.8;
+}
+
+.questions code {
+  display: inline-block;
+  direction: ltr;
+  color: var(--muted);
+}
+
+#card-body {
+  margin-top: 1rem;
+}
+
+#card-canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #f6efdf;
+}
+
+#card-body button {
+  margin-top: 0.85rem;
+}
+
+ul {
+  padding-inline-start: 1.4rem;
+}
+
+#sources li {
+  margin-bottom: 0.35rem;
+}
+
+.motto {
+  margin-top: 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1.8;
+}
+
+@media (max-width: 400px) {
+  main {
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  h1 {
+    font-size: 1.875rem;
+  }
+
+  .value {
+    font-size: 2.125rem;
+  }
+
+  input#q {
+    font-size: 1.25rem;
+  }
+
+  .result-text,
+  .match-phrase {
+    font-size: 1.25rem;
+  }
+}

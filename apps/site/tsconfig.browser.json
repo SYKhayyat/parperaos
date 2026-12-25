@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "outDir": "public",
+    "rootDir": "src",
+    "types": [],
+    "declaration": false,
+    "composite": false
+  },
+  "files": ["src/app.ts"]
+}

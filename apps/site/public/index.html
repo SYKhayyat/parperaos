@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>פרפראות — גימטריה של התנ״ך</title>
+  <meta name="description" content="גימטריה של התנ״ך: ערך, פירוט אות־אות, ומקורות — לפי טעמי המקרא שקובעים מה נחשב ביטוי.">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <h1>פרפראות</h1>
+    <p class="lede">גימטריה של כל התנ״ך: ערך המילה, השם או המספר, פירוט אות־אות, והביטויים השווים עם מקורותיהם — לפי טעמי המקרא שקובעים מה נחשב ביטוי.</p>
+  </header>
+
+  <section id="lookup" aria-labelledby="lookup-title">
+    <h2 id="lookup-title">בדיקה</h2>
+    <form id="lookup-form" class="big-box" novalidate>
+      <label for="q">מילה, שם או מספר</label>
+      <input id="q" name="q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: משה, בראשית, 345">
+      <label for="key">מפתח API</label>
+      <input id="key" name="key" type="password" dir="ltr" autocomplete="off" spellcheck="false" aria-describedby="key-note">
+      <p id="key-note" class="note">המפתח נשמר רק בלשונית הזאת (sessionStorage), ואינו נשלח לשום מקום מלבד ה-API.</p>
+      <button id="lookup-submit" type="submit">חישוב</button>
+    </form>
+    <p id="lookup-status" class="status" role="status" aria-live="polite"></p>
+    <div id="lookup-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
+  <section id="today" aria-labelledby="today-title">
+    <h2 id="today-title">היום</h2>
+    <p id="today-status" class="status" role="status" aria-live="polite"></p>
+    <dl id="today-result" class="today" hidden></dl>
+  </section>
+
+  <section id="claude" aria-labelledby="claude-title">
+    <h2 id="claude-title">שימוש ב-Claude</h2>
+    <p>אפשר לחבר את פרפראות ל-Claude כמחבר חיצוני (MCP). הכתובת:</p>
+    <p class="address"><code dir="ltr">https://gematria-mcp.siachshai.online/mcp</code></p>
+    <ol class="steps">
+      <li><bdi dir="ltr">Settings</bdi> (הגדרות)</li>
+      <li><bdi dir="ltr">Connectors</bdi> (מחברים)</li>
+      <li><bdi dir="ltr">Add custom connector</bdi> (הוספת מחבר מותאם)</li>
+      <li>הדביקו את הכתובת שלמעלה</li>
+      <li>בחרו התחברות במפתח API (<bdi dir="ltr">API-key sign-in</bdi>); המפתח נשלח בכותרת <code dir="ltr">Authorization: Bearer &lt;key&gt;</code></li>
+    </ol>
+    <h3>שש שאלות ששווה לשאול</h3>
+    <ul class="questions">
+      <li>מה הערך של <bdi dir="rtl" lang="he">משה</bdi>, ואילו ביטויים בתנ״ך שווים לו? <code dir="ltr">gematria_lookup</code></li>
+      <li>האם <bdi dir="rtl" lang="he">משיח = נחש</bdi> נכון, ואם לא — באיזו שיטה זה כן עובד? <code dir="ltr">check_gematria_claim</code></li>
+      <li>מה משותף לשמות <bdi dir="rtl" lang="he">אברהם</bdi> ו<bdi dir="rtl" lang="he">שרה</bdi>? <code dir="ltr">connect_names</code></li>
+      <li>אילו פסוקים מתחילים ומסתיימים באותיות של השם <bdi dir="rtl" lang="he">אליהו</bdi>? <code dir="ltr">name_pasuk</code></li>
+      <li>מה היום — תאריך עברי, פרשה, דף יומי, ומה מוצאים בהם? <code dir="ltr">gematria_today</code></li>
+      <li>מה אפשר למצוא היום על הדף היומי בשם <bdi dir="rtl" lang="he">חיים</bdi>? <code dir="ltr">match_daf_yomi</code></li>
+    </ul>
+  </section>
+
+  <section id="card" aria-labelledby="card-title">
+    <h2 id="card-title">כרטיס לתמונה</h2>
+    <p>כל תוצאה אפשר לצייר על גבי קנבס ולהוריד כתמונת PNG: השם או המילה, הערך, הביטוי המוביל והמקור.</p>
+    <p id="card-empty" class="note">הכרטיס יופיע כאן אחרי החיפוש הראשון.</p>
+    <div id="card-body" hidden>
+      <canvas id="card-canvas" width="1080" height="1080" role="img" aria-label="כרטיס התוצאה"></canvas>
+      <button id="card-download" type="button">הורדת PNG</button>
+    </div>
+  </section>
+
+  <section id="sources" aria-labelledby="sources-title">
+    <h2 id="sources-title">מקורות וקרדיטים</h2>
+    <ul>
+      <li>מקרא על פי המסורה — רישיון <bdi dir="ltr">CC BY-SA</bdi>, מתוך מאגר גירסא (Girsa) של ספריא.</li>
+      <li>תלמוד בבלי — מהדורת ויליאם דוידסון (<bdi dir="ltr">William Davidson Edition</bdi>) דרך ספריא.</li>
+      <li>ירושלמי שקלים — תרגום גוגנהיימר (<bdi dir="ltr">Guggenheimer</bdi>) דרך ספריא.</li>
+    </ul>
+    <p class="motto">גימטריא היא פרפרא, לא הוכחה.</p>
+  </section>
+</main>
+</body>
+</html>

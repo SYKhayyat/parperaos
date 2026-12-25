@@ -1,0 +1,339 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  API_BASE,
+  KEY_STORAGE,
+  breakdownUrl,
+  buildUrl,
+  cardFromLookup,
+  drawCard,
+  formatLetterPairs,
+  formatNumber,
+  lookupUrl,
+  problemFromNetwork,
+  problemFromResponse,
+  readStoredKey,
+  requestJson,
+  todayUrl,
+  viewMatch,
+  wrapLines,
+  writeStoredKey,
+  type CardData,
+  type CardPainter,
+} from './app';
+
+describe('urls', () => {
+  it('points every route at the single API constant', () => {
+    expect(new URL(lookupUrl('משה')).origin).toBe(API_BASE);
+    expect(API_BASE).toBe('https://gematria-api.siachshai.online');
+  });
+
+  it('encodes the query and round-trips Hebrew with spaces and punctuation', () => {
+    const url = new URL(lookupUrl('אב + אם?'));
+    expect(url.pathname).toBe('/v1/lookup');
+    expect(url.searchParams.get('q')).toBe('אב + אם?');
+    expect(url.search).not.toContain(' ');
+  });
+
+  it('builds the breakdown and today urls with no stray parameters', () => {
+    const breakdown = new URL(breakdownUrl('בראשית'));
+    expect(breakdown.pathname).toBe('/v1/breakdown');
+    expect(breakdown.searchParams.get('q')).toBe('בראשית');
+    expect(todayUrl()).toBe('https://gematria-api.siachshai.online/v1/today');
+  });
+
+  it('drops undefined and empty optional parameters', () => {
+    const url = new URL(buildUrl('/v1/lookup', { q: 'משה', book: undefined, section: '', words: 2 }));
+    expect([...url.searchParams.keys()]).toEqual(['q', 'words']);
+    expect(url.searchParams.get('words')).toBe('2');
+  });
+});
+
+describe('formatting', () => {
+  it('groups thousands with commas', () => {
+    expect(formatNumber(0)).toBe('0');
+    expect(formatNumber(345)).toBe('345');
+    expect(formatNumber(1234)).toBe('1,234');
+    expect(formatNumber(1000000)).toBe('1,000,000');
+  });
+
+  it('formats a letter-by-letter row', () => {
+    const letters = [
+      { letter: 'מ', value: 40 },
+      { letter: 'ש', value: 300 },
+      { letter: 'ה', value: 5 },
+    ];
+    expect(formatLetterPairs(letters)).toBe('מ 40 · ש 300 · ה 5');
+  });
+
+  it('describes a recurring phrase and a single verse differently', () => {
+    const recurring = viewMatch({
+      text: 'אל שדי',
+      value: 345,
+      kind: 'sequence',
+      words: 2,
+      occurrences: 7,
+      source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
+      isUnit: true,
+    });
+    expect(recurring.detail).toBe('2 מילים · 7 פעמים');
+    expect(recurring.valueText).toBe('345');
+    expect(recurring.sourceHe).toBe('בראשית יז:א');
+    expect(recurring.reading).toBeNull();
+
+    const verse = viewMatch({
+      text: 'בראשית',
+      value: 913,
+      kind: 'verse',
+      words: 1,
+      occurrences: 1,
+      source: { book: 'genesis', chapter: 1, verse: 1, en: 'Genesis 1:1', he: 'בראשית א:א' },
+      isUnit: true,
+      reading: 'kri',
+    });
+    expect(verse.detail).toBe('פסוק');
+    expect(verse.reading).toBe('kri');
+  });
+
+  it('takes the card fields from the top match, or leaves them out when there is no match', () => {
+    const lookup = {
+      query: 'משה',
+      kind: 'text' as const,
+      text: 'משה',
+      value: 345,
+      method: 'standard',
+      count: 1,
+      matches: [
+        {
+          text: 'אל שדי',
+          value: 345,
+          kind: 'sequence' as const,
+          words: 2,
+          occurrences: 3,
+          source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
+          isUnit: true,
+        },
+      ],
+      rarity: { distinctTexts: 1, percent: 0, label: 'very rare' as const, note: '' },
+      appearsInTanach: null,
+      filters: {},
+      notes: [],
+    };
+    expect(cardFromLookup(lookup, 'משה')).toEqual({
+      name: 'משה',
+      value: 345,
+      phrase: 'אל שדי',
+      source: 'בראשית יז:א · Genesis 17:1',
+    });
+
+    const numberLookup = {
+      ...lookup,
+      query: '913',
+      kind: 'number' as const,
+      text: null,
+      value: 913,
+      count: 0,
+      matches: [],
+    };
+    expect(cardFromLookup(numberLookup, ' 913 ')).toEqual({ name: '913', value: 913, phrase: '', source: '' });
+  });
+
+  it('wraps a phrase by measured width and truncates past the last line', () => {
+    const measure = (line: string) => line.length * 10;
+    expect(wrapLines('אב גד הו זח', 60, measure, 3)).toEqual(['אב גד', 'הו זח']);
+    expect(wrapLines('אב גד הו זח', 60, measure, 1)).toEqual(['אב גד…']);
+    expect(wrapLines('', 60, measure, 3)).toEqual([]);
+  });
+});
+
+describe('card drawing', () => {
+  function recorder(): { painter: CardPainter; texts: string[]; rects: number[][] } {
+    const texts: string[] = [];
+    const rects: number[][] = [];
+    const painter: CardPainter = {
+      fillStyle: '',
+      font: '',
+      textAlign: 'start',
+      textBaseline: 'alphabetic',
+      direction: 'ltr',
+      fillRect: (x, y, w, h) => {
+        rects.push([x, y, w, h]);
+      },
+      fillText: (text) => {
+        texts.push(text);
+      },
+      measureText: (text) => ({ width: text.length * 30 }),
+    };
+    return { painter, texts, rects };
+  }
+
+  it('paints the paper, the name, the value, the phrase and the source', () => {
+    const { painter, texts, rects } = recorder();
+    const data: CardData = { name: 'משה', value: 345, phrase: 'אל שדי', source: 'בראשית יז:א · Genesis 17:1' };
+    drawCard(painter, 1080, 1080, data);
+    expect(rects[0]).toEqual([0, 0, 1080, 1080]);
+    expect(texts).toContain('משה');
+    expect(texts).toContain('345');
+    expect(texts).toContain('אל שדי');
+    expect(texts).toContain('בראשית יז:א · Genesis 17:1');
+  });
+
+  it('leaves out the phrase and source lines when the result has none', () => {
+    const { painter, texts } = recorder();
+    drawCard(painter, 1080, 1080, { name: '913', value: 913, phrase: '', source: '' });
+    expect(texts).toEqual(['913', '913']);
+  });
+});
+
+describe('errors', () => {
+  it('keeps the API message and hint for a rejected query', () => {
+    const problem = problemFromResponse(400, {
+      error: {
+        code: 'not_hebrew',
+        message: 'The query is not in Hebrew.',
+        hint: 'Send the name in Hebrew letters, for example משה for Moshe',
+      },
+    });
+    expect(problem).toEqual({
+      code: 'not_hebrew',
+      message: 'The query is not in Hebrew.',
+      hint: 'Send the name in Hebrew letters, for example משה for Moshe',
+      retryable: false,
+    });
+  });
+
+  it('explains a wrong or missing key, with an API answer or without one', () => {
+    const fromApi = problemFromResponse(401, {
+      error: { code: 'unauthorized', message: 'Missing or invalid API key', hint: 'Send Authorization: Bearer <key>' },
+    });
+    expect(fromApi.code).toBe('unauthorized');
+    expect(fromApi.hint).toBe('Send Authorization: Bearer <key>');
+    expect(fromApi.retryable).toBe(false);
+
+    const bare = problemFromResponse(401, null);
+    expect(bare.code).toBe('unauthorized');
+    expect(bare.message).toBe('המפתח חסר או שגוי.');
+    expect(bare.retryable).toBe(false);
+  });
+
+  it('maps a bare server or missing-route response to a readable problem', () => {
+    const server = problemFromResponse(500, null);
+    expect(server.code).toBe('server');
+    expect(server.retryable).toBe(true);
+
+    const missing = problemFromResponse(404, null);
+    expect(missing.code).toBe('not_found');
+    expect(missing.retryable).toBe(false);
+  });
+
+  it('separates a slow network from no connection', () => {
+    expect(problemFromNetwork(true).code).toBe('timeout');
+    expect(problemFromNetwork(true).retryable).toBe(true);
+    expect(problemFromNetwork(false).code).toBe('network');
+    expect(problemFromNetwork(false).retryable).toBe(true);
+  });
+});
+
+describe('requests', () => {
+  type FetchCall = { url: string; headers: Record<string, string> };
+
+  it('sends the bearer key and returns the parsed body', async () => {
+    const calls: FetchCall[] = [];
+    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(input), headers: { ...(init?.headers as Record<string, string>) } });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as typeof fetch;
+
+    const result = await requestJson<{ ok: boolean }>('/v1/health', {}, 'test-key', { fetch: fakeFetch });
+    expect(result).toEqual({ ok: true, data: { ok: true } });
+    expect(calls[0].url).toBe('https://gematria-api.siachshai.online/v1/health');
+    expect(calls[0].headers.Authorization).toBe('Bearer test-key');
+  });
+
+  it('turns an error response into a problem with the API hint', async () => {
+    const fakeFetch = (async () =>
+      new Response(
+        JSON.stringify({ error: { code: 'bad_reference', message: 'Unknown reference', hint: 'Send a book and a verse' } }),
+        { status: 400 },
+      )) as typeof fetch;
+
+    const result = await requestJson('/v1/verse', { ref: 'nope' }, 'test-key', { fetch: fakeFetch });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.problem.code).toBe('bad_reference');
+      expect(result.problem.hint).toBe('Send a book and a verse');
+    }
+  });
+
+  it('treats a 200 without a JSON object as a server problem, not a crash', async () => {
+    const fakeFetch = (async () => new Response('<html>gateway</html>', { status: 200 })) as typeof fetch;
+    const result = await requestJson('/v1/today', {}, 'test-key', { fetch: fakeFetch });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problem.retryable).toBe(true);
+  });
+
+  it('reports a slow network as a timeout', async () => {
+    const hangingFetch = ((_input: string | URL | Request, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as typeof fetch;
+
+    const result = await requestJson('/v1/today', {}, 'test-key', { fetch: hangingFetch, timeoutMs: 10 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.problem.code).toBe('timeout');
+      expect(result.problem.retryable).toBe(true);
+    }
+  });
+
+  it('reports a refused connection as a network problem', async () => {
+    const brokenFetch = (async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof fetch;
+
+    const result = await requestJson('/v1/today', {}, 'test-key', { fetch: brokenFetch });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.problem.code).toBe('network');
+  });
+});
+
+describe('stored key', () => {
+  function memoryStorage(): {
+    data: Map<string, string>;
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
+  } {
+    const data = new Map<string, string>();
+    return {
+      data,
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        data.set(key, value);
+      },
+      removeItem: (key) => {
+        data.delete(key);
+      },
+    };
+  }
+
+  it('stores the key under its own name and clears it when emptied', () => {
+    const storage = memoryStorage();
+    expect(readStoredKey(storage)).toBe('');
+    writeStoredKey(storage, 'abc123');
+    expect(storage.data.get(KEY_STORAGE)).toBe('abc123');
+    expect(readStoredKey(storage)).toBe('abc123');
+    writeStoredKey(storage, '');
+    expect(readStoredKey(storage)).toBe('');
+    expect(storage.data.has(KEY_STORAGE)).toBe(false);
+  });
+});
+
+describe('page source', () => {
+  it('never embeds an API key in the page or its module', () => {
+    for (const file of ['public/index.html', 'public/app.js', 'public/styles.css']) {
+      const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+      expect(source).not.toMatch(/MCON_/);
+    }
+  });
+});
