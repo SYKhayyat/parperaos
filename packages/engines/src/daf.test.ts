@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { memoryStore } from './testing';
+import { daf } from './daf';
+
+const store = memoryStore();
+
+describe('daf', () => {
+  it('answers a daf ref and bridges it to the parsha of today', async () => {
+    const ctx = { now: new Date('2026-10-10T12:00:00Z') };
+    const result = await daf(store, { ref: 'Berakhot 2a' }, ctx);
+    expect(result.daf).toMatchObject({
+      tractate: 'berakhot',
+      en: 'Berachos',
+      he: 'ברכות',
+      daf: 2,
+      approximate: false,
+      textSource: 'Girsa Bavli (William Davidson)',
+    });
+    expect(result.date).toBeNull();
+    expect(result.parsha).toBe('bereshit');
+    expect(result.bridges.length).toBeGreaterThan(0);
+    for (const bridge of result.bridges) {
+      expect(bridge.onDaf.value).toBe(bridge.value);
+      expect(bridge.inParsha.value).toBe(bridge.value);
+      expect(bridge.onDaf.where).toBe('Berachos 2a');
+      expect(bridge.inParsha.where.startsWith('Genesis ')).toBe(true);
+    }
+  });
+
+  it('finds the phrases on the daf with a value, for a word or a number', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const byWord = await daf(store, { ref: 'Berakhot 2a', q: 'שמע' }, ctx);
+    expect(byWord.query).toEqual({ text: 'שמע', value: 410 });
+    expect(byWord.matches.length).toBeGreaterThan(0);
+    expect(byWord.matches.every((m) => m.value === 410 && m.where === 'Berachos 2a')).toBe(true);
+    const byNumber = await daf(store, { ref: 'Berakhot 2a', q: '345' }, ctx);
+    expect(byNumber.query).toEqual({ text: null, value: 345 });
+  });
+
+  it('uses the date for the daf and says so, and says nothing matches when there is no text', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const result = await daf(store, { date: '2026-12-24' }, ctx);
+    expect(result.daf.en).toBe('Temurah');
+    expect(result.daf.daf).toBe(4);
+    expect(result.date).toBe('2026-12-24');
+    expect(result.query).toBeNull();
+    expect(result.bridges).toEqual([]);
+    expect(result.notes.some((n) => n.includes('nightfall'))).toBe(true);
+  });
+
+  it('says when a value has no phrase on the daf', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const result = await daf(store, { ref: 'Berakhot 2a', q: '999999' }, ctx);
+    expect(result.matches).toEqual([]);
+    expect(result.notes.some((n) => n.includes('999999'))).toBe(true);
+  });
+
+  it('rejects ref and date together and a bad date', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    await expect(daf(store, { ref: 'Berakhot 2a', date: '2026-12-24' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
+    await expect(daf(store, { date: '2026-13-40' }, ctx)).rejects.toMatchObject({ code: 'bad_date' });
+  });
+});

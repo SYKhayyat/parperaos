@@ -1,0 +1,65 @@
+import { InputError, letters, normalize, type IndexStore, type VerseRow } from '@parperaos/core';
+import type { Acrostic } from './types';
+import { sourceOf, type Ctx } from './shared';
+
+export interface AcrosticInput {
+  letters: string;
+  end?: 'first' | 'last';
+}
+
+function patternOf(verseWords: string[], end: 'first' | 'last'): string {
+  return verseWords
+    .map((w) => {
+      const ls = letters(w);
+      return end === 'first' ? ls[0] ?? '' : ls.slice(-1);
+    })
+    .join('');
+}
+
+function phraseAt(verse: VerseRow, lettersText: string, end: 'first' | 'last'): string {
+  const verseWords = normalize(verse.text).split(' ').filter(Boolean);
+  const pattern = patternOf(verseWords, end);
+  const at = pattern.indexOf(lettersText);
+  if (at < 0) return '';
+  return verseWords.slice(at, at + lettersText.length).join(' ');
+}
+
+export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx): Promise<Acrostic> {
+  void ctx;
+  const end = input.end ?? 'first';
+  if (end !== 'first' && end !== 'last') {
+    throw new InputError('bad_parameter', `end must be first or last, not ${String(input.end)}.`, 'Send end=first for roshei teivos or end=last for sofei teivos.');
+  }
+  const raw = normalize(input.letters);
+  if (raw === '') {
+    throw new InputError('empty_query', 'No Hebrew letters were given.', 'Send 2 to 20 Hebrew letters, for example אלול.');
+  }
+  if (raw.includes(' ')) {
+    throw new InputError('bad_parameter', 'Acrostic letters must be one run of Hebrew letters.', 'Send letters without spaces, for example אלול.');
+  }
+  const letterText = letters(raw);
+  if (letterText.length < 2 || letterText.length > 20) {
+    throw new InputError('bad_parameter', `Acrostic letters must be 2 to 20 letters, and got ${letterText.length}.`, 'Send between 2 and 20 Hebrew letters.');
+  }
+
+  const rows = await store.acrostic(letterText, end, 50);
+  const verses = rows
+    .map((row) => ({
+      text: row.text,
+      phrase: phraseAt(row, letterText, end),
+      source: sourceOf(row.book, row.chapter, row.verse),
+    }))
+    .filter((v) => v.phrase !== '');
+
+  const notes: string[] = [];
+  if (verses.length === 0) {
+    notes.push(`No pasuk spells ${letterText} with its ${end} letters.`);
+  }
+
+  return {
+    letters: letterText,
+    end,
+    verses,
+    notes,
+  };
+}

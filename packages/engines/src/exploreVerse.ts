@@ -1,0 +1,33 @@
+import { InputError, letters, parseRef, valueOf, type IndexStore } from '@parperaos/core';
+import type { ExploreVerse } from './types';
+import { entryMatch, rarityOf, sourceOf, type Ctx } from './shared';
+
+export interface ExploreVerseInput {
+  ref: string;
+}
+
+export async function exploreVerse(store: IndexStore, input: ExploreVerseInput, ctx: Ctx): Promise<ExploreVerse> {
+  void ctx;
+  const ref = parseRef(input.ref);
+  const row = await store.verse(ref.book, ref.chapter, ref.verse);
+  if (!row) {
+    throw new InputError('not_found', `There is no verse at ${input.ref}.`, 'Check the chapter and verse, for example Genesis 1:1.');
+  }
+  const verseWords = row.text.split(' ').filter(Boolean);
+  const sameValue = (await store.lookup(row.value, { limit: 10 })).map(entryMatch);
+  const baal = await store.baalHaturim({ verseId: row.id, limit: 20 });
+
+  return {
+    source: sourceOf(row.book, row.chapter, row.verse),
+    parsha: row.parsha,
+    text: row.text,
+    textMarked: row.textMarked,
+    value: row.value,
+    letterCount: letters(row.text).length,
+    wordCount: verseWords.length,
+    words: verseWords.map((word) => ({ word, value: valueOf(word, 'standard') })),
+    sameValue,
+    rarity: await rarityOf(store, row.value),
+    baalHaturim: baal.map((b) => b.text),
+  };
+}
