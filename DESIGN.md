@@ -32,6 +32,7 @@ Source: Miqra according to the Masorah (Aleppo Codex tradition), CC-BY-SA, as he
 Chosen because it has teamim, which the ranking needs. README credits it.
 - Drop HTML, footnotes, parsha marks. Maqaf, paseq and spaces separate words. Finals count as regular letters.
 - Ksiv is the indexed text. Kri rows are added and flagged `reading: "kri"`.
+  A maqaf inside one half of a ksiv/kri pair separates words in the other half too (לך [לכה־]נא is two words either way).
 - Footnotes marked "ספרי ספרד ואשכנז" supply the Ashkenaz/Sefard spelling, which is what we index.
 - GATE: Torah letter count must be 304,805 (Gen 78064, Ex 63529, Lev 44790, Num 63530, Deut 54892).
   Prototype with footnotes dropped but not applied: 304,801.
@@ -54,8 +55,9 @@ Clustered on (value, rank): top 20 = 20 rows read, no second index to pay for.
 1. A phrase that occurs many times is listed once, with its count and first source. Repeats are stored, ranked last.
 2. Whole pesukim first, at most five.
 3. Then phrases the trop itself treats as a unit (starts after a pause, ends on a pause), before phrases cut mid-thought.
-4. Inside each group 3-, 2- and 1-word matches take turns, so one length never fills the page.
+4. Inside each group the lengths take turns, longest first (5, 4, 3, 2, 1 words), so one length never fills the page.
 5. Inside each length: more occurrences first, then Tanach order.
+   `occurrences` is the number of places the text stands in Tanach, ksiv and kri rows counted together.
 Checked on real data: משה gives אל שדי; משיח gives נחש; יוסף gives ציון and אהל מועד. All on page one.
 
 ## 6. Methods
