@@ -71,8 +71,6 @@ SEGMENT_ID_RE = re.compile(r"^girsa:([^/]+)/(\d+):(\d+)#")
 
 # Kri/ksiv markup: mam-kq-k is the written form (ksiv), mam-kq-q the read
 # form (kri).  Both orders occur in the corpus, so each span is handled alone.
-KQ_K_RE = re.compile(r'<span class="mam-kq-k">(.*?)</span>', re.S)
-KQ_Q_RE = re.compile(r'<span class="mam-kq-q">(.*?)</span>', re.S)
 FOOTNOTE_RE = re.compile(
     r'<sup class="footnote-marker">.*?</sup>\s*'
     r'<i class="footnote">(.*?)</i>', re.S
@@ -139,18 +137,79 @@ def _tagless(s):
     return BRACE_RE.sub(" ", s)
 
 
+TOKEN_RE = re.compile(r"<[^>]*>|[^<]+")
+
+
+def _span_end(tokens, i):
+    depth = 0
+    for j in range(i, len(tokens)):
+        t = tokens[j]
+        if t.startswith("<span"):
+            depth += 1
+        elif t.startswith("</span"):
+            depth -= 1
+            if depth == 0:
+                return j
+    return len(tokens) - 1
+
+
+def _inner_span(tokens, start):
+    """Return (content, next index) for a span open token at start."""
+    end = _span_end(tokens, start)
+    return "".join(t for t in tokens[start + 1:end] if not t.startswith("<")), \
+        end + 1
+
+
+def _kq_plain(raw, want):
+    """Plain text with kri/ksiv markup resolved to the requested reading.
+
+    A kq-k/kq-q pair inside mam-kq is read one way or the other; a lone
+    kq-k or kq-q marks a reading whose letters equal the written ones.
+    """
+    tokens = TOKEN_RE.findall(raw)
+    out = []
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t.startswith("<span") and 'class="mam-kq"' in t:
+            end = _span_end(tokens, i)
+            inner = tokens[i + 1:end]
+            k = q = None
+            j = 0
+            while j < len(inner):
+                u = inner[j]
+                if u.startswith("<span") and "mam-kq-k" in u:
+                    k, j = _inner_span(inner, j)
+                elif u.startswith("<span") and "mam-kq-q" in u:
+                    q, j = _inner_span(inner, j)
+                else:
+                    j += 1
+            if k is not None and q is not None:
+                # A maqaf inside one half of the pair separates words in
+                # the other half too (DESIGN 3: לך [לכה־]נא is two either way).
+                picked = k if want == "ksiv" else q
+                other = q if want == "ksiv" else k
+                if "\u05be" in other and "\u05be" not in picked:
+                    picked += "\u05be"
+                out.append(picked)
+            elif k is not None:
+                out.append(k)
+            elif q is not None:
+                out.append(q)
+            i = end + 1
+            continue
+        if not t.startswith("<"):
+            out.append(t)
+        i += 1
+    return _tagless("".join(out))
+
+
 def clean_ksiv(raw):
-    """Markup -> plain ksiv text (tags kept out, kri content dropped)."""
-    s = KQ_K_RE.sub(lambda m: m.group(1), raw)
-    s = KQ_Q_RE.sub("", s)
-    return _tagless(s)
+    return _kq_plain(raw, "ksiv")
 
 
 def clean_kri(raw):
-    """Markup -> plain text with every kri word read in place of its ksiv."""
-    s = KQ_Q_RE.sub(lambda m: m.group(1), raw)
-    s = KQ_K_RE.sub("", s)
-    return _tagless(s)
+    return _kq_plain(raw, "kri")
 
 
 def parse_footnote(content):
@@ -564,23 +623,31 @@ def _check_all(conn, verses, verse_index, variants, ksiv_counter,
     del checked
 
     # --- 3. ranking within each value
+    # DESIGN 5 (amended 03586cc): occurrences is the number of places the
+    # text stands in Tanach, ksiv and kri rows counted together.
     occ = {}
-    for text, reading, total, mains in conn.execute(
-            "SELECT text, reading, COUNT(*), "
+    occ_reading = {}
+    for text, reading, total in conn.execute(
+            "SELECT text, reading, COUNT(*) FROM entries GROUP BY text, reading"):
+        occ_reading[(text, reading)] = total
+    for text, total, mains in conn.execute(
+            "SELECT text, COUNT(*), "
             "SUM(CASE WHEN is_repeat=0 THEN 1 ELSE 0 END) "
-            "FROM entries GROUP BY text, reading"):
-        occ[(text, reading)] = (total, mains)
-    for (text, reading), (total, mains) in occ.items():
+            "FROM entries GROUP BY text"):
+        occ[text] = (total, mains)
+    for text, (total, mains) in occ.items():
         if mains != 1:
-            report.problem("non-repeat text listed %d times" % mains,
-                           "text=%r reading=%s" % (text, reading))
-    main_texts = {}
-    for text, total in conn.execute(
-            "SELECT text, COUNT(*) FROM entries WHERE is_repeat=0 "
-            "GROUP BY text"):
-        if total > 1:
-            report.problem("non-repeat text listed more than once",
-                           "text=%r main rows=%d" % (text, total))
+            report.problem("non-repeat text counted %d times" % mains,
+                           "text=%r" % text)
+    split_occ = sum(
+        1 for (text, reading), n in occ_reading.items()
+        if n != occ[text][0])
+    if split_occ:
+        report.note(
+            "note: %d (text,reading) groups have fewer rows than occurrences "
+            "counts; occurrences counts ksiv and kri rows together "
+            "(DESIGN 5; the task brief said 'that text and reading group')"
+            % split_occ)
 
     cur = conn.execute(
         "SELECT value, rank, kind, text, reading, is_repeat, occurrences "
@@ -602,7 +669,7 @@ def _check_all(conn, verses, verse_index, variants, ksiv_counter,
         first_sequence_rank = None
         verses_before = 0
         for rank, kind, text, reading, is_repeat, occurrences in rows:
-            total, mains = occ.get((text, reading), (None, None))
+            total, mains = occ.get(text, (None, None))
             if total is not None and occurrences != total:
                 report.problem("occurrences wrong",
                                "value=%d rank=%d text=%r reading=%s "
@@ -610,11 +677,10 @@ def _check_all(conn, verses, verse_index, variants, ksiv_counter,
                                    val, rank, text, reading, occurrences,
                                    total))
             if not is_repeat:
-                key = (text, reading)
-                if key in seen_nonrepeat:
+                if text in seen_nonrepeat:
                     report.problem("non-repeat text listed twice",
                                    "value=%d text=%r" % (val, text))
-                seen_nonrepeat.add(key)
+                seen_nonrepeat.add(text)
                 max_nonrepeat = max(max_nonrepeat, rank)
             else:
                 if min_repeat is None or rank < min_repeat:

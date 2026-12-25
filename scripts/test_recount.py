@@ -159,11 +159,11 @@ def build_context(corpus_root, books):
 
     groups = defaultdict(list)
     for r in rows:
-        groups[(r["text"], r["reading"])].append(r)
+        groups[r["text"]].append(r)
     for group in groups.values():
         group.sort(key=lambda r: (
             recount.BOOK_ORDER[r["book"]], r["chapter"], r["verse"],
-            r["word_start"], r["words"]))
+            r["word_start"], r["words"], r["reading"]))
         for i, r in enumerate(group):
             r["occurrences"] = len(group)
             r["is_repeat"] = 0 if i == 0 else 1
@@ -273,6 +273,13 @@ class RecountTest(unittest.TestCase):
         self.assertEqual(v2["kri_words"],
                          ["\u05d5\u05d9\u05d0\u05de\u05e8",
                           "\u05d0\u05dc\u05d4\u05d9\u05dd", "\u05d4\u05d9\u05e6\u05d0"])
+        # a maqaf in one half of a ksiv/kri pair separates both readings
+        pair = ('<span class="mam-kq"><span class="mam-kq-k">(\u05d0\u05d1)</span> '
+                '<span class="mam-kq-q">[\u05d0\u05d1\u05be]</span></span>\u05d2\u05d3')
+        self.assertEqual(recount.normalize_words(recount.clean_ksiv(pair)),
+                         ["\u05d0\u05d1", "\u05d2\u05d3"])
+        self.assertEqual(recount.normalize_words(recount.clean_kri(pair)),
+                         ["\u05d0\u05d1", "\u05d2\u05d3"])
         v4 = index[("genesis", 1, 4)]
         self.assertEqual(v4["words"],
                          ["\u05d2\u05d3\u05d5\u05dc", "\u05de\u05e0\u05e9\u05d0"])
