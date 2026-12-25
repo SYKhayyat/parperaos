@@ -166,7 +166,7 @@ export function loadAllDapim(): DafText[] {
         daf: amud.daf,
         amud: amud.amud,
         text: amud.text,
-        approximate: tractate === 'tamid',
+        approximate: false,
       });
     }
   }

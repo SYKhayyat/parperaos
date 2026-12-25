@@ -106,13 +106,32 @@ describe('fixture index', () => {
       { daf: 4, amud: 'a' },
       { daf: 4, amud: 'b' },
     ]);
-    const baal = db.prepare('SELECT text, mentions_gematria FROM baal_haturim ORDER BY id').all() as {
+    const baal = db.prepare('SELECT text, text_plain, mentions_gematria FROM baal_haturim ORDER BY id').all() as {
       text: string;
+      text_plain: string;
       mentions_gematria: number;
     }[];
-    expect(baal).toHaveLength(6);
+    expect(baal).toHaveLength(5);
     expect(baal.filter((b) => b.mentions_gematria === 1)).toHaveLength(3);
-    expect(baal.every((b) => b.text.length > 0)).toBe(true);
+    expect(baal.every((b) => b.text.length > 0 && b.text_plain.length > 0)).toBe(true);
+    expect(baal.every((b) => !b.text.includes('<'))).toBe(true);
+  });
+
+  it('has no local path or sources key in meta', () => {
+    const meta = db.prepare('SELECT key, value FROM meta').all() as { key: string; value: string }[];
+    expect(meta.some((m) => m.key === 'sources')).toBe(false);
+    expect(meta.every((m) => !m.value.includes('/home/'))).toBe(true);
+    const byKey = new Map(meta.map((m) => [m.key, m.value]));
+    expect(byKey.get('daf_text_source')).toBe('William Davidson Edition - Vocalized Aramaic; Shekalim: Guggenheimer; Kinnim and Middot: Torat Emet 357');
+    expect(byKey.get('licence_tanach')).toBe('Miqra according to the Masorah, CC-BY-SA');
+    expect(byKey.get('licence_bavli')).toBe('William Davidson Edition - Vocalized Aramaic, CC-BY-NC');
+    expect(byKey.get('licence_shekalim')).toBe('The Jerusalem Talmud, ed. Heinrich W. Guggenheimer, CC-BY');
+    expect(byKey.get('licence_mishnah')).toBe('Torat Emet 357, CC-BY-NC');
+    expect(byKey.get('licence_baal_haturim')).toBe('Kitzur Baal HaTurim, On Your Way, Public Domain');
+    expect(byKey.get('licence')).toBe('CC-BY-SA');
+    expect(Number(byKey.get('rows_entries'))).toBe((db.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n);
+    expect(Number(byKey.get('rows_verses'))).toBe((db.prepare('SELECT COUNT(*) AS n FROM verses').get() as { n: number }).n);
+    expect(Number(byKey.get('distinct_texts'))).toBe((db.prepare('SELECT COUNT(DISTINCT text) AS n FROM entries').get() as { n: number }).n);
   });
 
   it('keeps book letters and verse offsets in step', () => {

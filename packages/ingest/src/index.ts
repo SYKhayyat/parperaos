@@ -1,7 +1,7 @@
 import { dafFor } from '@parperaos/core';
 import { loadBaalHaturim } from './baal';
 import { buildDatabase, type BuildCounts } from './build';
-import { DEFAULT_DB_PATH, FIXTURE_DB_PATH, FIXTURE_SQL_DIR, WORKS_ROOT } from './corpus';
+import { DEFAULT_DB_PATH, FIXTURE_DB_PATH, FIXTURE_SQL_DIR } from './corpus';
 import { FOOTNOTES_NOT_APPLIED } from './corrections';
 import { loadAllDapim, type DafText } from './dapim';
 import { exportSqlite } from './export';
@@ -78,13 +78,17 @@ export function runIngest(dbPath: string = DEFAULT_DB_PATH): BuildCounts {
 
   console.log('reading Baal HaTurim');
   const baal = loadBaalHaturim();
-  if (baal.missingBooks.length) console.log(`Baal HaTurim not in the corpus for: ${baal.missingBooks.join(', ')}`);
 
   const meta: Record<string, string> = {
     corpus: 'Miqra according to the Masorah; Bavli (William Davidson); Yerushalmi Shekalim (Guggenheimer); Mishnah Kinnim and Middot',
     licence: 'CC-BY-SA',
+    licence_tanach: 'Miqra according to the Masorah, CC-BY-SA',
+    licence_bavli: 'William Davidson Edition - Vocalized Aramaic, CC-BY-NC',
+    licence_shekalim: 'The Jerusalem Talmud, ed. Heinrich W. Guggenheimer, CC-BY',
+    licence_mishnah: 'Torat Emet 357, CC-BY-NC',
+    licence_baal_haturim: 'Kitzur Baal HaTurim, On Your Way, Public Domain',
+    daf_text_source: 'William Davidson Edition - Vocalized Aramaic; Shekalim: Guggenheimer; Kinnim and Middot: Torat Emet 357',
     built_at: new Date().toISOString().slice(0, 10),
-    sources: `${WORKS_ROOT} (Girsa corpus)`,
     books: '39',
   };
 

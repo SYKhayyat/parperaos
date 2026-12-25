@@ -29,6 +29,13 @@ describe('loadAllDapim', () => {
     expect(tamid[0].text.startsWith('מתני׳ בשלשה מקומות')).toBe(true);
   });
 
+  it('marks only Kinnim and Middot approximate', () => {
+    const tamid = dapim.filter((d) => d.tractate === 'tamid');
+    expect(tamid.every((d) => d.approximate === false)).toBe(true);
+    const approximate = new Set(dapim.filter((d) => d.approximate).map((d) => d.tractate));
+    expect([...approximate].sort()).toEqual(['kinnim', 'middot']);
+  });
+
   it('reads Temurah 4 as two amudim', () => {
     const rows = dapim.filter((d) => d.tractate === 'temurah' && d.daf === 4);
     expect(rows.map((d) => d.amud)).toEqual(['a', 'b']);

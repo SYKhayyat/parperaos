@@ -30,7 +30,7 @@ export interface BuildInput {
 }
 
 const METHOD_LIMIT = 40;
-export const MAX_METHOD_ROWS = 1_000_000;
+export const MAX_METHOD_ROWS = 2_000_000;
 
 type Row = Record<string, string | number | null>;
 
@@ -175,6 +175,7 @@ export function buildDatabase(input: BuildInput): BuildCounts {
       id: ++baalId,
       verse_id: verseId,
       text: b.text,
+      text_plain: b.textPlain,
       mentions_gematria: b.mentionsGematria ? 1 : 0,
     });
   }
@@ -227,8 +228,10 @@ export function buildDatabase(input: BuildInput): BuildCounts {
     const meta: Record<string, string> = {
       ...input.meta,
       verses: String(verseRows.length),
+      rows_verses: String(verseRows.length),
       words: String(words),
       entries: String(count),
+      rows_entries: String(count),
       texts: String(texts.length),
       method_values: String(methodRows.length),
       distinct_texts: String(texts.length),
@@ -277,7 +280,7 @@ function entryInsertRow(row: EntryRow): Row {
   };
 }
 
-export function buildMethodRows(entryRows: EntryRow[]): Row[] {
+export function buildMethodRows(entryRows: EntryRow[], maxRows: number = MAX_METHOD_ROWS): Row[] {
   const methodIds = Object.keys(METHODS).filter((m) => m !== 'standard') as MethodId[];
   const base = entryRows.filter((r) => !r.isRepeat && (r.kind === 'verse' || r.words <= 3));
   const out: Row[] = [];
@@ -322,13 +325,13 @@ export function buildMethodRows(entryRows: EntryRow[]): Row[] {
       }
     }
   }
-  if (out.length > MAX_METHOD_ROWS) {
+  if (out.length > maxRows) {
     const perRank: number[] = new Array(METHOD_LIMIT + 1).fill(0);
     for (const row of out) perRank[row.rank as number]++;
     let cumulative = 0;
     let cut = 0;
     for (let rank = 1; rank <= METHOD_LIMIT; rank++) {
-      if (cumulative + perRank[rank] > MAX_METHOD_ROWS) break;
+      if (cumulative + perRank[rank] > maxRows) break;
       cumulative += perRank[rank];
       cut = rank;
     }

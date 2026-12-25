@@ -1,4 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { DEFAULT_DB_PATH, DEFAULT_SQL_DIR } from './corpus';
 
@@ -6,7 +7,7 @@ export const MAX_STATEMENT_BYTES = 90 * 1024;
 export const MAX_FILE_BYTES = 40_000_000;
 const STATEMENT_BUDGET = MAX_STATEMENT_BYTES - 2048;
 const FILE_BUDGET = 38_000_000;
-const CHUNK_CHARS = 20_000;
+const CHUNK_BUDGET = STATEMENT_BUDGET - 2048;
 
 export interface ExportResult {
   files: string[];
@@ -53,7 +54,28 @@ function tableNames(db: Database.Database): string[] {
   return ordered;
 }
 
-/** One row as INSERT statement(s); an oversized value is appended in chunks. */
+function quoteSize(value: string): number {
+  return Buffer.byteLength(quote(value));
+}
+
+/** Splits text into chunks whose quoted form stays inside the chunk budget, never inside a character. */
+function chunks(text: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  for (const ch of text) {
+    const next = current + ch;
+    if (current && quoteSize(next) > CHUNK_BUDGET) {
+      out.push(current);
+      current = ch;
+    } else {
+      current = next;
+    }
+  }
+  if (current) out.push(current);
+  return out;
+}
+
+/** One row as INSERT statement(s); oversized values are appended in chunks. */
 function rowStatements(
   table: string,
   columns: string[],
@@ -68,16 +90,30 @@ function rowStatements(
   const where = pk.map((c) => `${c} = ${quote(row[columns.indexOf(c)])}`).join(' AND ');
   if (!where) throw new Error(`Row in ${table} is too large to insert without a primary key`);
   const inline = [...quoted];
-  const extra: string[] = [];
-  for (let i = 0; i < row.length; i++) {
-    if (Buffer.byteLength(quoted[i]) <= STATEMENT_BUDGET / 2) continue;
-    const text = String(row[i]);
+  const blanked: number[] = [];
+  const ordered = quoted
+    .map((q, i) => ({ i, size: Buffer.byteLength(q) }))
+    .filter(({ i }) => !pk.includes(columns[i]))
+    .sort((a, b) => b.size - a.size);
+  let insertSize = Buffer.byteLength(oneLine);
+  for (const { i, size } of ordered) {
+    if (insertSize <= STATEMENT_BUDGET) break;
     inline[i] = "''";
-    for (let at = 0; at < text.length; at += CHUNK_CHARS) {
-      extra.push(`UPDATE ${table} SET ${columns[i]} = ${columns[i]} || ${quote(text.slice(at, at + CHUNK_CHARS))} WHERE ${where};`);
+    blanked.push(i);
+    insertSize -= size - 2;
+  }
+  const insert = prefix + `(${inline.join(',')});`;
+  if (Buffer.byteLength(insert) > STATEMENT_BUDGET) {
+    throw new Error(`Row in ${table} has no short columns to keep its INSERT under ${STATEMENT_BUDGET} bytes`);
+  }
+  const extra: string[] = [];
+  for (const i of blanked) {
+    const text = String(row[i]);
+    for (const chunk of chunks(text)) {
+      extra.push(`UPDATE ${table} SET ${columns[i]} = ${columns[i]} || ${quote(chunk)} WHERE ${where};`);
     }
   }
-  return [prefix + `(${inline.join(',')});`, ...extra];
+  return [insert, ...extra];
 }
 
 export function exportSqlite(dbPath: string, outDir: string): ExportResult {
@@ -124,7 +160,7 @@ export function exportSqlite(dbPath: string, outDir: string): ExportResult {
   const writeFile = () => {
     if (current.length === 0) return;
     const name = `${String(fileIndex).padStart(3, '0')}.sql`;
-    writeFileSync(`${outDir}${name}`, current.join('\n') + '\n');
+    writeFileSync(join(outDir, name), current.join('\n') + '\n');
     files.push(name);
     fileIndex++;
     current = [];
@@ -138,7 +174,7 @@ export function exportSqlite(dbPath: string, outDir: string): ExportResult {
     currentBytes += size;
   }
   writeFile();
-  const bytes = files.reduce((n, f) => n + readFileSyncSafe(`${outDir}${f}`).length, 0);
+  const bytes = files.reduce((n, f) => n + readFileSyncSafe(join(outDir, f)).length, 0);
   return { files, statements: statements.length, bytes };
 }
 
@@ -170,7 +206,7 @@ export function loadSqlFiles(dbPath: string, sqlDir: string): string[] {
   const db = new Database(dbPath);
   db.pragma('journal_mode = OFF');
   const files = readdirSync(sqlDir).filter((f) => f.endsWith('.sql')).sort();
-  for (const file of files) db.exec(readFileSyncSafe(`${sqlDir}${file}`).toString('utf8'));
+  for (const file of files) db.exec(readFileSyncSafe(join(sqlDir, file)).toString('utf8'));
   db.close();
   return files;
 }

@@ -14,7 +14,7 @@ let loadedPath: string;
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'parperaos-export-'));
   dbPath = join(dir, 'fixture.sqlite');
-  sqlDir = join(dir, 'sql') + '/';
+  sqlDir = join(dir, 'sql');
   loadedPath = join(dir, 'loaded.sqlite');
   buildFixture(dbPath);
   exportSqlite(dbPath, sqlDir);
@@ -45,6 +45,63 @@ describe('exportSqlite', () => {
     for (const file of readdirSync(sqlDir).filter((f) => f.endsWith('.sql'))) {
       const text = readFileSync(join(sqlDir, file), 'utf8');
       for (const statement of text.split('\n')) {
+        if (!statement.trim()) continue;
+        expect(Buffer.byteLength(statement)).toBeLessThanOrEqual(MAX_STATEMENT_BYTES);
+      }
+    }
+  });
+
+  it('round-trips a 300 KB value with quotes, Hebrew and astral characters', () => {
+    const longPath = join(dir, 'long.sqlite');
+    copyFileSync(dbPath, longPath);
+    const unit = "בְּרֵאשִׁית 'שָׁלוֹם' 😀 ";
+    let long = '';
+    while (Buffer.byteLength(long) < 300 * 1024) long += unit;
+    const db = new Database(longPath);
+    db.prepare(`INSERT INTO meta (key, value) VALUES (?, ?)`).run('long_test', long);
+    db.close();
+    const outDir = join(dir, 'sql-long');
+    const loaded = join(dir, 'loaded-long.sqlite');
+    exportSqlite(longPath, outDir);
+    loadSqlFiles(loaded, outDir);
+    expect(compareDatabases(longPath, loaded)).toEqual([]);
+    const check = new Database(loaded, { readonly: true });
+    const value = (check.prepare(`SELECT value FROM meta WHERE key = 'long_test'`).get() as { value: string }).value;
+    const rows = check.prepare(`SELECT COUNT(*) AS n FROM meta WHERE key = 'long_test'`).get() as { n: number };
+    check.close();
+    expect(rows.n).toBe(1);
+    expect(value).toBe(long);
+    for (const file of readdirSync(outDir).filter((f) => f.endsWith('.sql'))) {
+      for (const statement of readFileSync(join(outDir, file), 'utf8').split('\n')) {
+        if (!statement.trim()) continue;
+        expect(Buffer.byteLength(statement)).toBeLessThanOrEqual(MAX_STATEMENT_BYTES);
+      }
+    }
+  });
+
+  it('chunks two long columns whose INSERT together would exceed the limit', () => {
+    const widePath = join(dir, 'wide.sqlite');
+    copyFileSync(dbPath, widePath);
+    const letters = 'ב'.repeat(22_500);
+    const starts = 'x'.repeat(45_000);
+    const db = new Database(widePath);
+    db.prepare(`INSERT INTO book_letters (book, letters, verse_starts_json) VALUES (?, ?, ?)`).run('wide', letters, starts);
+    db.close();
+    const outDir = join(dir, 'sql-wide');
+    const loaded = join(dir, 'loaded-wide.sqlite');
+    exportSqlite(widePath, outDir);
+    loadSqlFiles(loaded, outDir);
+    expect(compareDatabases(widePath, loaded)).toEqual([]);
+    const check = new Database(loaded, { readonly: true });
+    const row = check.prepare(`SELECT letters, verse_starts_json FROM book_letters WHERE book = 'wide'`).get() as {
+      letters: string;
+      verse_starts_json: string;
+    };
+    check.close();
+    expect(row.letters).toBe(letters);
+    expect(row.verse_starts_json).toBe(starts);
+    for (const file of readdirSync(outDir).filter((f) => f.endsWith('.sql'))) {
+      for (const statement of readFileSync(join(outDir, file), 'utf8').split('\n')) {
         if (!statement.trim()) continue;
         expect(Buffer.byteLength(statement)).toBeLessThanOrEqual(MAX_STATEMENT_BYTES);
       }

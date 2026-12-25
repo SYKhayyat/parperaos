@@ -34,9 +34,15 @@ export function buildFixture(dbPath: string, log?: (line: string) => void): Buil
   const meta: Record<string, string> = {
     corpus: 'parperaos fixture',
     licence: 'CC-BY-SA',
+    licence_tanach: 'Miqra according to the Masorah, CC-BY-SA',
+    licence_bavli: 'William Davidson Edition - Vocalized Aramaic, CC-BY-NC',
+    licence_shekalim: 'The Jerusalem Talmud, ed. Heinrich W. Guggenheimer, CC-BY',
+    licence_mishnah: 'Torat Emet 357, CC-BY-NC',
+    licence_baal_haturim: 'Kitzur Baal HaTurim, On Your Way, Public Domain',
+    daf_text_source: 'William Davidson Edition - Vocalized Aramaic; Shekalim: Guggenheimer; Kinnim and Middot: Torat Emet 357',
     built_at: new Date().toISOString().slice(0, 10),
+    books: '4',
     fixture: 'genesis 1-3, exodus 1-2, psalms 1, ruth 1, temurah 4, baal haturim genesis 1:1-5',
-    sources: 'Girsa corpus (Sefaria)',
   };
   return buildDatabase({ verses: tanach.verses, dapim, baal, meta, dbPath, log });
 }
