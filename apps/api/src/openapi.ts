@@ -1,0 +1,236 @@
+const ERROR_SCHEMA = {
+  type: 'object',
+  required: ['error'],
+  properties: {
+    error: {
+      type: 'object',
+      required: ['code', 'message', 'hint'],
+      properties: {
+        code: { type: 'string' },
+        message: { type: 'string' },
+        hint: { type: 'string' },
+      },
+    },
+  },
+} as const;
+
+function errorResponse(description: string) {
+  return {
+    description,
+    content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+  };
+}
+
+function jsonResponse(description: string) {
+  return { description, content: { 'application/json': { schema: { type: 'object' } } } };
+}
+
+const COMMON_RESPONSES = {
+  '400': errorResponse('Bad input: the error says what to send instead.'),
+  '401': errorResponse('Missing or wrong API key.'),
+  '405': errorResponse('Only GET and HEAD are accepted.'),
+  '500': errorResponse('Something went wrong on our side.'),
+};
+
+function param(
+  name: string,
+  description: string,
+  schema: Record<string, unknown>,
+  required = false,
+) {
+  return { name, in: 'query', required, description, schema };
+}
+
+export const OPENAPI = {
+  openapi: '3.1.0',
+  info: {
+    title: 'Parperaos gematria API',
+    version: '1.0.0',
+    description:
+      'A gematria index of Tanach: values, phrases, verses, daf yomi and parsha. ' +
+      'Every route is GET, needs Authorization: Bearer <key>, and answers JSON.',
+  },
+  servers: [{ url: 'https://gematria-api.siachshai.online' }],
+  security: [{ bearerAuth: [] }],
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', description: 'The MCON key, sent as Authorization: Bearer <key>.' },
+    },
+    schemas: { Error: ERROR_SCHEMA },
+  },
+  paths: {
+    '/': {
+      get: {
+        summary: 'A short index of the routes, with one example each.',
+        operationId: 'index',
+        responses: { '200': jsonResponse('The route index.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/openapi.json': {
+      get: {
+        summary: 'This document.',
+        operationId: 'openapi',
+        responses: { '200': jsonResponse('The OpenAPI 3.1 document.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/lookup': {
+      get: {
+        summary: 'Number, word or name to its value and top matches.',
+        operationId: 'lookup',
+        parameters: [
+          param('q', 'A number, a Hebrew word or a name.', { type: 'string' }, true),
+          param('book', 'Slug of a book, for example genesis.', { type: 'string' }),
+          param('section', 'One part of Tanach.', { type: 'string', enum: ['torah', 'neviim', 'ksuvim'] }),
+          param('parsha', 'Slug of a parsha, for example bereshit.', { type: 'string' }),
+          param('words', 'Only phrases of this many words.', { type: 'integer', minimum: 1, maximum: 5 }),
+          param('method', 'Gematria method, default standard.', { type: 'string' }),
+          param('limit', 'How many matches to return, default 20.', { type: 'integer', minimum: 1, maximum: 100 }),
+        ],
+        responses: { '200': jsonResponse('The value, its matches and how rare the value is.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/breakdown': {
+      get: {
+        summary: 'The arithmetic letter by letter, in every method.',
+        operationId: 'breakdown',
+        parameters: [param('q', 'Hebrew text to break down.', { type: 'string' }, true)],
+        responses: { '200': jsonResponse('Letters, words and totals in every method.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/check': {
+      get: {
+        summary: 'Is this gematria claim right, and how rare is it.',
+        operationId: 'check',
+        parameters: [
+          param('claim', 'A claim of the form "משיח = נחש", terms joined by + or -.', { type: 'string' }, true),
+        ],
+        responses: { '200': jsonResponse('The two sides, the verdict and the methods that work.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/solve': {
+      get: {
+        summary: 'Finds the words that fill the gap in an equation.',
+        operationId: 'solve',
+        parameters: [
+          param('equation', 'An equation with exactly one ?, for example "משה + ? = תורה".', { type: 'string' }, true),
+          param('limit', 'How many matches to return.', { type: 'integer', minimum: 1, maximum: 100 }),
+        ],
+        responses: { '200': jsonResponse('The unknown value and the words that have it.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/connect': {
+      get: {
+        summary: 'Links two or more names: shared values, the sum, and bridges.',
+        operationId: 'connect',
+        parameters: [
+          param('names', 'Two to five names, separated by commas or +.', { type: 'string' }, true),
+        ],
+        responses: { '200': jsonResponse('Shared values, sum matches and bridges between the names.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/name-pasuk': {
+      get: {
+        summary: 'Pesukim that begin and end with the letters of a name.',
+        operationId: 'namePasuk',
+        parameters: [param('name', 'A Hebrew name.', { type: 'string' }, true)],
+        responses: { '200': jsonResponse('The pesukim and their sources.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/simcha': {
+      get: {
+        summary: 'A vort for a simcha: names, date or parsha, and the week around them.',
+        operationId: 'simcha',
+        parameters: [
+          param('names', 'One to five names, separated by commas or +.', { type: 'string' }, true),
+          param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
+          param('parsha', 'Slug of a parsha, instead of the date.', { type: 'string' }),
+          param('occasion', 'What is being celebrated.', {
+            type: 'string',
+            enum: ['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'],
+          }),
+          param('age', 'Age, for a birthday.', { type: 'integer', minimum: 1, maximum: 130 }),
+          param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
+        ],
+        responses: { '200': jsonResponse('The names, the day, the parsha and the matches.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/acrostic': {
+      get: {
+        summary: 'Roshei and sofei teivos: the phrases whose words spell the letters.',
+        operationId: 'acrostic',
+        parameters: [
+          param('letters', 'Two to twenty Hebrew letters.', { type: 'string' }, true),
+          param('end', 'first for roshei teivos, last for sofei teivos.', { type: 'string', enum: ['first', 'last'] }),
+        ],
+        responses: { '200': jsonResponse('The verses and the phrase that spells the letters.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/skips': {
+      get: {
+        summary: 'Equidistant letter skips in one book, with the number expected by chance.',
+        operationId: 'skips',
+        parameters: [
+          param('word', 'Three to twelve Hebrew letters.', { type: 'string' }, true),
+          param('book', 'Slug of a book, for example genesis.', { type: 'string' }, true),
+          param('max_skip', 'Largest skip to try, default 50.', { type: 'integer', minimum: 2, maximum: 500 }),
+        ],
+        responses: { '200': jsonResponse('The skips found and the number expected by chance.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/verse': {
+      get: {
+        summary: 'One pasuk: values word by word, its best matches and Baal HaTurim on it.',
+        operationId: 'exploreVerse',
+        parameters: [
+          param('ref', 'A reference such as Genesis 1:1 or בראשית א:א.', { type: 'string' }, true),
+        ],
+        responses: { '200': jsonResponse('The verse, its words and its matches.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/baal-haturim': {
+      get: {
+        summary: 'What the Baal HaTurim said, by pasuk, word or number.',
+        operationId: 'baalHaturim',
+        parameters: [
+          param('ref', 'A verse reference.', { type: 'string' }),
+          param('q', 'A Hebrew word or a number.', { type: 'string' }),
+        ],
+        responses: { '200': jsonResponse('The Baal HaTurim comments found.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/daf': {
+      get: {
+        summary: 'The daf of the day, or a daf asked for: its matches and the parsha bridge.',
+        operationId: 'daf',
+        parameters: [
+          param('q', 'A word, name or number to look for on the daf.', { type: 'string' }),
+          param('ref', 'A daf such as Temurah 4 or ברכות ב.', { type: 'string' }),
+          param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
+          param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
+          param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
+        ],
+        responses: { '200': jsonResponse('The daf, its matches and the bridges to the parsha.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/today': {
+      get: {
+        summary: 'Hebrew date, parsha, daf, the year value and one find for the day.',
+        operationId: 'today',
+        parameters: [
+          param('q', 'A word, name or number, to make the day personal.', { type: 'string' }),
+          param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
+          param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
+          param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
+        ],
+        responses: { '200': jsonResponse('The day: Hebrew date, parsha, daf and one find.'), ...COMMON_RESPONSES },
+      },
+    },
+    '/v1/health': {
+      get: {
+        summary: 'Whether the API is up, what corpus it holds and how much of it.',
+        operationId: 'health',
+        responses: { '200': jsonResponse('ok, the corpus name and its counts.'), ...COMMON_RESPONSES },
+      },
+    },
+  },
+};

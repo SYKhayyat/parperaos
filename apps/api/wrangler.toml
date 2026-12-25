@@ -1,0 +1,17 @@
+name = "gematria-api"
+main = "src/worker.ts"
+compatibility_date = "2024-12-24"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+routes = [
+  { pattern = "gematria-api.siachshai.online", custom_domain = true }
+]
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "parperaos"
+database_id = "FILL_AT_DEPLOY"
