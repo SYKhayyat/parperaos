@@ -1,53 +1,74 @@
-import { BOOKS, PARSHIYOS, letters } from '@parperaos/core';
+import { BOOKS, PARSHIYOS, letters, plainText } from '@parperaos/core';
 import type { LookupFilter } from '@parperaos/core';
 import type { Query, SqlValue } from './driver';
 
 const ENTRY_COLS =
   'value, rank, text, kind, words, book, chapter, verse, word_start, is_unit, occurrences, is_repeat, reading';
 const VERSE_COLS = 'id, book, chapter, verse, parsha, text, text_marked, value, first_letters, last_letters';
-const METHOD_COLS = 'method, value, rank, text, kind, words, book, chapter, verse';
 
 function placeholders(n: number): string {
   return Array.from({ length: n }, () => '?').join(',');
 }
 
-export function lookupQuery(value: number, f: LookupFilter): Query | null {
-  const where: string[] = ['value = ?'];
-  const params: SqlValue[] = [value];
-
-  if (!f.includeRepeats) where.push('is_repeat = 0');
+// Shared by lookup and lookupMethod so both honour every filter in SQL.
+// Returns null when a filter names something that cannot exist.
+function filterWhere(f: LookupFilter, p: string, params: SqlValue[]): string[] | null {
+  const where: string[] = [];
+  if (!f.includeRepeats) where.push(`${p}is_repeat = 0`);
   if (f.words !== undefined) {
-    where.push('words = ?');
+    where.push(`${p}words = ?`);
     params.push(f.words);
   }
   if (f.book !== undefined) {
-    where.push('book = ?');
+    where.push(`${p}book = ?`);
     params.push(f.book);
   }
   if (f.section !== undefined) {
     const books = BOOKS.filter((b) => b.section === f.section).map((b) => b.slug);
     if (books.length === 0) return null;
-    where.push(`book IN (${placeholders(books.length)})`);
+    where.push(`${p}book IN (${placeholders(books.length)})`);
     params.push(...books);
   }
   if (f.parsha !== undefined) {
-    const parsha = PARSHIYOS.find((p) => p.slug === f.parsha);
+    const parsha = PARSHIYOS.find((x) => x.slug === f.parsha);
     if (!parsha) return null;
-    where.push('book = ?');
+    where.push(`${p}book = ?`);
     params.push(parsha.book);
-    where.push('(chapter > ? OR (chapter = ? AND verse >= ?))');
+    where.push(`(${p}chapter > ? OR (${p}chapter = ? AND ${p}verse >= ?))`);
     params.push(parsha.from[0], parsha.from[0], parsha.from[1]);
-    where.push('(chapter < ? OR (chapter = ? AND verse <= ?))');
+    where.push(`(${p}chapter < ? OR (${p}chapter = ? AND ${p}verse <= ?))`);
     params.push(parsha.to[0], parsha.to[0], parsha.to[1]);
   }
-  params.push(f.limit);
-  return { sql: `SELECT ${ENTRY_COLS} FROM entries WHERE ${where.join(' AND ')} ORDER BY rank LIMIT ?`, params };
+  return where;
 }
 
-export function lookupMethodQuery(method: string, value: number, limit: number): Query {
+export function lookupQuery(value: number, f: LookupFilter): Query | null {
+  const params: SqlValue[] = [value];
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const where = ['e.value = ?', ...filters];
+  params.push(f.limit);
   return {
-    sql: `SELECT ${METHOD_COLS} FROM method_values WHERE method = ? AND value = ? ORDER BY rank LIMIT ?`,
-    params: [method, value, limit],
+    sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')} FROM entries e WHERE ${where.join(' AND ')} ORDER BY e.rank LIMIT ?`,
+    params,
+  };
+}
+
+export function lookupMethodQuery(method: string, value: number, f: LookupFilter): Query | null {
+  const params: SqlValue[] = [method, value];
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const where = ['mv.method = ?', 'mv.value = ?', ...filters];
+  params.push(f.limit);
+  return {
+    sql: `SELECT mv.method, mv.value, mv.rank, mv.text, mv.kind, mv.words, mv.book, mv.chapter, mv.verse,
+                 e.is_unit, e.occurrences
+          FROM method_values mv
+          JOIN texts t ON t.text = mv.text
+          JOIN entries e ON e.value = t.value AND e.rank = t.rank
+          WHERE ${where.join(' AND ')}
+          ORDER BY mv.rank LIMIT ?`,
+    params,
   };
 }
 
@@ -119,18 +140,25 @@ export function baalHaturimQuery(f: {
   const where: string[] = [];
   const params: SqlValue[] = [];
   if (f.verseId !== undefined) {
-    where.push('verse_id = ?');
+    where.push('b.verse_id = ?');
     params.push(f.verseId);
   }
   if (f.text !== undefined && f.text !== '') {
-    where.push('instr(text, ?) > 0');
-    params.push(f.text);
+    const plain = plainText(f.text);
+    if (plain === '') {
+      where.push('1 = 0');
+    } else {
+      where.push(`instr(' ' || b.text_plain || ' ', ' ' || ? || ' ') > 0`);
+      params.push(plain);
+    }
   }
-  if (f.onlyGematria) where.push('mentions_gematria = 1');
+  if (f.onlyGematria) where.push('b.mentions_gematria = 1');
   const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
   params.push(f.limit);
   return {
-    sql: `SELECT id, verse_id, text, mentions_gematria FROM baal_haturim${clause} ORDER BY id LIMIT ?`,
+    sql: `SELECT b.id, b.verse_id, b.text, b.mentions_gematria, v.book, v.chapter, v.verse
+          FROM baal_haturim b JOIN verses v ON v.id = b.verse_id${clause}
+          ORDER BY b.id LIMIT ?`,
     params,
   };
 }
@@ -146,9 +174,24 @@ export function metaQuery(): Query {
   return { sql: 'SELECT key, value FROM meta ORDER BY key', params: [] };
 }
 
+export function metaValueQuery(key: string): Query {
+  return { sql: 'SELECT value FROM meta WHERE key = ?', params: [key] };
+}
+
+export function textCountQuery(): Query {
+  return { sql: 'SELECT COUNT(*) AS n FROM texts', params: [] };
+}
+
 export function valueStatsQuery(value: number): Query {
   return {
     sql: 'SELECT value, distinct_texts, total_rows FROM value_stats WHERE value = ?',
     params: [value],
+  };
+}
+
+export function valueStatsManyQuery(values: number[]): Query {
+  return {
+    sql: `SELECT value, distinct_texts, total_rows FROM value_stats WHERE value IN (${placeholders(values.length)})`,
+    params: [...values],
   };
 }

@@ -24,6 +24,17 @@ it('sqlite store reads an open hand-seeded database', async () => {
   db.close();
 });
 
+it('valueStats takes allDistinctTexts from the distinct_texts meta key, and counts only when it is absent', async () => {
+  const db = seededSqlite(':memory:');
+  db.prepare("UPDATE meta SET value = '999' WHERE key = 'distinct_texts'").run();
+  const store = sqliteStore(db);
+  expect((await store.valueStats(358)).allDistinctTexts).toBe(999);
+  db.prepare("DELETE FROM meta WHERE key = 'distinct_texts'").run();
+  const older = sqliteStore(db);
+  expect((await older.valueStats(358)).allDistinctTexts).toBe(5);
+  db.close();
+});
+
 it('sqlite store reads and writes a file path', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'parperaos-sqlite-'));
   const file = join(dir, 'index.sqlite');

@@ -20,7 +20,10 @@ import {
   lookupMethodQuery,
   lookupQuery,
   metaQuery,
+  metaValueQuery,
   parshaQuery,
+  textCountQuery,
+  valueStatsManyQuery,
   valueStatsQuery,
   verseQuery,
   versesByEndsQuery,
@@ -77,6 +80,8 @@ function toMethodRow(r: SqlRow): MethodRow {
     book: str(r.book),
     chapter: num(r.chapter),
     verse: num(r.verse),
+    isUnit: Boolean(r.is_unit),
+    occurrences: num(r.occurrences),
   };
 }
 
@@ -86,6 +91,9 @@ function toBaalHaturim(r: SqlRow): BaalHaturimRow {
     verseId: num(r.verse_id),
     text: str(r.text),
     mentionsGematria: Boolean(r.mentions_gematria),
+    book: str(r.book),
+    chapter: num(r.chapter),
+    verse: num(r.verse),
   };
 }
 
@@ -109,24 +117,59 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
     return q ? driver.first(q.sql, q.params) : null;
   }
 
+  let allDistinct: number | null = null;
+  async function allDistinctTexts(): Promise<number> {
+    if (allDistinct !== null) return allDistinct;
+    const meta = await one(metaValueQuery('distinct_texts'));
+    const raw = meta ? str(meta.value).trim() : '';
+    if (/^\d+$/.test(raw)) {
+      allDistinct = Number(raw);
+      return allDistinct;
+    }
+    const total = await one(textCountQuery());
+    allDistinct = num(total?.n);
+    return allDistinct;
+  }
+
   return {
     async lookup(value: number, f: LookupFilter): Promise<Entry[]> {
       return (await rows(lookupQuery(value, f))).map(toEntry);
     },
 
-    async lookupMethod(method: MethodId, value: number, limit: number): Promise<MethodRow[]> {
-      return (await rows(lookupMethodQuery(method, value, limit))).map(toMethodRow);
+    async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
+      return (await rows(lookupMethodQuery(method, value, f))).map(toMethodRow);
     },
 
     async valueStats(value: number): Promise<ValueStats> {
       const row = await one(valueStatsQuery(value));
-      const total = await one({ sql: 'SELECT COUNT(*) AS n FROM texts', params: [] });
       return {
         value,
         distinctTexts: num(row?.distinct_texts),
         totalRows: num(row?.total_rows),
-        allDistinctTexts: num(total?.n),
+        allDistinctTexts: await allDistinctTexts(),
       };
+    },
+
+    async valueStatsMany(values: number[]): Promise<ValueStats[]> {
+      if (values.length === 0) return [];
+      const unique = [...new Set(values)];
+      const found = new Map<number, { distinctTexts: number; totalRows: number }>();
+      for (let i = 0; i < unique.length; i += 100) {
+        const chunk = unique.slice(i, i + 100);
+        for (const r of await rows(valueStatsManyQuery(chunk))) {
+          found.set(num(r.value), { distinctTexts: num(r.distinct_texts), totalRows: num(r.total_rows) });
+        }
+      }
+      const all = await allDistinctTexts();
+      return values.map((value) => {
+        const hit = found.get(value);
+        return {
+          value,
+          distinctTexts: hit?.distinctTexts ?? 0,
+          totalRows: hit?.totalRows ?? 0,
+          allDistinctTexts: all,
+        };
+      });
     },
 
     async findText(text: string): Promise<Entry | null> {

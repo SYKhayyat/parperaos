@@ -1,3 +1,4 @@
+import { plainText } from '@parperaos/core';
 import type { Query, SqlValue } from './driver';
 
 function insert(table: string, row: Record<string, SqlValue>): Query {
@@ -42,7 +43,7 @@ export function seedStatements(): Query[] {
   const entries: Record<string, SqlValue>[] = [
     { value: 913, rank: 1, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 1, word_start: 1, is_unit: 1, occurrences: 2, is_repeat: 0, reading: 'ksiv' },
     { value: 913, rank: 2, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 2, verse: 1, word_start: 1, is_unit: 1, occurrences: 2, is_repeat: 1, reading: 'ksiv' },
-    { value: 1116, rank: 1, text: 'בראשית ברא', kind: 'sequence', words: 2, book: 'genesis', chapter: 1, verse: 1, word_start: 1, is_unit: 1, occurrences: 1, is_repeat: 0, reading: 'ksiv' },
+    { value: 1116, rank: 1, text: 'בראשית ברא', kind: 'sequence', words: 2, book: 'genesis', chapter: 1, verse: 1, word_start: 1, is_unit: 0, occurrences: 1, is_repeat: 0, reading: 'ksiv' },
     { value: 1202, rank: 1, text: 'בראשית ברא אלהים', kind: 'verse', words: 3, book: 'genesis', chapter: 1, verse: 1, word_start: 1, is_unit: 1, occurrences: 1, is_repeat: 0, reading: 'ksiv' },
     { value: 358, rank: 1, text: 'משיח', kind: 'sequence', words: 1, book: 'exodus', chapter: 1, verse: 1, word_start: 1, is_unit: 1, occurrences: 1, is_repeat: 0, reading: 'ksiv' },
     { value: 358, rank: 2, text: 'נחש', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 2, word_start: 2, is_unit: 1, occurrences: 1, is_repeat: 0, reading: 'ksiv' },
@@ -54,18 +55,25 @@ export function seedStatements(): Query[] {
     { text: 'משיח', value: 358, rank: 1 },
     { text: 'נחש', value: 358, rank: 2 },
     { text: 'בראשית ברא אלהים', value: 1202, rank: 1 },
+    { text: 'בראשית ברא', value: 1116, rank: 1 },
   ];
 
   const methods: Record<string, SqlValue>[] = [
     { method: 'standard', value: 913, rank: 1, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 1 },
     { method: 'kolel', value: 914, rank: 1, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 1 },
+    { method: 'kolel', value: 1117, rank: 1, text: 'בראשית ברא', kind: 'sequence', words: 2, book: 'genesis', chapter: 1, verse: 1 },
+    { method: 'standard', value: 358, rank: 1, text: 'משיח', kind: 'sequence', words: 1, book: 'exodus', chapter: 1, verse: 1 },
+    { method: 'standard', value: 358, rank: 2, text: 'נחש', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 2 },
   ];
 
-  const baal: Record<string, SqlValue>[] = [
-    { id: 1, verse_id: 1, text: 'בראשית — לשון ברא', mentions_gematria: 0 },
-    { id: 2, verse_id: 1, text: 'ברא אלהים בגימטריא אלף', mentions_gematria: 1 },
-    { id: 3, verse_id: 4, text: 'ואלה שמות — לשון בני ישראל', mentions_gematria: 0 },
+  const baalTexts: [number, number, string, number][] = [
+    [1, 1, 'בראשית — לשון ברא', 0],
+    [2, 1, 'ברא אלהים בגימטריא אלף', 1],
+    [3, 4, 'ואלה שמות — לשון בני ישראל', 0],
   ];
+  const baal: Record<string, SqlValue>[] = baalTexts.map(([id, verseId, text, gematria]) => ({
+    id, verse_id: verseId, text, text_plain: plainText(text), mentions_gematria: gematria,
+  }));
 
   const dapim: Record<string, SqlValue>[] = [
     { ref: 'berakhot-2a', tractate: 'berakhot', daf: 2, amud: 'a', text: 'תנא משמיה דרבי יוחנן', approximate: 0 },
@@ -75,7 +83,7 @@ export function seedStatements(): Query[] {
 
   const meta: Record<string, SqlValue>[] = [
     { key: 'corpus', value: 'Miqra al pi haMesorah' },
-    { key: 'distinct_texts', value: '4' },
+    { key: 'distinct_texts', value: '5' },
   ];
 
   const stats: Record<string, SqlValue>[] = [

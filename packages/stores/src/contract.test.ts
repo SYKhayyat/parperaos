@@ -158,17 +158,49 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
   });
 
   it('lookupMethod reads the requested method and value', async () => {
-    const rows = await store.lookupMethod('standard', 913, 10);
+    const rows = await store.lookupMethod('standard', 913, { limit: 10 });
     expect(rows).toEqual([
-      { method: 'standard', value: 913, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 1 },
+      { method: 'standard', value: 913, text: 'בראשית', kind: 'sequence', words: 1, book: 'genesis', chapter: 1, verse: 1, isUnit: true, occurrences: 2 },
     ]);
-    expect((await store.lookupMethod('kolel', 914, 10)).map((r) => r.text)).toEqual(['בראשית']);
-    expect(await store.lookupMethod('standard', 914, 10)).toEqual([]);
+    expect((await store.lookupMethod('kolel', 914, { limit: 10 })).map((r) => r.text)).toEqual(['בראשית']);
+    expect(await store.lookupMethod('standard', 914, { limit: 10 })).toEqual([]);
+    expect(await store.lookupMethod('kolel', 1117, { limit: 10 })).toEqual([
+      { method: 'kolel', value: 1117, text: 'בראשית ברא', kind: 'sequence', words: 2, book: 'genesis', chapter: 1, verse: 1, isUnit: false, occurrences: 1 },
+    ]);
+  });
+
+  it('lookupMethod applies every lookup filter in SQL', async () => {
+    const all = await store.lookupMethod('standard', 358, { limit: 10 });
+    expect(all.map((r) => r.text)).toEqual(['משיח', 'נחש']);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, book: 'exodus' })).map((r) => r.text)).toEqual(['משיח']);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, book: 'genesis' })).map((r) => r.text)).toEqual(['נחש']);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, section: 'torah' })).map((r) => r.text)).toEqual(['משיח', 'נחש']);
+    expect(await store.lookupMethod('standard', 358, { limit: 10, section: 'neviim' })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, parsha: 'shemot' })).map((r) => r.text)).toEqual(['משיח']);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, parsha: 'bereshit' })).map((r) => r.text)).toEqual(['נחש']);
+    expect(await store.lookupMethod('standard', 358, { limit: 10, parsha: 'no-such-parsha' })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, words: 1 })).map((r) => r.text)).toEqual(['משיח', 'נחש']);
+    expect(await store.lookupMethod('standard', 358, { limit: 10, words: 2 })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 1 })).map((r) => r.text)).toEqual(['משיח']);
   });
 
   it('valueStats reports the row counts and the size of the index', async () => {
-    expect(await store.valueStats(358)).toEqual({ value: 358, distinctTexts: 2, totalRows: 3, allDistinctTexts: 4 });
-    expect(await store.valueStats(777)).toEqual({ value: 777, distinctTexts: 0, totalRows: 0, allDistinctTexts: 4 });
+    expect(await store.valueStats(358)).toEqual({ value: 358, distinctTexts: 2, totalRows: 3, allDistinctTexts: 5 });
+    expect(await store.valueStats(777)).toEqual({ value: 777, distinctTexts: 0, totalRows: 0, allDistinctTexts: 5 });
+  });
+
+  it('valueStatsMany keeps the order asked, keeps stats for absent values at zero and chunks over 100 values', async () => {
+    expect(await store.valueStatsMany([913, 777, 358])).toEqual([
+      { value: 913, distinctTexts: 1, totalRows: 2, allDistinctTexts: 5 },
+      { value: 777, distinctTexts: 0, totalRows: 0, allDistinctTexts: 5 },
+      { value: 358, distinctTexts: 2, totalRows: 3, allDistinctTexts: 5 },
+    ]);
+    expect(await store.valueStatsMany([])).toEqual([]);
+    const many = Array.from({ length: 120 }, (_, i) => (i === 119 ? 358 : 100000 + i));
+    const got = await store.valueStatsMany(many);
+    expect(got).toHaveLength(120);
+    expect(got[119]).toEqual({ value: 358, distinctTexts: 2, totalRows: 3, allDistinctTexts: 5 });
+    expect(got[0]).toEqual({ value: 100000, distinctTexts: 0, totalRows: 0, allDistinctTexts: 5 });
   });
 
   it('findText returns the non-repeat row for an exact text', async () => {
@@ -241,22 +273,30 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(await store.bookLetters('exodus')).toEqual({ letters: '', verseStarts: [] });
   });
 
-  it('baalHaturim filters by verse, substring and gematria flag', async () => {
+  it('baalHaturim filters by verse, word and gematria flag, and gives each comment its own verse', async () => {
     const all = await store.baalHaturim({ limit: 10 });
     expect(all.map((r) => r.id)).toEqual([1, 2, 3]);
-    expect(all[1]).toEqual({ id: 2, verseId: 1, text: 'ברא אלהים בגימטריא אלף', mentionsGematria: true });
+    expect(all[1]).toEqual({
+      id: 2, verseId: 1, text: 'ברא אלהים בגימטריא אלף', mentionsGematria: true,
+      book: 'genesis', chapter: 1, verse: 1,
+    });
+    expect(all[2]).toMatchObject({ id: 3, verseId: 4, book: 'exodus', chapter: 1, verse: 1 });
 
     expect((await store.baalHaturim({ verseId: 1, limit: 10 })).map((r) => r.id)).toEqual([1, 2]);
     expect((await store.baalHaturim({ text: 'אלהים', limit: 10 })).map((r) => r.id)).toEqual([2]);
+    expect((await store.baalHaturim({ text: 'אלהים', verseId: 4, limit: 10 })).map((r) => r.id)).toEqual([]);
     expect((await store.baalHaturim({ onlyGematria: true, limit: 10 })).map((r) => r.id)).toEqual([2]);
     expect((await store.baalHaturim({ verseId: 4, onlyGematria: true, limit: 10 })).length).toBe(0);
     expect((await store.baalHaturim({ limit: 2 })).map((r) => r.id)).toEqual([1, 2]);
   });
 
-  it('baalHaturim treats LIKE wildcards as plain text', async () => {
+  it('baalHaturim searches text_plain as whole words, so a fragment and wildcards do not match', async () => {
     expect(await store.baalHaturim({ text: '%', limit: 10 })).toEqual([]);
     expect(await store.baalHaturim({ text: '___', limit: 10 })).toEqual([]);
     expect((await store.baalHaturim({ text: 'בגימטריא', limit: 10 })).length).toBe(1);
+    expect((await store.baalHaturim({ text: 'בגימטר', limit: 10 })).length).toBe(0);
+    expect((await store.baalHaturim({ text: 'אלהים', limit: 10 })).length).toBe(1);
+    expect(await store.baalHaturim({ text: '123', limit: 10 })).toEqual([]);
   });
 
   it('daf returns the amudim of the daf and keeps the approximate flag', async () => {
@@ -273,12 +313,12 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
   });
 
   it('meta returns every key and value', async () => {
-    expect(await store.meta()).toEqual({ corpus: 'Miqra al pi haMesorah', distinct_texts: '4' });
+    expect(await store.meta()).toEqual({ corpus: 'Miqra al pi haMesorah', distinct_texts: '5' });
   });
 
   it('lookup reads only the value range', async () => {
     const plan = await b.explain(queries.lookupQuery(358, { limit: 20 })!);
-    expect(plan.join('\n')).toMatch(/SEARCH entries/);
+    expect(plan.join('\n')).toMatch(/SEARCH e /);
     expect(plan.join('\n')).not.toMatch(/SCAN/);
   });
 
