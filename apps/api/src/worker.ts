@@ -1,5 +1,5 @@
 import type { D1Database, ExecutionContext } from '@cloudflare/workers-types';
-import { d1Store } from '@parperaos/stores';
+import { d1Store } from '@parperaos/stores/d1';
 import { createApp } from './app';
 
 export interface Env {
@@ -8,8 +8,8 @@ export interface Env {
 }
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const app = createApp({ store: d1Store(env.DB), apiKey: env['API_KEY'] ?? '' });
-    return app.fetch(request, env as unknown as Record<string, unknown>, ctx);
+    return await app.fetch(request, env as unknown as Record<string, unknown>, ctx);
   },
 };

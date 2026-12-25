@@ -42,7 +42,7 @@ describe('the OpenAPI document', () => {
         const p = documented.find((d) => d.name === spec.name);
         expect(p, `${route.path} ${spec.name}`).toBeDefined();
         if (p === undefined) continue;
-        const wantType = spec.type === 'integer' ? 'integer' : 'string';
+        const wantType = spec.type === 'integer' ? 'integer' : spec.type === 'boolean' ? 'boolean' : 'string';
         expect(p.schema.type, `${route.path} ${spec.name}`).toBe(wantType);
         if (spec.type === 'date') expect(p.schema.enum, `${route.path} ${spec.name}`).toBeUndefined();
         if (spec.values) expect(p.schema.enum, `${route.path} ${spec.name}`).toEqual([...spec.values]);

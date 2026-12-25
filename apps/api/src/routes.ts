@@ -17,9 +17,13 @@ export interface RouteDef {
   run(ctx: RouteContext): Promise<unknown>;
 }
 
-const SECTION: readonly string[] = ['torah', 'neviim', 'ksuvim'];
-const END: readonly string[] = ['first', 'last'];
-const OCCASIONS: readonly string[] = [
+type Section = 'torah' | 'neviim' | 'ksuvim';
+type End = 'first' | 'last';
+type Occasion = 'bar-mitzvah' | 'bas-mitzvah' | 'wedding' | 'bris' | 'birthday' | 'kiddush' | 'other';
+
+const SECTION: readonly Section[] = ['torah', 'neviim', 'ksuvim'];
+const END: readonly End[] = ['first', 'last'];
+const OCCASIONS: readonly Occasion[] = [
   'bar-mitzvah',
   'bas-mitzvah',
   'wedding',
@@ -66,7 +70,7 @@ export const ROUTES: readonly RouteDef[] = [
         {
           q: params.q,
           book: params.book,
-          section: params.section as 'torah' | 'neviim' | 'ksuvim' | undefined,
+          section: params.section as Section | undefined,
           parsha: params.parsha,
           words: intParam(params, 'words'),
           method: params.method,
@@ -157,7 +161,7 @@ export const ROUTES: readonly RouteDef[] = [
           names: splitNames(params.names),
           date: params.date,
           parsha: params.parsha,
-          occasion: params.occasion,
+          occasion: params.occasion as Occasion | undefined,
           age: intParam(params, 'age'),
           il: boolParam(params, 'il'),
         },
@@ -175,7 +179,7 @@ export const ROUTES: readonly RouteDef[] = [
     run: ({ store, params, now }) =>
       engines.acrostic(
         store,
-        { letters: params.letters, end: params.end as 'first' | 'last' | undefined },
+        { letters: params.letters, end: params.end as End | undefined },
         { now },
       ),
   },
@@ -191,7 +195,7 @@ export const ROUTES: readonly RouteDef[] = [
     run: ({ store, params, now }) =>
       engines.skips(
         store,
-        { word: params.word, book: params.book, maxSkip: intParam(params, 'max_skip') },
+        { word: params.word, book: params.book, max_skip: intParam(params, 'max_skip') },
         { now },
       ),
   },

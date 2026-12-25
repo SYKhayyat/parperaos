@@ -80,9 +80,9 @@ const BAD: [string, string, string][] = [
   ['simcha bad il', '/v1/simcha?names=משה&il=maybe', 'bad_parameter'],
   ['simcha bad occasion', '/v1/simcha?names=משה&occasion=party', 'bad_parameter'],
   ['simcha bad age', '/v1/simcha?names=משה&age=0', 'bad_parameter'],
-  ['acrostic too short', '/v1/acrostic?letters=א', 'bad_input'],
+  ['acrostic too short', '/v1/acrostic?letters=א', 'bad_parameter'],
   ['acrostic bad end', '/v1/acrostic?letters=אלול&end=middle', 'bad_parameter'],
-  ['skips word too short', '/v1/skips?word=א&book=genesis', 'bad_input'],
+  ['skips word too short', '/v1/skips?word=א&book=genesis', 'bad_parameter'],
   ['skips unknown book', '/v1/skips?word=תורה&book=nowhere', 'bad_reference'],
   ['skips bad max_skip', '/v1/skips?word=תורה&book=genesis&max_skip=1', 'bad_parameter'],
   ['verse bad ref', '/v1/verse?ref=Nonsense%201:99', 'bad_reference'],
@@ -111,12 +111,12 @@ describe('routes answer good input with 200 JSON', () => {
 });
 
 describe('bad input is a 400 with a code and a hint', () => {
-  for (const [name, path] of BAD) {
+  for (const [name, path, code] of BAD) {
     it(name, async () => {
       const res = await get(path);
       expect(res.status, name).toBe(400);
       const error = await errorOf(res);
-      expect(error.code, name).toBeTruthy();
+      expect(error.code, name).toBe(code);
     });
   }
 });
@@ -200,7 +200,19 @@ describe('routing', () => {
       counts: Record<string, number>;
     };
     expect(body.ok).toBe(true);
-    expect(Object.keys(body.counts).length).toBeGreaterThan(0);
+    expect(body.corpus).toContain('Girsa');
+    expect(body.counts).toBeTypeOf('object');
+  });
+
+  it('passes on the numeric facts the store keeps in meta as counts', async () => {
+    const counting = {
+      ...(memoryStore() as object),
+      meta: async () => ({ corpus: 'test corpus', verses: '23213', books: '39', built_at: '2026-12-24' }),
+    } as unknown as IndexStore;
+    const withCounts = createApp({ store: counting, apiKey: KEY, now: NOW });
+    const res = await withCounts.request('/v1/health', { headers: auth });
+    const body = (await res.json()) as { ok: boolean; corpus: string; counts: Record<string, number> };
+    expect(body).toEqual({ ok: true, corpus: 'test corpus', counts: { verses: 23213, books: 39 } });
   });
 });
 

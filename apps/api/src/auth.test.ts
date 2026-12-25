@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexStore } from '@parperaos/core';
 import { createApp } from './app';
+import { authorized } from './http';
 
 const KEY = 'MCON_368';
 
@@ -55,10 +56,10 @@ const BAD_HEADERS: [string, string | undefined][] = [
   ['Basic scheme', `Basic ${KEY}`],
   ['empty bearer', 'Bearer '],
   ['bare bearer', 'Bearer'],
-  ['trailing space', `Bearer ${KEY} `],
-  ['leading space', ` Bearer ${KEY}`],
   ['double space', `Bearer  ${KEY}`],
+  ['tab between scheme and key', `Bearer\t${KEY}`],
   ['second value', `Bearer ${KEY}, Bearer ${KEY}`],
+  ['key with no scheme', `${KEY}`],
   ['other scheme', `Token ${KEY}`],
 ];
 
@@ -72,9 +73,24 @@ async function expectUnauthorized(path: string, method: string, header: string |
   const body = (await res.json()) as { error: { code: string; message: string; hint: string } };
   expect(body.error.code).toBe('unauthorized');
   expect(body.error.hint).toContain('Authorization: Bearer');
-  expect(body.error.hint).toContain('how'.length > 0 ? 'Bearer' : '');
   return res;
 }
+
+describe('the header check itself', () => {
+  it('refuses extra spaces, tabs and empty keys', () => {
+    expect(authorized(`Bearer ${KEY}`, KEY)).toBe(true);
+    expect(authorized(`bearer ${KEY}`, KEY)).toBe(true);
+    expect(authorized(`Bearer ${KEY} `, KEY)).toBe(false);
+    expect(authorized(` Bearer ${KEY}`, KEY)).toBe(false);
+    expect(authorized(`Bearer  ${KEY}`, KEY)).toBe(false);
+    expect(authorized(`Bearer\t${KEY}`, KEY)).toBe(false);
+    expect(authorized(`Bearer ${KEY}\n`, KEY)).toBe(false);
+    expect(authorized(`Bearer ${KEY} and more`, KEY)).toBe(false);
+    expect(authorized('Bearer ', '')).toBe(false);
+    expect(authorized('Bearer ', undefined)).toBe(false);
+    expect(authorized(undefined, KEY)).toBe(false);
+  });
+});
 
 describe('authorization', () => {
   it('rejects every bad header on every path, for every method', async () => {
