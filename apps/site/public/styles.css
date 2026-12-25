@@ -338,6 +338,12 @@ ul {
   line-height: 1.8;
 }
 
+.lede-en {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
 @media (max-width: 400px) {
   main {
     padding: 1.25rem 1rem 3rem;

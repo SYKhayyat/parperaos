@@ -8,14 +8,17 @@ import {
   cardFromLookup,
   drawCard,
   formatLetterPairs,
+  findLine,
   formatNumber,
   lookupUrl,
+  noteAttrs,
   problemFromNetwork,
   problemFromResponse,
   readStoredKey,
   requestJson,
   todayUrl,
   viewMatch,
+  wordCountLabel,
   wrapLines,
   writeStoredKey,
   type CardData,
@@ -66,6 +69,14 @@ describe('formatting', () => {
     expect(formatLetterPairs(letters)).toBe('מ 40 · ש 300 · ה 5');
   });
 
+  it('counts words in Hebrew: one, two, then a number', () => {
+    expect(wordCountLabel(1)).toBe('מילה אחת');
+    expect(wordCountLabel(2)).toBe('שתי מילים');
+    expect(wordCountLabel(3)).toBe('3 מילים');
+    expect(wordCountLabel(5)).toBe('5 מילים');
+    expect(wordCountLabel(0)).toBe('');
+  });
+
   it('describes a recurring phrase and a single verse differently', () => {
     const recurring = viewMatch({
       text: 'אל שדי',
@@ -76,7 +87,7 @@ describe('formatting', () => {
       source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
       isUnit: true,
     });
-    expect(recurring.detail).toBe('2 מילים · 7 פעמים');
+    expect(recurring.detail).toBe('שתי מילים · 7 פעמים');
     expect(recurring.valueText).toBe('345');
     expect(recurring.sourceHe).toBe('בראשית יז:א');
     expect(recurring.reading).toBeNull();
@@ -93,6 +104,28 @@ describe('formatting', () => {
     });
     expect(verse.detail).toBe('פסוק');
     expect(verse.reading).toBe('kri');
+
+    const single = viewMatch({
+      text: 'משה',
+      value: 345,
+      kind: 'sequence',
+      words: 1,
+      occurrences: 1,
+      source: { book: 'exodus', chapter: 2, verse: 11, en: 'Exodus 2:11', he: 'שמות ב:יא' },
+      isUnit: true,
+    });
+    expect(single.detail).toBe('מילה אחת');
+
+    const pair = viewMatch({
+      text: 'אל שדי',
+      value: 345,
+      kind: 'sequence',
+      words: 2,
+      occurrences: 1,
+      source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
+      isUnit: true,
+    });
+    expect(pair.detail).toBe('שתי מילים');
   });
 
   it('takes the card fields from the top match, or leaves them out when there is no match', () => {
@@ -143,6 +176,26 @@ describe('formatting', () => {
     expect(wrapLines('אב גד הו זח', 60, measure, 3)).toEqual(['אב גד', 'הו זח']);
     expect(wrapLines('אב גד הו זח', 60, measure, 1)).toEqual(['אב גד…']);
     expect(wrapLines('', 60, measure, 3)).toEqual([]);
+  });
+});
+
+describe('today find and notes', () => {
+  const find = {
+    value: 345,
+    onDaf: { text: 'אל שדי', value: 345, words: 2, isUnit: true, where: 'תמורה ד.' },
+    inParsha: { text: 'אל שדי', value: 345, words: 2, isUnit: true, where: 'בראשית יז:א' },
+  };
+
+  it('gives both halves of the find, each with its place, around the shared value', () => {
+    expect(findLine(find)).toBe('על הדף: אל שדי (תמורה ד.) = 345 = בפרשה: אל שדי (בראשית יז:א)');
+    expect(findLine({ ...find, value: 1234 })).toContain('= 1,234 =');
+    expect(findLine({ ...find, onDaf: { ...find.onDaf, text: 'כך', where: 'ברכות ב.' } })).toContain('על הדף: כך (ברכות ב.)');
+  });
+
+  it('marks an English note as left-to-right and a Hebrew one as right-to-left', () => {
+    expect(noteAttrs('Rare: only 3 distinct phrases in Tanach share this value.')).toEqual({ dir: 'ltr', lang: 'en' });
+    expect(noteAttrs('הערך הזה נדיר בתנ״ך.')).toEqual({ dir: 'rtl', lang: 'he' });
+    expect(noteAttrs('345 — rare in Tanach (בראשית)')).toEqual({ dir: 'rtl', lang: 'he' });
   });
 });
 
@@ -335,5 +388,43 @@ describe('page source', () => {
       const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       expect(source).not.toMatch(/MCON_/);
     }
+  });
+
+  it('carries the motto and its source, and drops the old disclaimer', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toContain('תקופות וגימטריאות, פרפראות לחכמה');
+    expect(html).toContain('אבות ג, יח');
+    expect(html).not.toContain('גימטריא היא פרפרא');
+    expect(html).not.toMatch(/גימטריא(?!ות)/);
+  });
+
+  it('gives the English line under the introduction and the repository link at the end', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toMatch(/<p[^>]*lang="en"[^>]*dir="ltr"[^>]*>Gematria of the whole Tanach: every verse and every short phrase, with its source\. For Claude, connect the address below\.<\/p>/);
+    expect(html).toContain('href="https://github.com/SYKhayyat/parperaos"');
+  });
+
+  it('credits each source through Sefaria with its edition and licence', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    for (const line of [
+      'תנ״ך: מקרא על פי המסורה, <bdi dir="ltr">CC BY-SA</bdi>',
+      'תלמוד בבלי: מהדורת ויליאם דוידסון, הארמית המנוקדת, <bdi dir="ltr">CC BY-NC</bdi>',
+      'ירושלמי שקלים: מהדורת היינריך גוגנהיימר, <bdi dir="ltr">CC BY</bdi>',
+      'משנה קינים ומידות: תורת אמת 357, <bdi dir="ltr">CC BY-NC</bdi>',
+      'קיצור בעל הטורים: מהדורת <bdi dir="ltr">On Your Way</bdi>, נחלת הכלל',
+    ]) {
+      expect(html).toContain(line);
+    }
+    expect(html).toContain('ירושלמי שקלים: מהדורת היינריך גוגנהיימר');
+    expect(html).not.toContain('תרגום גוגנהיימר');
+  });
+
+  it('ships the built module with the fixed labels', () => {
+    const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+    expect(js).toContain('מילה אחת');
+    expect(js).toContain('שתי מילים');
+    expect(js).toContain('קרי');
+    expect(js).not.toContain('המוצא של היום');
+    expect(js).toContain('המציאה של היום');
   });
 });

@@ -93,8 +93,17 @@ export function formatNumber(n) {
     const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return negative ? `-${grouped}` : grouped;
 }
+export function wordCountLabel(words) {
+    if (words === 1)
+        return 'מילה אחת';
+    if (words === 2)
+        return 'שתי מילים';
+    if (words >= 3)
+        return `${words} מילים`;
+    return '';
+}
 export function viewMatch(m) {
-    const kind = m.kind === 'verse' ? 'פסוק' : `${m.words} מילים`;
+    const kind = m.kind === 'verse' ? 'פסוק' : wordCountLabel(m.words);
     const detail = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
     return {
         phrase: m.text,
@@ -108,6 +117,14 @@ export function viewMatch(m) {
 }
 export function formatLetterPairs(letters) {
     return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
+}
+export const TODAY_FIND_TERM = 'המציאה של היום';
+export function findLine(find) {
+    const half = (label, p) => `${label}: ${p.text} (${p.where})`;
+    return `${half('על הדף', find.onDaf)} = ${formatNumber(find.value)} = ${half('בפרשה', find.inParsha)}`;
+}
+export function noteAttrs(note) {
+    return /[\u0590-\u05EA]/.test(note) ? { dir: 'rtl', lang: 'he' } : { dir: 'ltr', lang: 'en' };
 }
 export function cardFromLookup(lookup, typed) {
     const top = lookup.matches[0] ?? lookup.appearsInTanach;
@@ -210,7 +227,7 @@ function renderMatch(m) {
     const meta = node('p', { class: 'match-meta' });
     meta.append(node('bdi', { dir: 'ltr', class: 'match-value' }, view.valueText), document.createTextNode(' · '), node('bdi', { dir: 'rtl', lang: 'he' }, view.sourceHe), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, view.sourceEn), document.createTextNode(` · ${view.detail}`));
     if (view.reading === 'kri')
-        meta.append(document.createTextNode(' · קר'));
+        meta.append(document.createTextNode(' · קרי'));
     item.append(meta);
     return item;
 }
@@ -261,8 +278,10 @@ function renderLookup(lookup, breakdown) {
         result.append(list);
     }
     const notes = lookup.rarity?.note ? [lookup.rarity.note, ...lookup.notes] : lookup.notes;
-    for (const note of notes)
-        result.append(node('p', { class: 'note', dir: 'auto' }, note));
+    for (const note of notes) {
+        const attrs = noteAttrs(note);
+        result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
     result.hidden = false;
 }
 function renderToday(today) {
@@ -281,7 +300,7 @@ function renderToday(today) {
     const daf = today.daf;
     add('הדף היומי', node('bdi', { lang: 'he', dir: 'rtl' }, `${daf.he} ${formatNumber(daf.daf)}`), ' · ', node('bdi', { dir: 'ltr', lang: 'en' }, `${daf.en} ${daf.daf}${daf.approximate ? ' (approximate)' : ''}`));
     if (today.find) {
-        add('המוצא של היום', node('bdi', { dir: 'ltr' }, formatNumber(today.find.value)), ' · ', node('bdi', { lang: 'he', dir: 'rtl' }, today.find.inParsha.text), ' · ', node('bdi', { dir: 'auto' }, today.find.inParsha.where));
+        add(TODAY_FIND_TERM, node('bdi', { lang: 'he', dir: 'rtl' }, findLine(today.find)));
     }
     dl.hidden = false;
 }

@@ -1,4 +1,4 @@
-import type { ApiError, Breakdown, Lookup, Match, Today } from '@parperaos/engines';
+import type { ApiError, Breakdown, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
@@ -125,8 +125,15 @@ export interface MatchView {
   reading: 'kri' | null;
 }
 
+export function wordCountLabel(words: number): string {
+  if (words === 1) return 'מילה אחת';
+  if (words === 2) return 'שתי מילים';
+  if (words >= 3) return `${words} מילים`;
+  return '';
+}
+
 export function viewMatch(m: Match): MatchView {
-  const kind = m.kind === 'verse' ? 'פסוק' : `${m.words} מילים`;
+  const kind = m.kind === 'verse' ? 'פסוק' : wordCountLabel(m.words);
   const detail = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
   return {
     phrase: m.text,
@@ -141,6 +148,17 @@ export function viewMatch(m: Match): MatchView {
 
 export function formatLetterPairs(letters: { letter: string; value: number }[]): string {
   return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
+}
+
+export const TODAY_FIND_TERM = 'המציאה של היום';
+
+export function findLine(find: NonNullable<Today['find']>): string {
+  const half = (label: string, p: PageMatch) => `${label}: ${p.text} (${p.where})`;
+  return `${half('על הדף', find.onDaf)} = ${formatNumber(find.value)} = ${half('בפרשה', find.inParsha)}`;
+}
+
+export function noteAttrs(note: string): { dir: 'rtl' | 'ltr'; lang: 'he' | 'en' } {
+  return /[\u0590-\u05EA]/.test(note) ? { dir: 'rtl', lang: 'he' } : { dir: 'ltr', lang: 'en' };
 }
 
 export interface CardData {
@@ -280,7 +298,7 @@ function renderMatch(m: Match): HTMLLIElement {
     node('bdi', { dir: 'ltr', lang: 'en' }, view.sourceEn),
     document.createTextNode(` · ${view.detail}`),
   );
-  if (view.reading === 'kri') meta.append(document.createTextNode(' · קר'));
+  if (view.reading === 'kri') meta.append(document.createTextNode(' · קרי'));
   item.append(meta);
   return item;
 }
@@ -336,7 +354,10 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null): void {
     result.append(list);
   }
   const notes = lookup.rarity?.note ? [lookup.rarity.note, ...lookup.notes] : lookup.notes;
-  for (const note of notes) result.append(node('p', { class: 'note', dir: 'auto' }, note));
+  for (const note of notes) {
+    const attrs = noteAttrs(note);
+    result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+  }
   result.hidden = false;
 }
 
@@ -365,14 +386,7 @@ function renderToday(today: Today): void {
     node('bdi', { dir: 'ltr', lang: 'en' }, `${daf.en} ${daf.daf}${daf.approximate ? ' (approximate)' : ''}`),
   );
   if (today.find) {
-    add(
-      'המוצא של היום',
-      node('bdi', { dir: 'ltr' }, formatNumber(today.find.value)),
-      ' · ',
-      node('bdi', { lang: 'he', dir: 'rtl' }, today.find.inParsha.text),
-      ' · ',
-      node('bdi', { dir: 'auto' }, today.find.inParsha.where),
-    );
+    add(TODAY_FIND_TERM, node('bdi', { lang: 'he', dir: 'rtl' }, findLine(today.find)));
   }
   dl.hidden = false;
 }
