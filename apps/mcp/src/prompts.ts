@@ -1,0 +1,96 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+
+interface PromptResult {
+  description: string;
+  messages: { role: 'user'; content: { type: 'text'; text: string } }[];
+}
+
+interface PromptConfig {
+  title: string;
+  description: string;
+  argsSchema: Record<string, z.ZodTypeAny>;
+}
+
+function addPrompt<Args>(
+  server: McpServer,
+  name: string,
+  config: PromptConfig,
+  handler: (args: Args) => PromptResult,
+): void {
+  const register = (server as unknown as {
+    registerPrompt: (promptName: string, promptConfig: unknown, callback: (args: unknown) => unknown) => unknown;
+  }).registerPrompt.bind(server);
+  register(name, config, handler as (args: unknown) => unknown);
+}
+
+const simchaArgs = {
+  names: z.string().describe('One to five Hebrew names, comma or + separated, e.g. חיים + שרה'),
+  occasion: z.string().optional().describe('Kind of simcha, e.g. bar-mitzvah, wedding or birthday'),
+  date: z.string().optional().describe('Civil date of the simcha as YYYY-MM-DD, e.g. 2026-03-15'),
+};
+type SimchaPromptArgs = z.infer<z.ZodObject<typeof simchaArgs>>;
+
+const dafArgs = {
+  name: z.string().optional().describe('A Hebrew name, e.g. משה'),
+};
+type DafPromptArgs = z.infer<z.ZodObject<typeof dafArgs>>;
+
+export function registerPrompts(server: McpServer): void {
+  addPrompt<SimchaPromptArgs>(
+    server,
+    'vort_for_a_simcha',
+    {
+      title: 'A vort for a simcha',
+      description: 'Prepares a gematria vort for a simcha from the names, with the occasion and date when given.',
+      argsSchema: simchaArgs,
+    },
+    (args) => ({
+      description: 'A vort for a simcha',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              'I need a vort for a simcha.',
+              `Names: ${args.names}`,
+              `Occasion: ${args.occasion ?? 'a simcha'}`,
+              `Date: ${args.date ?? 'not given'}`,
+              '',
+              'Use the simcha_vort tool with these names, the occasion and the date. Names must be in Hebrew letters: write each English name in Hebrew first, say which spelling you used, and offer the other usual spelling when it changes the number. Quote every source together with the pasuk. Say how rare each match is, and do not claim a match says something about the person.',
+            ].join('\n'),
+          },
+        },
+      ],
+    }),
+  );
+
+  addPrompt<DafPromptArgs>(
+    server,
+    'daf_and_parsha',
+    {
+      title: 'Daf and parsha',
+      description: 'What is on today\'s daf and this week\'s parsha, made personal with a name when given.',
+      argsSchema: dafArgs,
+    },
+    (args) => ({
+      description: 'Today\'s daf and this week\'s parsha',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              'Tell me what is on today\'s daf and this week\'s parsha.',
+              args.name ? `My name is ${args.name}.` : '',
+              `Use the gematria_today tool${args.name ? ' with q set to my name in Hebrew letters' : ''}. If a name is given, write it in Hebrew first and say which spelling you used. Report the Hebrew date, the parsha, the daf and the find of the day, and quote sources with the pasuk. Never compute gematria yourself.`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+          },
+        },
+      ],
+    }),
+  );
+}

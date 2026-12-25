@@ -1,0 +1,257 @@
+import type {
+  Acrostic,
+  BaalHaturim,
+  Breakdown,
+  Check,
+  Connect,
+  Daf,
+  ExploreVerse,
+  Lookup,
+  Match,
+  NamePasuk,
+  PageMatch,
+  Rarity,
+  Simcha,
+  Skips,
+  Solve,
+  Today,
+} from '@parperaos/engines';
+
+function source(source: { en: string; he: string }): string {
+  return `${source.en} (${source.he})`;
+}
+
+export function matchLine(m: Match): string {
+  const notes: string[] = [];
+  if (m.kind === 'sequence') notes.push(`${m.words} words`);
+  if (!m.isUnit) notes.push('cut mid-thought');
+  if (m.occurrences > 1) notes.push(`${m.occurrences} times`);
+  if (m.reading === 'kri') notes.push('kri');
+  return `• ${m.text} = ${m.value} — ${source(m.source)}${notes.length ? ` [${notes.join('; ')}]` : ''}`;
+}
+
+function rarityLine(r: Rarity): string {
+  return `Rarity: ${r.label} — ${r.note}`;
+}
+
+function pageMatchLine(p: PageMatch): string {
+  const notes: string[] = [];
+  if (p.words > 1) notes.push(`${p.words} words`);
+  if (!p.isUnit) notes.push('cut mid-thought');
+  return `• ${p.text} = ${p.value} — ${p.where}${notes.length ? ` [${notes.join('; ')}]` : ''}`;
+}
+
+function noteLines(notes: string[]): string[] {
+  return notes.map((note) => `Note: ${note}`);
+}
+
+function matchesBlock(matches: Match[], empty = 'No matches.'): string[] {
+  return matches.length ? matches.map(matchLine) : [empty];
+}
+
+function pageMatchesBlock(matches: PageMatch[], empty = 'No matches.'): string[] {
+  return matches.length ? matches.map(pageMatchLine) : [empty];
+}
+
+function pesukimBlock(pesukim: NamePasuk[]): string[] {
+  return pesukim.map((p) => {
+    const head = `${p.name}: ${p.count} pesukim begin with ${p.first} and end with ${p.last}`;
+    const lines = p.verses.map(
+      (v) => `• ${v.text} — ${source(v.source)}${v.containsName ? ' [contains the name]' : ''}`,
+    );
+    return [head, ...(lines.length ? lines : ['No pesukim.']), ...noteLines(p.notes)].join('\n');
+  });
+}
+
+export function renderLookup(l: Lookup): string {
+  const lines: string[] = [];
+  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${l.count} matches`);
+  lines.push(rarityLine(l.rarity));
+  if (l.appearsInTanach) lines.push(`Appears in Tanach: ${matchLine(l.appearsInTanach)}`);
+  lines.push(...matchesBlock(l.matches));
+  lines.push(...noteLines(l.notes));
+  return lines.join('\n');
+}
+
+export function renderBreakdown(b: Breakdown): string {
+  const lines: string[] = [];
+  lines.push(`${b.text} — ${b.letterCount} letters, ${b.wordCount} words`);
+  lines.push(`Standard total: ${b.standard.total}`);
+  lines.push(`Letters: ${b.standard.letters.map((l) => `${l.letter}(${l.value})`).join(' ')}`);
+  lines.push(`Words: ${b.standard.words.map((w) => `${w.word}(${w.value})`).join(' ')}`);
+  lines.push('Methods:');
+  for (const m of b.methods) {
+    lines.push(`• ${m.en} (${m.he}, ${m.id}) = ${m.value} — ${m.describe}`);
+  }
+  return lines.join('\n');
+}
+
+export function renderCheck(c: Check): string {
+  const lines: string[] = [];
+  lines.push(`Claim: ${c.claim}`);
+  for (const side of c.sides) {
+    const terms = side.terms
+      .map((t) => `${t.factor === 1 ? '' : `${t.factor} * `}${t.text} = ${t.value}`)
+      .join(', ');
+    lines.push(`• ${side.expression} = ${side.value}${terms ? ` (${terms})` : ''}`);
+  }
+  lines.push(c.correct ? 'Correct.' : `Not correct — off by ${c.difference}.`);
+  lines.push(`Verdict: ${c.verdict}`);
+  if (c.worksWith.length) {
+    lines.push(`Works with: ${c.worksWith.map((w) => `${w.en} (${w.method}) — ${w.note}`).join('; ')}`);
+  } else {
+    lines.push('Works with no method tried.');
+  }
+  lines.push(`Methods tried: ${c.methodsTried}`);
+  lines.push(rarityLine(c.rarity));
+  return lines.join('\n');
+}
+
+export function renderSolve(s: Solve): string {
+  const lines: string[] = [];
+  lines.push(`${s.equation} → the gap is worth ${s.unknownValue}`);
+  lines.push(...matchesBlock(s.matches));
+  lines.push(...noteLines(s.notes));
+  return lines.join('\n');
+}
+
+export function renderConnect(c: Connect): string {
+  const lines: string[] = [];
+  lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')}`);
+  lines.push(`Sum: ${c.sum}${c.difference !== null ? ` · difference between the first two: ${c.difference}` : ''} · same value: ${c.sameValue ? 'yes' : 'no'}`);
+  if (c.sharedByMethod.length) {
+    lines.push(`Meet in: ${c.sharedByMethod.map((m) => `${m.method} (${m.value})`).join(', ')}`);
+  }
+  lines.push('Matches for the sum:');
+  lines.push(...matchesBlock(c.sumMatches));
+  for (const bridge of c.bridges) {
+    lines.push(`Gap between ${bridge.from} and ${bridge.to}: ${bridge.gap}`);
+    lines.push(...matchesBlock(bridge.matches));
+  }
+  lines.push(...noteLines(c.notes));
+  return lines.join('\n');
+}
+
+export function renderNamePasuk(n: NamePasuk): string {
+  return pesukimBlock([n]).join('\n');
+}
+
+export function renderAcrostic(a: Acrostic): string {
+  const lines: string[] = [];
+  lines.push(`${a.letters} — ${a.end === 'first' ? 'first' : 'last'} letters of each word`);
+  if (a.verses.length === 0) {
+    lines.push('No pesukim.');
+  } else {
+    for (const v of a.verses) lines.push(`• ${v.text} — ${v.phrase} — ${source(v.source)}`);
+  }
+  lines.push(...noteLines(a.notes));
+  return lines.join('\n');
+}
+
+export function renderSkips(s: Skips): string {
+  const lines: string[] = [];
+  lines.push(`${s.word} in ${s.book}: ${s.totalFound} found, ${s.expectedByChance} expected by chance`);
+  lines.push(s.note);
+  for (const f of s.found) {
+    lines.push(`• skip ${f.skip}: ${source(f.start)} → ${source(f.end)}`);
+  }
+  return lines.join('\n');
+}
+
+export function renderExploreVerse(e: ExploreVerse): string {
+  const lines: string[] = [];
+  lines.push(`${source(e.source)}${e.parsha ? ` · parsha ${e.parsha}` : ''}`);
+  lines.push(e.text);
+  lines.push(`Value ${e.value} · ${e.letterCount} letters · ${e.wordCount} words`);
+  lines.push(`Words: ${e.words.map((w) => `${w.word}(${w.value})`).join(' ')}`);
+  lines.push(rarityLine(e.rarity));
+  lines.push('Same value:');
+  lines.push(...matchesBlock(e.sameValue));
+  if (e.baalHaturim.length) {
+    lines.push('Baal HaTurim:');
+    for (const comment of e.baalHaturim) lines.push(`• ${comment}`);
+  }
+  return lines.join('\n');
+}
+
+export function renderBaalHaturim(b: BaalHaturim): string {
+  const lines: string[] = [];
+  if (b.items.length === 0) {
+    lines.push('No Baal HaTurim comments found.');
+  } else {
+    for (const item of b.items) {
+      lines.push(`• ${source(item.source)} — ${item.text}${item.mentionsGematria ? ' [mentions gematria]' : ''}`);
+    }
+  }
+  lines.push(...noteLines(b.notes));
+  return lines.join('\n');
+}
+
+export function renderDaf(d: Daf): string {
+  const lines: string[] = [];
+  const approx = d.daf.approximate ? ' (approximate)' : '';
+  lines.push(`${d.daf.en} ${d.daf.daf}${approx} — ${d.daf.he}${d.date ? ` · ${d.date}` : ''}`);
+  if (d.parsha) lines.push(`Parsha: ${d.parsha}`);
+  if (d.query) {
+    lines.push(`Looking for: ${d.query.text ?? ''}${d.query.text ? ' = ' : ''}${d.query.value}`);
+  }
+  lines.push(...pageMatchesBlock(d.matches));
+  if (d.bridges.length) {
+    lines.push('Bridges with the parsha:');
+    for (const b of d.bridges) {
+      lines.push(`• ${b.value}: ${b.onDaf.text} (${b.onDaf.where}) ↔ ${b.inParsha.text} (${b.inParsha.where})`);
+    }
+  }
+  lines.push(...noteLines(d.notes));
+  return lines.join('\n');
+}
+
+export function renderToday(t: Today): string {
+  const lines: string[] = [];
+  lines.push(`${t.date} (${t.timezone}) — ${t.hebrew.he}`);
+  lines.push(`Year ${t.hebrew.he} = ${t.hebrew.yearValue}`);
+  lines.push('Year matches:');
+  lines.push(...matchesBlock(t.hebrew.yearMatches));
+  lines.push(`Parsha: ${t.parsha.en} (${t.parsha.he}) for ${t.parsha.shabbos}${t.parsha.special ? ` — ${t.parsha.special}` : ''}`);
+  const approx = t.daf.approximate ? ' (approximate)' : '';
+  lines.push(`Daf: ${t.daf.en} ${t.daf.daf}${approx}`);
+  if (t.find) {
+    lines.push(`Find of the day: ${t.find.value} — ${t.find.onDaf.text} on the daf, ${t.find.inParsha.text} in the parsha`);
+  } else {
+    lines.push('Find of the day: none shared by the daf and the parsha today.');
+  }
+  if (t.personal) {
+    lines.push(`${t.personal.text} = ${t.personal.value}`);
+    lines.push('In the parsha:');
+    lines.push(...pageMatchesBlock(t.personal.inParsha));
+    lines.push('On the daf:');
+    lines.push(...pageMatchesBlock(t.personal.onDaf));
+    lines.push('In Tanach:');
+    lines.push(...matchesBlock(t.personal.inTanach));
+  }
+  lines.push(...noteLines(t.notes));
+  return lines.join('\n');
+}
+
+export function renderSimcha(s: Simcha): string {
+  const lines: string[] = [];
+  lines.push(`Names: ${s.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · sum ${s.sum}`);
+  if (s.date) lines.push(`Date: ${s.date}${s.hebrewDate ? ` — ${s.hebrewDate}` : ''}`);
+  if (s.parsha) lines.push(`Parsha: ${s.parsha.en} (${s.parsha.he})`);
+  if (s.year) lines.push(`Year: ${s.year.he} = ${s.year.value}`);
+  if (s.tehillim) lines.push(`Tehillim kapitel ${s.tehillim.kapitel}: ${s.tehillim.firstVerse}`);
+  if (s.daf) lines.push(`Daf: ${s.daf.en} ${s.daf.daf}${s.daf.approximate ? ' (approximate)' : ''}`);
+  for (const group of s.parshaMatches) {
+    lines.push(`In the parsha for ${group.for}:`);
+    lines.push(...pageMatchesBlock(group.matches));
+  }
+  if (s.dafMatches.length) {
+    lines.push('On the daf:');
+    lines.push(...pageMatchesBlock(s.dafMatches));
+  }
+  lines.push('In Tanach:');
+  lines.push(...matchesBlock(s.tanachMatches));
+  lines.push(...pesukimBlock(s.pesukim));
+  lines.push(...noteLines(s.notes));
+  return lines.join('\n');
+}

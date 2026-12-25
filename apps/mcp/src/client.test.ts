@@ -1,0 +1,285 @@
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { serve } from '@hono/node-server';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createMcpApp } from './app.js';
+import { UNAVAILABLE_MESSAGE } from './api.js';
+import type { HttpFetch } from './api.js';
+import {
+  API_BASE,
+  BEARER,
+  FIXTURES,
+  TOOL_CALLS,
+  makeFakeFetch,
+  type CapturedCall,
+} from './fixtures.js';
+
+const CONTRACT_PARAMS: Record<string, string[]> = {
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
+  '/v1/breakdown': ['q'],
+  '/v1/check': ['claim'],
+  '/v1/solve': ['equation', 'limit'],
+  '/v1/connect': ['names'],
+  '/v1/name-pasuk': ['name'],
+  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
+  '/v1/acrostic': ['letters', 'end'],
+  '/v1/skips': ['word', 'book', 'max_skip'],
+  '/v1/verse': ['ref'],
+  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
+  '/v1/today': ['q', 'date', 'tz', 'il'],
+  '/v1/baal-haturim': ['ref', 'q'],
+};
+
+const calls: CapturedCall[] = [];
+const fakeFetch = makeFakeFetch(calls);
+
+const errorFetch: HttpFetch = async (url, init) => {
+  const parsed = new URL(url);
+  const q = parsed.searchParams.get('q');
+  if (q === 'bad') {
+    return new Response(
+      JSON.stringify({
+        error: { code: 'not_hebrew', message: 'This is not Hebrew.', hint: 'Send the name in Hebrew letters, for example משה for Moshe' },
+      }),
+      { status: 400, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  if (q === 'missing') {
+    return new Response(
+      JSON.stringify({ error: { code: 'not_found', message: 'No such verse.', hint: 'Check the reference.' } }),
+      { status: 404, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  if (q === 'banana') {
+    return new Response(JSON.stringify({ error: { code: 'weird', message: 'secret detail', hint: 'secret' } }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (q === 'boom') {
+    return new Response(JSON.stringify({ error: { code: 'internal', message: 'secret detail', hint: 'secret' } }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  if (q === 'offline') {
+    throw new TypeError('fetch failed');
+  }
+  return fakeFetch(url, init);
+};
+
+let server: ReturnType<typeof serve>;
+let url: string;
+let client: Client;
+let transport: StreamableHTTPClientTransport;
+
+beforeAll(async () => {
+  const app = createMcpApp({ apiBaseUrl: API_BASE, apiKey: BEARER, fetcher: errorFetch });
+  server = serve({ fetch: (request) => app.fetch(request), port: 0, hostname: '127.0.0.1' });
+  await once(server, 'listening');
+  const address = server.address() as AddressInfo;
+  url = `http://127.0.0.1:${address.port}/mcp`;
+  transport = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: { headers: { Authorization: `Bearer ${BEARER}` } },
+  });
+  client = new Client({ name: 'mcp-test-client', version: '1.0.0' }, { capabilities: {} });
+  await client.connect(transport);
+});
+
+afterAll(async () => {
+  await client.close();
+  server.close();
+  await once(server, 'close');
+});
+
+describe('tools/list', () => {
+  it('lists every tool with a title, description, described fields and read-only annotations', async () => {
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name).sort();
+    expect(names).toEqual(
+      [
+        'check_gematria_claim',
+        'connect_names',
+        'explore_verse',
+        'find_acrostic',
+        'find_letter_skips',
+        'gematria_breakdown',
+        'gematria_lookup',
+        'gematria_today',
+        'match_daf_yomi',
+        'name_pasuk',
+        'search_baal_haturim',
+        'simcha_vort',
+        'solve_gematria_equation',
+      ].sort(),
+    );
+    for (const tool of tools) {
+      expect(tool.title, tool.name).toBeTruthy();
+      expect(tool.description, tool.name).toBeTruthy();
+      const words = (tool.description ?? '').trim().split(/\s+/).filter(Boolean);
+      expect(words.length, tool.name).toBeLessThanOrEqual(125);
+      expect(tool.annotations, tool.name).toEqual({
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      });
+      const properties = (tool.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
+      expect(Object.keys(properties).length, tool.name).toBeGreaterThan(0);
+      for (const [field, schema] of Object.entries(properties)) {
+        expect(schema.description, `${tool.name}.${field}`).toBeTruthy();
+        expect(schema.description, `${tool.name}.${field} example`).toMatch(/e\.g\./);
+      }
+      expect(tool.outputSchema, tool.name).toBeTruthy();
+    }
+  });
+
+  it('each description points at another tool by name', async () => {
+    const { tools } = await client.listTools();
+    const all = new Set(tools.map((t) => t.name));
+    for (const tool of tools) {
+      const mentioned = [...all].filter((name) => name !== tool.name && (tool.description ?? '').includes(name));
+      expect(mentioned.length, tool.name).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('tools/call', () => {
+  it('calls every tool once and returns the api json as structuredContent plus readable text', async () => {
+    calls.length = 0;
+    for (const call of TOOL_CALLS) {
+      const result = await client.callTool({ name: call.name, arguments: call.args });
+      expect(result.isError, call.name).toBeFalsy();
+      expect(result.structuredContent, call.name).toEqual(FIXTURES[call.path]);
+      const content = result.content as { type: string; text: string }[];
+      expect(content[0].type).toBe('text');
+      expect(content[0].text.length, call.name).toBeGreaterThan(10);
+    }
+    expect(calls.length).toBe(TOOL_CALLS.length);
+  });
+
+  it('calls only parameters the rest contract names, on the right path', async () => {
+    calls.length = 0;
+    for (const call of TOOL_CALLS) {
+      await client.callTool({ name: call.name, arguments: call.args });
+    }
+    expect(calls.length).toBe(TOOL_CALLS.length);
+    for (let i = 0; i < TOOL_CALLS.length; i++) {
+      const call = TOOL_CALLS[i];
+      const captured = calls[i];
+      expect(captured.url.pathname).toBe(call.path);
+      expect(captured.url.origin).toBe(API_BASE);
+      const allowed = CONTRACT_PARAMS[call.path];
+      expect(allowed, call.path).toBeTruthy();
+      for (const key of captured.url.searchParams.keys()) {
+        expect(allowed, `${call.path}?${key}`).toContain(key);
+      }
+      const expectedKeys = Object.keys(call.args).filter((key) => !(key === 'method' && call.path !== '/v1/lookup'));
+      for (const key of expectedKeys) {
+        expect([...captured.url.searchParams.keys()], `${call.name}.${key}`).toContain(key);
+      }
+      const headers = captured.init?.headers as Record<string, string>;
+      expect(headers.Authorization).toBe(`Bearer ${BEARER}`);
+      expect(captured.url.toString()).not.toContain(BEARER);
+    }
+  });
+
+  it('renders hebrew text, value, source, rarity and notes in text content', async () => {
+    const lookup = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'משה' } });
+    const text = (lookup.content as { text: string }[])[0].text;
+    expect(text).toContain('משה');
+    expect(text).toContain('345');
+    expect(text).toContain('Genesis 17:1');
+    expect(text).toContain('אל שדי');
+    expect(text).toContain('Rarity: common');
+    expect(text).toContain('Note: Standard gematria.');
+
+    const today = await client.callTool({ name: 'gematria_today', arguments: {} });
+    const todayText = (today.content as { text: string }[])[0].text;
+    expect(todayText).toContain('Temurah 4');
+    expect(todayText).toContain('כ״ד כסלו תשפ״ז');
+    expect(todayText).toContain('787');
+    expect(todayText).toContain('Vayigash');
+  });
+
+  it('turns an api 400 into a readable tool error with the hint', async () => {
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'bad' } });
+    expect(result.isError).toBe(true);
+    const text = (result.content as { text: string }[])[0].text;
+    expect(text).toContain('This is not Hebrew.');
+    expect(text).toContain('Hint: Send the name in Hebrew letters');
+    expect(result.structuredContent).toBeUndefined();
+  });
+
+  it('turns an api 404 into a readable tool error with the hint', async () => {
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'missing' } });
+    expect(result.isError).toBe(true);
+    const text = (result.content as { text: string }[])[0].text;
+    expect(text).toContain('No such verse.');
+    expect(text).toContain('Hint: Check the reference.');
+  });
+
+  it.each(['banana', 'boom', 'offline'])('hides an api failure (%s) behind the service message', async (q) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q } });
+    expect(result.isError).toBe(true);
+    expect((result.content as { text: string }[])[0].text).toBe(UNAVAILABLE_MESSAGE);
+    expect(JSON.stringify(result)).not.toContain('secret detail');
+    for (const entry of logged.mock.calls) {
+      expect(JSON.stringify(entry)).not.toContain(BEARER);
+    }
+    logged.mockRestore();
+  });
+
+  it('rejects bad tool arguments as a readable tool error', async () => {
+    const result = await client.callTool({ name: 'find_acrostic', arguments: { letters: 'אלול', end: 'middle' } });
+    expect(result.isError).toBe(true);
+    const text = (result.content as { text: string }[])[0].text;
+    expect(text).toContain('Input validation error');
+  });
+});
+
+describe('prompts', () => {
+  it('lists both prompts', async () => {
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual(['daf_and_parsha', 'vort_for_a_simcha']);
+  });
+
+  it('builds the vort_for_a_simcha message', async () => {
+    const prompt = await client.getPrompt({
+      name: 'vort_for_a_simcha',
+      arguments: { names: 'חיים + שרה', occasion: 'wedding', date: '2026-03-15' },
+    });
+    const text = prompt.messages[0].content;
+    expect(text.type).toBe('text');
+    if (text.type !== 'text') return;
+    expect(text.text).toContain('חיים + שרה');
+    expect(text.text).toContain('wedding');
+    expect(text.text).toContain('2026-03-15');
+    expect(text.text).toContain('simcha_vort');
+  });
+
+  it('builds the daf_and_parsha message with and without a name', async () => {
+    const withName = await client.getPrompt({ name: 'daf_and_parsha', arguments: { name: 'משה' } });
+    const withText = withName.messages[0].content;
+    expect(withText.type).toBe('text');
+    if (withText.type === 'text') {
+      expect(withText.text).toContain('משה');
+      expect(withText.text).toContain('gematria_today');
+    }
+    const withoutName = await client.getPrompt({ name: 'daf_and_parsha', arguments: {} });
+    const withoutText = withoutName.messages[0].content;
+    expect(withoutText.type).toBe('text');
+    if (withoutText.type === 'text') {
+      expect(withoutText.text).toContain('gematria_today');
+      expect(withoutText.text).not.toContain('My name');
+    }
+  });
+});
+
+describe('stateless transport', () => {
+  it('never hands out a session id', () => {
+    expect(transport.sessionId).toBeUndefined();
+  });
+});

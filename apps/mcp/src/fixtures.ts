@@ -1,0 +1,285 @@
+import type {
+  Acrostic,
+  BaalHaturim,
+  Breakdown,
+  Check,
+  Connect,
+  Daf,
+  ExploreVerse,
+  Lookup,
+  NamePasuk,
+  Simcha,
+  Skips,
+  Solve,
+  Today,
+} from '@parperaos/engines';
+
+export const API_BASE = 'https://gematria-api.test';
+export const BEARER = 'mcp-test-key';
+
+const genesis1_1 = { book: 'genesis', chapter: 1, verse: 1, en: 'Genesis 1:1', he: 'בראשית א:א' };
+const exodus2_10 = { book: 'exodus', chapter: 2, verse: 10, en: 'Exodus 2:10', he: 'שמות ב:י' };
+
+export const lookupFixture: Lookup = {
+  query: 'משה',
+  kind: 'text',
+  text: 'משה',
+  value: 345,
+  method: 'standard',
+  count: 1,
+  matches: [
+    {
+      text: 'אל שדי',
+      value: 345,
+      kind: 'sequence',
+      words: 2,
+      occurrences: 1,
+      source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
+      isUnit: true,
+    },
+  ],
+  rarity: {
+    distinctTexts: 1204,
+    percent: 0.388,
+    label: 'common',
+    note: '1204 of 310000 different phrases in Tanach have this value, so a match is easy to find.',
+  },
+  appearsInTanach: {
+    text: 'משה',
+    value: 345,
+    kind: 'sequence',
+    words: 1,
+    occurrences: 1,
+    source: exodus2_10,
+    isUnit: true,
+  },
+  filters: {},
+  notes: ['Standard gematria.'],
+};
+
+export const breakdownFixture: Breakdown = {
+  text: 'משה',
+  letterCount: 3,
+  wordCount: 1,
+  standard: {
+    letters: [
+      { letter: 'מ', value: 40 },
+      { letter: 'ש', value: 300 },
+      { letter: 'ה', value: 5 },
+    ],
+    words: [{ word: 'משה', value: 345 }],
+    total: 345,
+  },
+  methods: [
+    { id: 'standard', he: 'סטנדרטי', en: 'Standard', value: 345, describe: 'Regular letter values.' },
+    { id: 'kolel', he: 'כולל', en: 'Kolel', value: 346, describe: 'Standard plus one.' },
+  ],
+};
+
+export const checkFixture: Check = {
+  claim: 'משיח = נחש',
+  sides: [
+    { expression: 'משיח', value: 358, terms: [{ text: 'משיח', value: 358, factor: 1 }] },
+    { expression: 'נחש', value: 358, terms: [{ text: 'נחש', value: 358, factor: 1 }] },
+  ],
+  correct: true,
+  difference: 0,
+  worksWith: [{ method: 'standard', en: 'Standard', note: 'both sides are 358' }],
+  methodsTried: 1,
+  rarity: {
+    distinctTexts: 40,
+    percent: 0.013,
+    label: 'rare',
+    note: '40 of 310000 different phrases in Tanach have this value.',
+  },
+  verdict: 'The claim is right in standard gematria.',
+};
+
+export const solveFixture: Solve = {
+  equation: 'משה + ? = תורה',
+  unknownValue: 266,
+  matches: [],
+  notes: ['No phrases of that value were found.'],
+};
+
+export const connectFixture: Connect = {
+  names: [
+    { text: 'חיים', value: 68 },
+    { text: 'שרה', value: 505 },
+  ],
+  sum: 573,
+  difference: 437,
+  sameValue: false,
+  sumMatches: [],
+  bridges: [{ from: 'חיים', to: 'שרה', gap: 437, matches: [] }],
+  sharedByMethod: [],
+  notes: [],
+};
+
+export const namePasukFixture: NamePasuk = {
+  name: 'מיכה',
+  first: 'מ',
+  last: 'ה',
+  count: 1,
+  verses: [
+    {
+      text: 'מן המצר קראתי יה ענני במרחב יה',
+      textMarked: 'מן המצר קראתי יה ענני במרחב יה',
+      source: { book: 'psalms', chapter: 118, verse: 5, en: 'Psalms 118:5', he: 'תהלים קיח:ה' },
+      containsName: false,
+    },
+  ],
+  notes: ['Pesukim are sorted with those containing the name first.'],
+};
+
+export const simchaFixture: Simcha = {
+  names: [
+    { text: 'חיים', value: 68 },
+    { text: 'שרה', value: 505 },
+  ],
+  sum: 573,
+  date: '2026-03-15',
+  hebrewDate: null,
+  parsha: { en: 'Ki Tavo', he: 'כי תבוא' },
+  year: null,
+  parshaMatches: [
+    {
+      for: 'חיים',
+      matches: [{ text: 'חיים', value: 68, words: 1, isUnit: true, where: 'Deuteronomy 26:1' }],
+    },
+  ],
+  tanachMatches: [],
+  pesukim: [namePasukFixture],
+  daf: { tractate: 'temurah', en: 'Temurah', he: 'תמורה', daf: 4, approximate: false, textSource: 'Girsa' },
+  dafMatches: [],
+  tehillim: null,
+  notes: [],
+};
+
+export const acrosticFixture: Acrostic = {
+  letters: 'אלול',
+  end: 'first',
+  verses: [
+    {
+      text: 'אני לדודי ודודי לי',
+      phrase: 'אני לדודי ודודי לי',
+      source: { book: 'song-of-songs', chapter: 6, verse: 3, en: 'Song of Songs 6:3', he: 'שיר השירים ו:ג' },
+    },
+  ],
+  notes: [],
+};
+
+export const skipsFixture: Skips = {
+  word: 'תורה',
+  book: 'genesis',
+  found: [],
+  totalFound: 0,
+  expectedByChance: 0,
+  note: 'Nothing follows from a find.',
+};
+
+export const verseFixture: ExploreVerse = {
+  source: genesis1_1,
+  parsha: 'bereshit',
+  text: 'בראשית ברא אלהים את השמים ואת הארץ',
+  textMarked: 'בראשית ברא אלהים את השמים ואת הארץ',
+  value: 2701,
+  letterCount: 28,
+  wordCount: 7,
+  words: [
+    { word: 'בראשית', value: 913 },
+    { word: 'ברא', value: 203 },
+    { word: 'אלהים', value: 86 },
+    { word: 'את', value: 401 },
+    { word: 'השמים', value: 395 },
+    { word: 'ואת', value: 407 },
+    { word: 'הארץ', value: 296 },
+  ],
+  sameValue: [],
+  rarity: {
+    distinctTexts: 1,
+    percent: 0.0004,
+    label: 'very rare',
+    note: '1 of 310000 different phrases in Tanach has this value.',
+  },
+  baalHaturim: [],
+};
+
+export const baalHaturimFixture: BaalHaturim = { items: [], notes: ['No Baal HaTurim comments found.'] };
+
+export const dafFixture: Daf = {
+  daf: { tractate: 'temurah', en: 'Temurah', he: 'תמורה', daf: 4, approximate: false, textSource: 'Girsa' },
+  date: '2026-12-24',
+  query: { text: null, value: 345 },
+  matches: [],
+  bridges: [],
+  parsha: null,
+  notes: [],
+};
+
+export const todayFixture: Today = {
+  date: '2026-12-24',
+  timezone: 'America/New_York',
+  hebrew: { he: 'כ״ד כסלו תשפ״ז', year: 5787, yearValue: 787, yearMatches: [] },
+  parsha: { en: 'Vayigash', he: 'ויגש', shabbos: '2026-12-26' },
+  daf: { tractate: 'temurah', en: 'Temurah', he: 'תמורה', daf: 4, approximate: false, textSource: 'Girsa' },
+  find: null,
+  personal: null,
+  notes: [],
+};
+
+export const FIXTURES: Record<string, unknown> = {
+  '/v1/lookup': lookupFixture,
+  '/v1/breakdown': breakdownFixture,
+  '/v1/check': checkFixture,
+  '/v1/solve': solveFixture,
+  '/v1/connect': connectFixture,
+  '/v1/name-pasuk': namePasukFixture,
+  '/v1/simcha': simchaFixture,
+  '/v1/acrostic': acrosticFixture,
+  '/v1/skips': skipsFixture,
+  '/v1/verse': verseFixture,
+  '/v1/daf': dafFixture,
+  '/v1/today': todayFixture,
+  '/v1/baal-haturim': baalHaturimFixture,
+};
+
+export interface CapturedCall {
+  url: URL;
+  init: RequestInit | undefined;
+}
+
+export function makeFakeFetch(calls: CapturedCall[]): (url: string, init?: RequestInit) => Promise<Response> {
+  return async (url, init) => {
+    const parsed = new URL(url);
+    calls.push({ url: parsed, init });
+    const body = FIXTURES[parsed.pathname];
+    if (body === undefined) {
+      return new Response(
+        JSON.stringify({ error: { code: 'not_found', message: 'No such route.', hint: 'Check the path.' } }),
+        { status: 404, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+}
+
+export const TOOL_CALLS: { name: string; path: string; args: Record<string, unknown> }[] = [
+  { name: 'gematria_lookup', path: '/v1/lookup', args: { q: 'משה', method: 'standard', limit: 5 } },
+  { name: 'gematria_breakdown', path: '/v1/breakdown', args: { q: 'משה' } },
+  { name: 'check_gematria_claim', path: '/v1/check', args: { claim: 'משיח = נחש' } },
+  { name: 'solve_gematria_equation', path: '/v1/solve', args: { equation: 'משה + ? = תורה', limit: 5 } },
+  { name: 'connect_names', path: '/v1/connect', args: { names: 'חיים, שרה' } },
+  { name: 'name_pasuk', path: '/v1/name-pasuk', args: { name: 'מיכה' } },
+  {
+    name: 'simcha_vort',
+    path: '/v1/simcha',
+    args: { names: 'חיים, שרה', date: '2026-03-15', occasion: 'wedding', il: true },
+  },
+  { name: 'find_acrostic', path: '/v1/acrostic', args: { letters: 'אלול', end: 'first' } },
+  { name: 'find_letter_skips', path: '/v1/skips', args: { word: 'תורה', book: 'Genesis', max_skip: 50 } },
+  { name: 'explore_verse', path: '/v1/verse', args: { ref: 'Genesis 1:1' } },
+  { name: 'match_daf_yomi', path: '/v1/daf', args: { q: 'משה', date: '2026-12-24', il: false } },
+  { name: 'gematria_today', path: '/v1/today', args: { q: 'משה', date: '2026-12-24' } },
+  { name: 'search_baal_haturim', path: '/v1/baal-haturim', args: { ref: 'Genesis 1:1' } },
+];
