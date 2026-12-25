@@ -42,6 +42,15 @@ RUTH_LINES = [
     (1, 1, "\u05d0 \u05d1 \u05d2"),
 ]
 
+REAL_KQ_VERSES = [
+    ("job", 31, 11, "כ\u05bc\u05b4י\u05be<span class=\"mam-kq\"><span class=\"mam-kq-q\">[ה\u05b4\u05a5יא]</span> <span class=\"mam-kq-k\">(הוא)</span></span> ז\u05b4מ\u05bc\u05b8\u0591ה <span class=\"mam-kq\"><span class=\"mam-kq-k\">(והיא)</span> <span class=\"mam-kq-q\">[ו\u05b0\u059dה\u0597ו\u05bcא]</span></span> ע\u05b8ו\u05ba\u05a5ן פ\u05bc\u05b0ל\u05b4יל\u05b4\u05bdים\u05c3"),
+    ("ii-samuel", 23, 9, "<span class=\"mam-kq-trivial\">ו\u05b0א\u05b7ח\u05b2ר\u05b8\u059bו</span> א\u05b6ל\u05b0ע\u05b8ז\u05b8\u05a5ר ב\u05bc\u05b6ן\u05be<span class=\"mam-kq\"><span class=\"mam-kq-q\">[ד\u05bc\u05b9ד\u0596ו\u05b9]</span> <span class=\"mam-kq-k\">(דדי)</span></span> ב\u05bc\u05b6ן\u05beא\u05b2ח\u05b9ח\u05b4\u0591י ב\u05bc\u05b4ש\u05c1\u05b0ל\u05b9ש\u05c1\u05b8\u05a8ה <span class=\"mam-kq\"><span class=\"mam-kq-k\">(גברים)</span> <span class=\"mam-kq-q\">[ה\u05b7ג\u05bc\u05b4ב\u05bc\u05b9ר\u05b4\u059cים]</span></span> ע\u05b4ם\u05beד\u05bc\u05b8ו\u05b4\u0597ד ב\u05bc\u05b0ח\u05b8ר\u05b0פ\u05b8\u05a4ם ב\u05bc\u05b7פ\u05bc\u05b0ל\u05b4ש\u05c1\u05b0ת\u05bc\u05b4ים\u0599 נ\u05b6א\u05b6ס\u05b0פו\u05bc\u05beש\u05c1\u05b8\u05a3ם ל\u05b7מ\u05bc\u05b4ל\u05b0ח\u05b8מ\u05b8\u0594ה ו\u05b7\u05bdי\u05bc\u05b7ע\u05b2ל\u0596ו\u05bc א\u05b4\u05a5יש\u05c1 י\u05b4ש\u05c2\u05b0ר\u05b8א\u05b5\u05bdל\u05c3"),
+    ("ezekiel", 16, 53, "ו\u05b0ש\u05c1\u05b7ב\u05b0ת\u05bc\u05b4י\u0599 א\u05b6ת\u05beש\u05c1\u05b0ב\u05b4\u05a3ית\u05b0ה\u05b6\u0594ן א\u05b6ת\u05be<span class=\"mam-kq\"><span class=\"mam-kq-q\">[ש\u05c1\u05b0ב\u05a4ו\u05bcת]</span> <span class=\"mam-kq-k\">(שבית)</span></span> ס\u05b0ד\u05b9ם\u0599 ו\u05bcב\u05b0נו\u05b9ת\u05b6\u0594יה\u05b8 ו\u05b0א\u05b6ת\u05be<span class=\"mam-kq\"><span class=\"mam-kq-q\">[ש\u05c1\u05b0ב\u05a5ו\u05bcת]</span> <span class=\"mam-kq-k\">(שבית)</span></span> ש\u05c1\u05b9מ\u05b0ר\u0596ו\u05b9ן ו\u05bcב\u05b0נו\u05b9ת\u05b6\u0591יה\u05b8 <span class=\"mam-kq\"><span class=\"mam-kq-k\">(ושבית)</span> <span class=\"mam-kq-q\">[ו\u05bcש\u05c1\u05b0ב\u05a5ו\u05bcת]</span></span> ש\u05c1\u05b0ב\u05b4ית\u05b7\u0596י\u05b4ך\u05b0 ב\u05bc\u05b0תו\u05b9כ\u05b8\u05bdה\u05b0נ\u05b8ה\u05c3"),
+    ("jeremiah", 4, 19, "מ\u05b5ע\u05b7\u05a3י&thinsp;<b>\u05c0</b> מ\u05b5ע\u05b7\u05a8י&thinsp;<small>\u05c0</small>&thinsp;<span class=\"mam-kq\"><span class=\"mam-kq-q\">[או\u05b9ח\u05b4\u059cיל\u05b8ה]</span> <span class=\"mam-kq-k\">(אחולה)</span></span> ק\u05b4יר\u05a5ו\u05b9ת ל\u05b4ב\u05bc\u05b4\u059bי ה\u05b9מ\u05b6ה\u05beל\u05bc\u05b4\u05a5י ל\u05b4ב\u05bc\u05b4\u0596י ל\u05b9\u05a3א א\u05b7ח\u05b2ר\u05b4\u0591ש\u05c1 כ\u05bc\u05b4\u05a3י ק\u05a4ו\u05b9ל ש\u05c1ו\u05b9פ\u05b8ר\u0599 <span class=\"mam-kq\"><span class=\"mam-kq-k\">(שמעתי)</span> <span class=\"mam-kq-q\">[ש\u05c1\u05b8מ\u05b7\u05a3ע\u05b7ת\u05bc\u05b0]</span></span> נ\u05b7פ\u05b0ש\u05c1\u05b4\u0594י ת\u05bc\u05b0רו\u05bcע\u05b7\u0596ת מ\u05b4ל\u05b0ח\u05b8מ\u05b8\u05bdה\u05c3"),
+    ("numbers", 23, 13, "ו\u05b7י\u05bc\u05b9\u05a8אמ\u05b6ר א\u05b5ל\u05b8\u059cיו ב\u05bc\u05b8ל\u05b8\u0597ק <span class=\"mam-kq\"><span class=\"mam-kq-k\">(לך)</span> <span class=\"mam-kq-q\">[ל\u05b0כ\u05b8ה\u05be]</span></span>נ\u05bc\u05b8\u05a8א א\u05b4ת\u05bc\u05b4\u059cי א\u05b6ל\u05beמ\u05b8ק\u05a4ו\u05b9ם א\u05b7ח\u05b5ר\u0599 א\u05b2ש\u05c1\u05b6\u05a3ר ת\u05bc\u05b4ר\u05b0א\u05b6\u05a3נ\u05bcו\u05bc מ\u05b4ש\u05c1\u05bc\u05b8\u0594ם א\u05b6\u059aפ\u05b6ס ק\u05b8צ\u05b5\u05a3הו\u05bc ת\u05b4ר\u05b0א\u05b6\u0594ה ו\u05b0כ\u05bbל\u05bc\u0596ו\u05b9 ל\u05b9\u05a3א ת\u05b4ר\u05b0א\u05b6\u0591ה ו\u05b0ק\u05c7ב\u05b0נו\u05b9\u05beל\u05b4\u0596י מ\u05b4ש\u05c1\u05bc\u05b8\u05bdם\u05c3"),
+    ("i-chronicles", 9, 4, "עו\u05bcת\u05b7\u05a8י ב\u05bc\u05b6ן\u05beע\u05b7מ\u05bc\u05b4יה\u05a4ו\u05bcד ב\u05bc\u05b6ן\u05beע\u05c7מ\u05b0ר\u05b4י\u0599 ב\u05bc\u05b6ן\u05beא\u05b4מ\u05b0ר\u05b4\u05a3י ב\u05b6ן\u05be<span class=\"mam-kq\"><span class=\"mam-kq-k\">(בנימן)</span>\u05be<span class=\"mam-kq-q\">[ב\u05bc\u05b8נ\u05b4\u0594י מ\u05b4ן\u05be]</span></span>ב\u05bc\u05b0נ\u05b5י\u05beפ\u05b6\u0596ר\u05b6ץ ב\u05bc\u05b6ן\u05beי\u05b0הו\u05bcד\u05b8\u05bdה\u05c3&nbsp;<span class=\"mam-spi-samekh\">{ס}</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"),
+]
+
 DDL = """
 CREATE TABLE entries(
   value INTEGER, rank INTEGER, text TEXT, kind TEXT, words INTEGER,
@@ -288,6 +297,100 @@ class RecountTest(unittest.TestCase):
         # parsha mark {פ} and nbsp and <br> left no words behind
         v3 = index[("genesis", 1, 3)]
         self.assertEqual(len(v3["words"]), 4)
+
+    def test_real_kq_verses(self):
+        expected = {
+            ("job", 31, 11): (
+                ["כי", "הוא", "זמה", "והיא", "עון", "פלילים"],
+                ["כי", "היא", "זמה", "והוא", "עון", "פלילים"]),
+            ("ii-samuel", 23, 9): (
+                ["ואחרו", "אלעזר", "בן", "דדי", "בן", "אחחי", "בשלשה",
+                 "גברים", "עם", "דוד", "בחרפם", "בפלשתים", "נאספו", "שם",
+                 "למלחמה", "ויעלו", "איש", "ישראל"],
+                ["ואחרו", "אלעזר", "בן", "דדו", "בן", "אחחי", "בשלשה",
+                 "הגברים", "עם", "דוד", "בחרפם", "בפלשתים", "נאספו", "שם",
+                 "למלחמה", "ויעלו", "איש", "ישראל"]),
+            ("ezekiel", 16, 53): (
+                ["ושבתי", "את", "שביתהן", "את", "שבית", "סדם", "ובנותיה",
+                 "ואת", "שבית", "שמרון", "ובנותיה", "ושבית", "שביתיך",
+                 "בתוכהנה"],
+                ["ושבתי", "את", "שביתהן", "את", "שבות", "סדם", "ובנותיה",
+                 "ואת", "שבות", "שמרון", "ובנותיה", "ושבות", "שביתיך",
+                 "בתוכהנה"]),
+            ("jeremiah", 4, 19): (
+                ["מעי", "מעי", "אחולה", "קירות", "לבי", "המה", "לי", "לבי",
+                 "לא", "אחרש", "כי", "קול", "שופר", "שמעתי", "נפשי",
+                 "תרועת", "מלחמה"],
+                ["מעי", "מעי", "אוחילה", "קירות", "לבי", "המה", "לי", "לבי",
+                 "לא", "אחרש", "כי", "קול", "שופר", "שמעת", "נפשי",
+                 "תרועת", "מלחמה"]),
+            ("numbers", 23, 13): (
+                ["ויאמר", "אליו", "בלק", "לך", "נא", "אתי", "אל", "מקום",
+                 "אחר", "אשר", "תראנו", "משם", "אפס", "קצהו", "תראה",
+                 "וכלו", "לא", "תראה", "וקבנו", "לי", "משם"],
+                ["ויאמר", "אליו", "בלק", "לכה", "נא", "אתי", "אל", "מקום",
+                 "אחר", "אשר", "תראנו", "משם", "אפס", "קצהו", "תראה",
+                 "וכלו", "לא", "תראה", "וקבנו", "לי", "משם"]),
+            ("i-chronicles", 9, 4): (
+                ["עותי", "בן", "עמיהוד", "בן", "עמרי", "בן", "אמרי", "בן",
+                 "בנימן", "בני", "פרץ", "בן", "יהודה"],
+                ["עותי", "בן", "עמיהוד", "בן", "עמרי", "בן", "אמרי", "בן",
+                 "בני", "מן", "בני", "פרץ", "בן", "יהודה"]),
+        }
+        for book, ch, vv, raw in REAL_KQ_VERSES:
+            parsed = recount.parse_segment(raw)
+            key = (book, ch, vv)
+            self.assertEqual(parsed["ksiv_words"], expected[key][0],
+                             "%s %d:%d ksiv" % key)
+            self.assertEqual(parsed["kri_words"], expected[key][1],
+                             "%s %d:%d kri" % key)
+
+    def test_occurrences_counts_ksiv_and_kri_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = os.path.join(tmp, "corpus")
+            os.makedirs(os.path.join(corpus, "genesis"), exist_ok=True)
+            lines = [
+                (1, 1, "ג"),
+                (1, 2, "א <span class=\"mam-kq\">"
+                        "<span class=\"mam-kq-k\">(ב)</span> "
+                        "<span class=\"mam-kq-q\">[ג]</span></span>"),
+            ]
+            with open(os.path.join(corpus, "genesis", "segments.jsonl"),
+                      "w", encoding="utf-8") as fh:
+                for ch, vv, raw in lines:
+                    fh.write(json.dumps({
+                        "id": "girsa:genesis/%d:%d#%d" % (ch, vv, vv),
+                        "kind": "text", "text": raw}, ensure_ascii=False) + "\n")
+            path = os.path.join(tmp, "occ.sqlite")
+            ctx = build_context(corpus, ["genesis"])
+            rows = [r for r in ctx["rows"] if r["text"] == "ג"]
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({r["reading"] for r in rows}, {"ksiv", "kri"})
+            self.assertEqual({r["occurrences"] for r in rows}, {2})
+            self.assertEqual(
+                sum(1 for r in rows if not r["is_repeat"]), 1)
+            write_db(ctx, path)
+            rep = recount.check_database(path, corpus, ["genesis"],
+                                         out=lambda *a: None)
+            self.assertEqual(rep.problems, {})
+
+            split = copy.deepcopy(ctx)
+            for r in split["rows"]:
+                if r["text"] == "ג":
+                    r["occurrences"] = 1
+            write_db(split, path)
+            rep = recount.check_database(path, corpus, ["genesis"],
+                                         out=lambda *a: None)
+            self.assertIn("occurrences wrong", rep.problems)
+
+            twice = copy.deepcopy(ctx)
+            for r in twice["rows"]:
+                if r["text"] == "ג":
+                    r["is_repeat"] = 0
+            write_db(twice, path)
+            rep = recount.check_database(path, corpus, ["genesis"],
+                                         out=lambda *a: None)
+            self.assertIn("non-repeat text counted 2 times", rep.problems)
 
     def test_correct_db_passes(self):
         rep = self.run_check(self.base,
