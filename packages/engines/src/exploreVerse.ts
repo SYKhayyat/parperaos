@@ -4,6 +4,7 @@ import { EnglishBatch, applyEnglishAll, entryMatch, rarityOf, refKey, sourceOf, 
 
 export interface ExploreVerseInput {
   ref: string;
+  english?: boolean;
 }
 
 export async function exploreVerse(store: IndexStore, input: ExploreVerseInput, ctx: Ctx): Promise<ExploreVerse> {
@@ -18,7 +19,7 @@ export async function exploreVerse(store: IndexStore, input: ExploreVerseInput, 
   const baal = await store.baalHaturim({ verseId: row.id, limit: 20 });
   const source = sourceOf(row.book, row.chapter, row.verse);
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   englishBatch.add(source);
   for (const match of sameValue) englishBatch.add(match.source);
   const english = await englishBatch.load(store);

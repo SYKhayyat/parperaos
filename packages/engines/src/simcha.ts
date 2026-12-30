@@ -39,6 +39,7 @@ export interface SimchaInput {
   age?: number;
   il?: boolean;
   tz?: string;
+  english?: boolean;
 }
 
 const OCCASIONS = ['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'];
@@ -171,7 +172,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     }
   }
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   addSeqRefs(englishBatch, parshaSeqs);
   for (const match of tanachMatches) englishBatch.add(match.source);
   for (const pasuk of pesukim) for (const verse of pasuk.verses) englishBatch.add(verse.source);

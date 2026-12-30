@@ -234,6 +234,8 @@ export function refKey(ref: EnglishRef): string {
 export class EnglishBatch {
   private readonly refs = new Map<string, EnglishRef>();
 
+  constructor(private readonly enabled = true) {}
+
   add(ref: EnglishRef): void {
     const key = refKey(ref);
     if (!this.refs.has(key)) this.refs.set(key, { book: ref.book, chapter: ref.chapter, verse: ref.verse });
@@ -242,7 +244,7 @@ export class EnglishBatch {
   async load(store: IndexStore): Promise<Map<string, string>> {
     const list = [...this.refs.values()];
     const map = new Map<string, string>();
-    if (list.length === 0) return map;
+    if (!this.enabled || list.length === 0) return map;
     let texts: (string | null)[];
     try {
       texts = await store.english(list);
@@ -269,8 +271,8 @@ export function applyEnglishAll<T extends WithSource>(items: T[], english: Map<s
   for (const item of items) applyEnglish(item, english);
 }
 
-export async function loadEnglishFor(store: IndexStore, refs: EnglishRef[]): Promise<Map<string, string>> {
-  const batch = new EnglishBatch();
+export async function loadEnglishFor(store: IndexStore, refs: EnglishRef[], enabled?: boolean): Promise<Map<string, string>> {
+  const batch = new EnglishBatch(enabled);
   for (const ref of refs) batch.add(ref);
   return batch.load(store);
 }

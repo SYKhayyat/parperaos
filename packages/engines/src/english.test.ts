@@ -296,3 +296,26 @@ describe('English with every pasuk', () => {
     expect('english' in verse).toBe(false);
   });
 });
+
+describe('English turned off', () => {
+  const off = { english: false };
+  const runs: [string, (store: IndexStore) => Promise<unknown>][] = [
+    ['lookup', (s) => lookup(s, { q: 'בראשית', ...off }, ctx)],
+    ['solve', (s) => solve(s, { equation: '? = 345', ...off }, ctx)],
+    ['connect', (s) => connect(s, { names: ['משה', 'תורה'], ...off }, ctx)],
+    ['namePasuk', (s) => namePasuk(s, { name: 'משה', ...off }, ctx)],
+    ['acrostic', (s) => acrostic(s, { letters: 'אלול', ...off }, ctx)],
+    ['exploreVerse', (s) => exploreVerse(s, { ref: 'Deuteronomy 6:4', ...off }, ctx)],
+    ['baalHaturim', (s) => baalHaturim(s, { ref: 'Genesis 1:1', ...off }, ctx)],
+    ['daf', (s) => daf(s, { ref: 'Berakhot 2a', ...off }, octCtx)],
+    ['today', (s) => today(s, { q: 'משה', ...off }, janCtx)],
+    ['simcha', (s) => simcha(s, { names: ['בראשית', 'אב'], parsha: 'bereshit', occasion: 'birthday', age: 22, ...off }, ctx)],
+  ];
+
+  it.each(runs)('%s neither reads nor returns English', async (_name, run) => {
+    const { store, calls } = spyStore();
+    const result = await run(store);
+    expect(calls).toEqual([]);
+    expect(JSON.stringify(result)).not.toMatch(/"(english|firstVerseEnglish)"/);
+  });
+});

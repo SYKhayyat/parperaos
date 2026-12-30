@@ -23,6 +23,11 @@ type Occasion = 'bar-mitzvah' | 'bas-mitzvah' | 'wedding' | 'bris' | 'birthday' 
 
 const SECTION: readonly Section[] = ['torah', 'neviim', 'ksuvim'];
 const END: readonly End[] = ['first', 'last'];
+const ENGLISH: ParamSpec = {
+  name: 'english',
+  type: 'boolean',
+  description: 'false leaves out the JPS 1917 English translation, default true.',
+};
 const OCCASIONS: readonly Occasion[] = [
   'bar-mitzvah',
   'bas-mitzvah',
@@ -67,6 +72,7 @@ export const ROUTES: readonly RouteDef[] = [
       { name: 'words', type: 'integer', min: 1, max: 5, description: 'Only phrases of this many words.' },
       { name: 'method', type: 'string', description: 'Gematria method, default standard.' },
       { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return, default 20.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.lookup(
@@ -79,6 +85,7 @@ export const ROUTES: readonly RouteDef[] = [
           words: intParam(params, 'words'),
           method: params.method,
           limit: intParam(params, 'limit') ?? 20,
+          english: boolParam(params, 'english'),
         },
         { now },
       ),
@@ -116,11 +123,12 @@ export const ROUTES: readonly RouteDef[] = [
         description: 'An equation with exactly one ?, for example "משה + ? = תורה".',
       },
       { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.solve(
         store,
-        { equation: params.equation, limit: intParam(params, 'limit') },
+        { equation: params.equation, limit: intParam(params, 'limit'), english: boolParam(params, 'english') },
         { now },
       ),
   },
@@ -135,16 +143,20 @@ export const ROUTES: readonly RouteDef[] = [
         required: true,
         description: 'Two to five names, separated by commas or +.',
       },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
-      engines.connect(store, { names: splitNames(params.names) }, { now }),
+      engines.connect(store, { names: splitNames(params.names), english: boolParam(params, 'english') }, { now }),
   },
   {
     path: '/v1/name-pasuk',
     summary: 'Pesukim that begin and end with the letters of a name.',
     example: '/v1/name-pasuk?name=אברהם',
-    params: [{ name: 'name', type: 'string', required: true, description: 'A Hebrew name.' }],
-    run: ({ store, params, now }) => engines.namePasuk(store, { name: params.name }, { now }),
+    params: [
+      { name: 'name', type: 'string', required: true, description: 'A Hebrew name.' },
+      ENGLISH,
+    ],
+    run: ({ store, params, now }) => engines.namePasuk(store, { name: params.name, english: boolParam(params, 'english') }, { now }),
   },
   {
     path: '/v1/simcha',
@@ -157,6 +169,7 @@ export const ROUTES: readonly RouteDef[] = [
       { name: 'occasion', type: 'string', values: OCCASIONS, description: 'What is being celebrated.' },
       { name: 'age', type: 'integer', min: 1, max: 130, description: 'Age, for a birthday.' },
       { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.simcha(
@@ -168,6 +181,7 @@ export const ROUTES: readonly RouteDef[] = [
           occasion: params.occasion as Occasion | undefined,
           age: intParam(params, 'age'),
           il: boolParam(params, 'il'),
+          english: boolParam(params, 'english'),
         },
         { now },
       ),
@@ -179,11 +193,12 @@ export const ROUTES: readonly RouteDef[] = [
     params: [
       { name: 'letters', type: 'string', required: true, description: 'Two to twenty Hebrew letters.' },
       { name: 'end', type: 'string', values: END, description: 'first for roshei teivos, last for sofei teivos.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.acrostic(
         store,
-        { letters: params.letters, end: params.end as End | undefined },
+        { letters: params.letters, end: params.end as End | undefined, english: boolParam(params, 'english') },
         { now },
       ),
   },
@@ -209,8 +224,9 @@ export const ROUTES: readonly RouteDef[] = [
     example: '/v1/verse?ref=Genesis%201:1',
     params: [
       { name: 'ref', type: 'string', required: true, description: 'A reference such as Genesis 1:1 or בראשית א:א.' },
+      ENGLISH,
     ],
-    run: ({ store, params, now }) => engines.exploreVerse(store, { ref: params.ref }, { now }),
+    run: ({ store, params, now }) => engines.exploreVerse(store, { ref: params.ref, english: boolParam(params, 'english') }, { now }),
   },
   {
     path: '/v1/baal-haturim',
@@ -219,6 +235,7 @@ export const ROUTES: readonly RouteDef[] = [
     params: [
       { name: 'ref', type: 'string', description: 'A verse reference.' },
       { name: 'q', type: 'string', description: 'A Hebrew word or a number.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) => {
       if (params.ref === undefined && params.q === undefined) {
@@ -228,7 +245,7 @@ export const ROUTES: readonly RouteDef[] = [
           'Add ref=Genesis 1:1 or q=בראשית to the query string.',
         );
       }
-      return engines.baalHaturim(store, { ref: params.ref, q: params.q }, { now });
+      return engines.baalHaturim(store, { ref: params.ref, q: params.q, english: boolParam(params, 'english') }, { now });
     },
   },
   {
@@ -241,6 +258,7 @@ export const ROUTES: readonly RouteDef[] = [
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
       { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
       { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.daf(
@@ -251,6 +269,7 @@ export const ROUTES: readonly RouteDef[] = [
           date: params.date,
           tz: params.tz,
           il: boolParam(params, 'il'),
+          english: boolParam(params, 'english'),
         },
         { now },
       ),
@@ -264,11 +283,12 @@ export const ROUTES: readonly RouteDef[] = [
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
       { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
       { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
+      ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.today(
         store,
-        { q: params.q, date: params.date, tz: params.tz, il: boolParam(params, 'il') },
+        { q: params.q, date: params.date, tz: params.tz, il: boolParam(params, 'il'), english: boolParam(params, 'english') },
         { now },
       ),
   },

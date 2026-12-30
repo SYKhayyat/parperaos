@@ -7,6 +7,7 @@ import {
   buildUrl,
   cardFromLookup,
   drawCard,
+  englishParams,
   formatLetterPairs,
   findLine,
   formatNumber,
@@ -14,12 +15,14 @@ import {
   noteAttrs,
   problemFromNetwork,
   problemFromResponse,
+  readShowEnglish,
   readStoredKey,
   requestJson,
   todayUrl,
   viewMatch,
   wordCountLabel,
   wrapLines,
+  writeShowEnglish,
   writeStoredKey,
   type CardData,
   type CardPainter,
@@ -288,6 +291,33 @@ describe('errors', () => {
     expect(problemFromNetwork(true).retryable).toBe(true);
     expect(problemFromNetwork(false).code).toBe('network');
     expect(problemFromNetwork(false).retryable).toBe(true);
+  });
+});
+
+describe('the Show English switch', () => {
+  it('asks the API to leave the English out only when switched off', () => {
+    expect(englishParams(true)).toEqual({});
+    expect(new URL(lookupUrl('משה', false)).searchParams.get('english')).toBe('false');
+    expect(new URL(todayUrl(false)).searchParams.get('english')).toBe('false');
+    expect(new URL(lookupUrl('משה')).searchParams.has('english')).toBe(false);
+  });
+
+  it('is on until switched off, and remembers the choice', () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    };
+    expect(readShowEnglish(storage)).toBe(true);
+    writeShowEnglish(storage, false);
+    expect(readShowEnglish(storage)).toBe(false);
+    writeShowEnglish(storage, true);
+    expect(readShowEnglish(storage)).toBe(true);
+  });
+
+  it('is on the page, checked by default', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toMatch(/<input id="show-english" type="checkbox" role="switch" checked>/);
   });
 });
 

@@ -4,6 +4,7 @@ import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
 
 export interface NamePasukInput {
   name: string;
+  english?: boolean;
 }
 
 function foldedLetters(text: string): string {
@@ -100,7 +101,7 @@ export async function namePasukVerses(store: IndexStore, input: NamePasukInput):
 export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: Ctx): Promise<NamePasuk> {
   void ctx;
   const result = await namePasukVerses(store, input);
-  const english = await loadEnglishFor(store, result.verses.map((v) => v.source));
+  const english = await loadEnglishFor(store, result.verses.map((v) => v.source), input.english);
   applyEnglishAll(result.verses, english);
   return result;
 }

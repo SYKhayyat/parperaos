@@ -352,6 +352,17 @@ ul {
   font-size: 0.95rem;
 }
 
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.switch input {
+  width: auto;
+  margin: 0;
+}
+
 @media (max-width: 400px) {
   main {
     padding: 1.25rem 1rem 3rem;

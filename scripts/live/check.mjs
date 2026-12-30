@@ -1228,6 +1228,33 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     aggregate('english: a birthday kapitel Tehillim carries the English of its first verse', failures, 'firstVerseEnglish is present and agrees with /v1/verse?ref=Psalms 13:1');
   }
 
+  {
+    const failures = [];
+    const paths = [
+      '/v1/lookup?q=2701',
+      `/v1/solve?equation=${enc('? = 2701')}`,
+      `/v1/connect?names=${enc('משה,תורה')}`,
+      `/v1/name-pasuk?name=${enc('משה')}`,
+      `/v1/simcha?names=${enc('משה')}&date=2026-12-24&occasion=birthday&age=12`,
+      `/v1/acrostic?letters=${enc('אלול')}`,
+      `/v1/verse?ref=${enc('Genesis 1:1')}`,
+      `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
+      '/v1/daf?date=2026-12-24',
+      '/v1/today?q=2701',
+    ];
+    for (const base of paths) {
+      const path = `${base}&english=false`;
+      const res = await get(path);
+      if (res.status !== 200 || !isObj(res.json)) failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      else if (/"(english|firstVerseEnglish)":/.test(res.text)) failures.push({ sent: `GET ${path}`, came: 'an English field is still in the answer' });
+    }
+    aggregate('english: english=false leaves every English field out on every endpoint', failures, '200 with no english or firstVerseEnglish');
+    const bad = `/v1/lookup?q=2701&english=maybe`;
+    const res = await get(bad);
+    if (res.status === 400 && isStr(res.json?.error?.hint)) ok('english: a value other than true or false is a 400');
+    else fail('english: a value other than true or false is a 400', `GET ${bad}`, 'status 400 with a hint', `status ${res.status} ${trunc(res.text)}`);
+  }
+
   // ---------- MCP ----------
   const mcpHeaders = (extra = {}) => ({
     'Content-Type': 'application/json',
@@ -1382,6 +1409,14 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       }
     }
     aggregate('mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew', failures, 'tool text contains the exact Genesis 1:1 English');
+  }
+  {
+    const args = { ref: 'Genesis 1:1', english: false };
+    const { res, rpc } = await toolCall('explore_verse', args);
+    const text = resultText(rpc);
+    const name = 'mcp: english=false leaves the English out of the rendered text';
+    if (res.status === 200 && rpc?.result?.isError !== true && text && !text.includes(ENGLISH_BY_REF['Genesis 1:1'])) ok(name);
+    else fail(name, `POST /mcp tools/call explore_verse ${JSON.stringify(args)}`, 'a good answer with no English', `status ${res.status} ${trunc(text || res.text)}`);
   }
   for (const name of Object.keys(badArgs)) {
     const { res, rpc } = await toolCall(name, badArgs[name]);

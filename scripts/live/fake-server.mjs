@@ -191,19 +191,19 @@ function validQ(v) {
 }
 
 const ALLOWED = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'english'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit'],
-  '/v1/connect': ['names'],
-  '/v1/name-pasuk': ['name'],
-  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
-  '/v1/acrostic': ['letters', 'end'],
+  '/v1/solve': ['equation', 'limit', 'english'],
+  '/v1/connect': ['names', 'english'],
+  '/v1/name-pasuk': ['name', 'english'],
+  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il', 'english'],
+  '/v1/acrostic': ['letters', 'end', 'english'],
   '/v1/skips': ['word', 'book', 'max_skip'],
-  '/v1/verse': ['ref'],
-  '/v1/baal-haturim': ['ref', 'q'],
-  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
-  '/v1/today': ['q', 'date', 'tz', 'il'],
+  '/v1/verse': ['ref', 'english'],
+  '/v1/baal-haturim': ['ref', 'q', 'english'],
+  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il', 'english'],
+  '/v1/today': ['q', 'date', 'tz', 'il', 'english'],
   '/v1/health': [],
 };
 
@@ -211,8 +211,9 @@ function makeServer(tls, handler) {
   return tls ? https.createServer(tls, handler) : http.createServer(handler);
 }
 
-function startApi(port, lies, tls, key) {
+function startApi(port, baseLies, tls, key) {
   return makeServer(tls, (req, res) => {
+    let lies = baseLies;
     const url = new URL(req.url, 'http://127.0.0.1');
     const path = url.pathname;
     if (!req.url.startsWith('http') && url.rawQuery) {
@@ -253,6 +254,9 @@ function startApi(port, lies, tls, key) {
     }
 
     const fail = (status, code, message, hint) => sendApiError(res, path, lies, status, code, message, hint);
+    const flag = params.get('english');
+    if (flag !== undefined && !['true', 'false'].includes(flag)) return fail(400, 'bad_parameter', 'english must be true or false.', 'Send english=true or english=false.');
+    if (flag === 'false' && !lies.ignoreEnglishFlag) lies = { ...lies, noEnglish: true };
 
     if (path === '/v1/lookup') {
       const q = params.get('q');
@@ -562,7 +566,10 @@ function startMcp(port, lies, tls, key) {
         : ''),
     inputSchema: {
       type: 'object',
-      properties: Object.fromEntries([...required, ...optional].map((p) => [p, { type: 'string', description: `The ${p} for the ${name} tool.` }])),
+      properties: Object.fromEntries([
+        ...[...required, ...optional].map((p) => [p, { type: 'string', description: `The ${p} for the ${name} tool.` }]),
+        ...(ENGLISH_TOOLS.has(name) ? [['english', { type: 'boolean', description: 'False leaves out the English translation.' }]] : []),
+      ]),
       required,
     },
   }));
@@ -574,6 +581,10 @@ function startMcp(port, lies, tls, key) {
       if (args[p] === undefined || args[p] === '') return `missing ${p}`;
     }
     for (const [k, v] of Object.entries(args ?? {})) {
+      if (k === 'english') {
+        if (typeof v !== 'boolean' || !ENGLISH_TOOLS.has(name)) return 'bad english flag';
+        continue;
+      }
       if (typeof v !== 'string') return `${k} must be a string`;
       if (hebrewParams.has(k) && /[A-Za-z]/.test(v)) return `${k} must be Hebrew`;
       if (k === 'ref' && !validRef(v)) return 'bad ref';
@@ -605,7 +616,8 @@ function startMcp(port, lies, tls, key) {
         : lies.wrongEnglish
           ? `${ENGLISH['genesis 1:1'].slice(0, -1)} and Mars.`
           : ENGLISH['genesis 1:1'];
-      const text = ENGLISH_TOOLS.has(name) && english !== undefined ? `ok\n  ${english}` : 'ok';
+      const wanted = params.arguments?.english !== false || lies.ignoreEnglishFlag;
+      const text = ENGLISH_TOOLS.has(name) && english !== undefined && wanted ? `ok\n  ${english}` : 'ok';
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], structuredContent: { ok: true } } };
     }
     return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found.' } };

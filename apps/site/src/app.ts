@@ -2,6 +2,7 @@ import type { ApiError, Breakdown, Lookup, Match, PageMatch, Today } from '@parp
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
+export const ENGLISH_STORAGE = 'parperaos.english';
 export const REQUEST_TIMEOUT_MS = 12000;
 
 export function buildUrl(path: string, params: Record<string, string | number | undefined> = {}): string {
@@ -13,9 +14,13 @@ export function buildUrl(path: string, params: Record<string, string | number | 
   return url.toString();
 }
 
-export const lookupUrl = (q: string): string => buildUrl('/v1/lookup', { q });
+export function englishParams(show: boolean): { english?: 'false' } {
+  return show ? {} : { english: 'false' };
+}
+
+export const lookupUrl = (q: string, english = true): string => buildUrl('/v1/lookup', { q, ...englishParams(english) });
 export const breakdownUrl = (q: string): string => buildUrl('/v1/breakdown', { q });
-export const todayUrl = (): string => buildUrl('/v1/today');
+export const todayUrl = (english = true): string => buildUrl('/v1/today', englishParams(english));
 
 export interface Problem {
   code: string;
@@ -106,6 +111,14 @@ export function readStoredKey(storage: Pick<Storage, 'getItem'>): string {
 export function writeStoredKey(storage: Pick<Storage, 'setItem' | 'removeItem'>, key: string): void {
   if (key) storage.setItem(KEY_STORAGE, key);
   else storage.removeItem(KEY_STORAGE);
+}
+
+export function readShowEnglish(storage: Pick<Storage, 'getItem'>): boolean {
+  return storage.getItem(ENGLISH_STORAGE) !== 'false';
+}
+
+export function writeShowEnglish(storage: Pick<Storage, 'setItem'>, show: boolean): void {
+  storage.setItem(ENGLISH_STORAGE, String(show));
 }
 
 export function formatNumber(n: number): string {
@@ -417,6 +430,14 @@ function boot(): void {
   const todayStatus = byId('today-status');
   const todayResult = byId<HTMLDListElement>('today-result');
 
+  const englishInput = byId<HTMLInputElement>('show-english');
+  let shownQuery = '';
+  try {
+    englishInput.checked = readShowEnglish(localStorage);
+  } catch {
+    englishInput.checked = true;
+  }
+
   let key = '';
   try {
     key = readStoredKey(sessionStorage);
@@ -445,7 +466,7 @@ function boot(): void {
       return;
     }
     todayStatus.textContent = 'טוען את היום…';
-    const response = await requestJson<Today>('/v1/today', {}, key);
+    const response = await requestJson<Today>('/v1/today', englishParams(englishInput.checked), key);
     if (!response.ok) {
       renderProblem(todayStatus, response.problem, () => void loadToday());
       return;
@@ -470,7 +491,7 @@ function boot(): void {
     status.textContent = 'מחשב…';
     result.hidden = true;
     const [lookupResponse, breakdownResponse] = await Promise.all([
-      requestJson<Lookup>('/v1/lookup', { q }, key),
+      requestJson<Lookup>('/v1/lookup', { q, ...englishParams(englishInput.checked) }, key),
       requestJson<Breakdown>('/v1/breakdown', { q }, key),
     ]);
     submit.disabled = false;
@@ -478,6 +499,7 @@ function boot(): void {
       renderProblem(status, lookupResponse.problem, () => void runLookup(q));
       return;
     }
+    shownQuery = q;
     const lookup = lookupResponse.data;
     const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
     status.textContent =
@@ -490,6 +512,16 @@ function boot(): void {
     event.preventDefault();
     rememberKey();
     void runLookup(qInput.value);
+  });
+
+  englishInput.addEventListener('change', () => {
+    try {
+      writeShowEnglish(localStorage, englishInput.checked);
+    } catch {
+      // Storage can be blocked; the switch still works for this visit.
+    }
+    void loadToday();
+    if (shownQuery) void runLookup(shownQuery);
   });
 
   keyInput.addEventListener('input', rememberKey);

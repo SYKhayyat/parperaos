@@ -5,6 +5,7 @@ import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
 export interface AcrosticInput {
   letters: string;
   end?: 'first' | 'last';
+  english?: boolean;
 }
 
 function patternOf(verseWords: string[], end: 'first' | 'last'): string {
@@ -51,7 +52,7 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
       source: sourceOf(row.book, row.chapter, row.verse),
     }))
     .filter((v) => v.phrase !== '');
-  const english = await loadEnglishFor(store, verses.map((v) => v.source));
+  const english = await loadEnglishFor(store, verses.map((v) => v.source), input.english);
   applyEnglishAll(verses, english);
 
   const notes: string[] = [];

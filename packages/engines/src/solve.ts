@@ -6,6 +6,7 @@ import { applyEnglishAll, checkLimit, entryMatch, loadEnglishFor, type Ctx } fro
 export interface SolveInput {
   equation: string;
   limit?: number;
+  english?: boolean;
 }
 
 function coefficients(terms: Term[]): { known: number; coefficient: number } {
@@ -53,7 +54,7 @@ export async function solve(store: IndexStore, input: SolveInput, ctx: Ctx): Pro
 
   const rows = await store.lookup(value, { limit });
   const matches = rows.map(entryMatch);
-  const english = await loadEnglishFor(store, matches.map((m) => m.source));
+  const english = await loadEnglishFor(store, matches.map((m) => m.source), input.english);
   applyEnglishAll(matches, english);
   const notes: string[] = [];
   if (matches.length === 0) notes.push(`No phrase in Tanach has the value ${value}.`);

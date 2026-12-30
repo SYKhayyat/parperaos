@@ -86,7 +86,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
     /v1/health
-Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
 Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
@@ -110,7 +110,7 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 Descriptions say what comes back, when to use it, when to use a different tool, and "transliterate names to Hebrew first; if the
 spelling is uncertain, say which one you used". MCP prompts: `vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
 
-Tool text prints the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
+Tool text prints the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so. Those tools take an optional boolean `english` (default true). The playground has a single "Show English" switch, stored in localStorage, applied to its searches.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

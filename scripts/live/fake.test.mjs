@@ -110,6 +110,13 @@ test('a wrong English text is caught', async () => {
   assert.ok(fails.some((r) => r.name === 'mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew'), describe(results));
 });
 
+test('an ignored english=false is caught on the API and the MCP tools', async () => {
+  const results = await check({ ignoreEnglishFlag: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english: english=false')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: english=false')), describe(results));
+});
+
 test('a route answering 200 without a key is caught', async () => {
   const results = await check({ authBypass: true });
   const fails = failed(results);
