@@ -1098,6 +1098,40 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   {
     const failures = [];
+    for (const [ref, count] of [['Genesis 1:1-3', 3], ['Psalms 23', 6]]) {
+      const path = `/v1/verse?ref=${enc(ref)}`;
+      const res = await get(path);
+      const sent = `GET ${path}`;
+      const body = res.json;
+      if (res.status !== 200 || !isObj(body) || !Array.isArray(body.verses)) {
+        failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (body.verses.length !== count || body.verseCount !== count) failures.push({ sent, came: `verseCount ${body.verseCount}, ${body.verses.length} verses, expected ${count}` });
+      const total = body.verses.reduce((sum, v) => sum + gematria(v.text ?? ''), 0);
+      if (body.value !== total) failures.push({ sent, came: `value ${body.value}, the verses add up to ${total}` });
+      body.verses.forEach((v, i) => {
+        if (v.value !== gematria(v.text ?? '')) failures.push({ sent, came: `verses[${i}] value ${v.value}` });
+        if (!isStr(v.english) || !v.english.trim()) failures.push({ sent, came: `verses[${i}] has no English` });
+      });
+    }
+    aggregate('passage: a range and a whole chapter give every pasuk, its value and the right total', failures, 'each pasuk with value and English, and value equal to their sum');
+  }
+
+  {
+    const failures = [];
+    for (const [ref, status] of [['Psalms 119', 400], ['Genesis 1:30-40', 404]]) {
+      const path = `/v1/verse?ref=${enc(ref)}`;
+      const res = await get(path);
+      if (res.status !== status || !isStr(res.json?.error?.message) || !isStr(res.json?.error?.hint)) {
+        failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      }
+    }
+    aggregate('passage: too long or past the chapter end is refused with a hint', failures, 'an error with a message and a hint');
+  }
+
+  {
+    const failures = [];
     const path = '/v1/lookup?q=2701';
     const res = await get(path);
     if (res.status !== 200 || !isObj(res.json)) {
@@ -1411,6 +1445,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       `/v1/simcha?names=${enc('משה')}&date=2026-12-24&occasion=birthday&age=12`,
       `/v1/acrostic?letters=${enc('אלול')}`,
       `/v1/verse?ref=${enc('Genesis 1:1')}`,
+      `/v1/verse?ref=${enc('Genesis 1:1-3')}`,
       `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
       '/v1/daf?date=2026-12-24',
       '/v1/today?q=2701',

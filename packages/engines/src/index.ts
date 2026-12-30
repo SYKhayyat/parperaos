@@ -9,7 +9,7 @@ export { namePasuk, type NamePasukInput } from './namePasuk';
 export { simcha, type SimchaInput } from './simcha';
 export { acrostic, type AcrosticInput } from './acrostic';
 export { skips, type SkipsInput } from './skips';
-export { exploreVerse, type ExploreVerseInput } from './exploreVerse';
+export { MAX_PASSAGE_VERSES, exploreRef, exploreVerse, type ExploreVerseInput } from './exploreVerse';
 export { baalHaturim, type BaalHaturimInput } from './baalHaturim';
 export { daf, type DafInput } from './daf';
 export { today, type TodayInput } from './today';

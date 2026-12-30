@@ -15,6 +15,7 @@ import {
   formatNumber,
   lookupUrl,
   noteAttrs,
+  passageLine,
   problemFromNetwork,
   problemFromResponse,
   readShowEnglish,
@@ -528,5 +529,14 @@ describe('near values', () => {
     expect(differenceLabel(0)).toBe('ערך מדויק');
     expect(differenceLabel(2)).toBe('הפרש \u200e+2');
     expect(differenceLabel(-3)).toBe('הפרש \u200e-3');
+  });
+});
+
+describe('passage summary', () => {
+  it('states the total and the number of pesukim', () => {
+    const source = { book: 'psalms', chapter: 23, verse: 1, en: 'Psalms 23', he: 'תהילים כג' } as const;
+    const line = passageLine({ source, verses: [], verseCount: 6, value: 100, letterCount: 0, wordCount: 0 });
+    expect(line).toContain(formatNumber(100));
+    expect(line).toContain('6');
   });
 });

@@ -91,7 +91,7 @@ Arithmetic (lookup, check, solve) is one small parser in packages/engines/src/ex
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
 Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
-Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, within 0..10.
+Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, within 0..10, passage 1..90 verses (every chapter but Psalm 119 fits).
 Near values (lookup, solve): order is distance, then lower value, then rank, so later paging is stable; each such match carries `difference`. `within` reuses the exact lookup once per value (at most 21 short reads). An empty answer adds `nearest`: one range read each way on the primary key, capped at 5000 rows. No new table or index.
 
 ## 8. MCP tools
@@ -105,7 +105,7 @@ Near values (lookup, solve): order is distance, then lower value, then rank, so 
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |
 | find_letter_skips | dilugim, always with the number expected by pure chance |
-| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it |
+| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it. A range or whole perek (at most 90 pesukim, one chapter): each pasuk with value and English, and the total |
 | match_daf_yomi | a name, word or number on today's daf (or any daf or date); with no name, the daf's best matches with the parsha |
 | gematria_today | Hebrew date, parsha, daf, the year's gematria, and one find for the day; a name makes it personal |
 | solve_gematria_equation | "משה + ? = תורה", "2 * חי + ? = ישראל": finds the words that fill the gap |

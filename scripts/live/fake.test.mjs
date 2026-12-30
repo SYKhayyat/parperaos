@@ -122,6 +122,12 @@ test('an ignored english=false is caught on the API and the MCP tools', async ()
   assert.ok(fails.some((r) => r.name.startsWith('mcp: english=false')), describe(results));
 });
 
+test('a wrong passage total is caught', async () => {
+  const results = await check({ wrongTotal: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('passage: a range')), describe(results));
+});
+
 test('a route answering 200 without a key is caught', async () => {
   const results = await check({ authBypass: true });
   const fails = failed(results);

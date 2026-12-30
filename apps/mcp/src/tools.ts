@@ -8,6 +8,7 @@ import type {
   Check,
   Connect,
   Daf,
+  ExplorePassage,
   ExploreVerse,
   Lookup,
   NamePasuk,
@@ -182,7 +183,7 @@ const skipsInput = {
 type SkipsArgs = z.infer<z.ZodObject<typeof skipsInput>>;
 
 const verseInput = {
-  ref: z.string().describe('A pasuk reference, e.g. Genesis 1:1 or בראשית א:א'),
+  ref: z.string().describe('A pasuk, a range inside one chapter or a whole chapter, e.g. Genesis 1:1, Genesis 1:1-5, Psalms 23 or בראשית א:א'),
   english: ENGLISH_FLAG,
 };
 type VerseArgs = z.infer<z.ZodObject<typeof verseInput>>;
@@ -380,16 +381,16 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     server,
     'explore_verse',
     {
-      title: 'Explore one pasuk',
+      title: 'Explore a pasuk or passage',
       description:
-        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, the English translation of the pasuk (JPS 1917; english=false omits all English), other pesukim and phrases with the same value (each with the English of its own pasuk), how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
+        'Explores one pasuk, a range or a whole perek. One pasuk: its gematria value, letter and word counts, value word by word, its English translation (JPS 1917; english=false omits all English), other phrases with the same value (with their English), rarity, parsha and Kitzur Baal HaTurim. A range or perek (at most 90 pesukim): each pasuk with its value and English, and the total value. Use it for "What is the gematria of Genesis 1:1?" or "Add up Psalms 23". Put in ref "Genesis 1:1", "Genesis 1:1-5", "Psalms 23" or "בראשית א:א". For Kitzur Baal HaTurim by word or number use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
       inputSchema: verseInput,
       outputSchema: out.exploreVerseOutput,
       annotations: readOnly,
     },
     async (args) =>
       run(
-        () => api.get('/v1/verse', { ref: args.ref, english: args.english }) as Promise<ExploreVerse>,
+        () => api.get('/v1/verse', { ref: args.ref, english: args.english }) as Promise<ExploreVerse | ExplorePassage>,
         renderExploreVerse,
       ),
   );
@@ -436,7 +437,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'What the Kitzur Baal HaTurim said',
       description:
-        'Searches what the Kitzur Baal HaTurim wrote, by pasuk, by Hebrew word or by number. It returns each comment with its own source, the English of that pasuk (JPS 1917; english=false omits it) and whether it mentions gematria, plus notes. Use it for "What does the Kitzur Baal HaTurim say on Genesis 1:1?" or "Any Kitzur Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk — its value, word-by-word values, matches and rarity — use explore_verse; for the value of a word or number use gematria_lookup.',
+        'Searches what the Kitzur Baal HaTurim wrote, by pasuk, by Hebrew word or by number. It returns each comment with its own source, the English of that pasuk (JPS 1917; english=false omits it) and whether it mentions gematria, plus notes. Use it for "What does the Kitzur Baal HaTurim say on Genesis 1:1?" or "Any Kitzur Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk (value, word-by-word values, matches, rarity) or add up a range or perek, use explore_verse; for the value of a word or number use gematria_lookup.',
       inputSchema: baalHaturimInput,
       outputSchema: out.baalHaturimOutput,
       annotations: readOnly,

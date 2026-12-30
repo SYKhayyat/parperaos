@@ -202,13 +202,13 @@ export const OPENAPI = {
     },
     '/v1/verse': {
       get: {
-        summary: 'One pasuk: values word by word, its best matches and Baal HaTurim on it.',
+        summary: 'One pasuk in depth, or a range or whole perek with the value of each pasuk and the total.',
         operationId: 'exploreVerse',
         parameters: [
-          param('ref', 'A reference such as Genesis 1:1 or בראשית א:א.', { type: 'string' }, true),
+          param('ref', 'A pasuk, a range inside one chapter or a whole chapter: Genesis 1:1, Genesis 1:1-5, Psalms 23 or בראשית א:א. At most 90 verses.', { type: 'string' }, true),
           ENGLISH_PARAM(),
         ],
-        responses: { '200': jsonResponse('The verse, its English, its words and its matches.', 'ExploreVerse'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('For one pasuk: the verse, its English, its words and its matches. For a range or chapter: each pasuk with its value and English, and the total.', 'VerseOrPassage'), ...COMMON_RESPONSES },
       },
     },
     '/v1/baal-haturim': {

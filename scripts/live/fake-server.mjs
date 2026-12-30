@@ -59,6 +59,36 @@ function addEnglish(obj, book, chapter, verse, lies) {
   return english === undefined ? obj : { ...obj, english };
 }
 
+const CHAPTER_LENGTHS = { 'genesis 1': 31, 'psalms 23': 6, 'psalms 119': 176 };
+
+function sendPassage(res, [, name, chapterText, fromText, toText], lies) {
+  const book = name.toLowerCase();
+  const chapter = Number(chapterText);
+  const error = (status, code, message, hint) => sendJson(res, status, { error: { code, message, hint } });
+  if (!BOOKS[book] || chapter < 1 || chapter > BOOKS[book]) return error(404, 'not_found', 'No such chapter.', 'Check the book and chapter.');
+  const length = CHAPTER_LENGTHS[`${book} ${chapter}`] ?? 20;
+  const from = fromText === undefined ? 1 : Number(fromText);
+  const to = toText === undefined ? length : Number(toText);
+  if (to > length) return error(404, 'not_found', `The chapter ends at verse ${length}.`, 'Ask for a shorter range.');
+  if (to - from + 1 > 90) return error(400, 'bad_reference', 'At most 90 verses can be read at once.', 'Ask for part of it.');
+  const text = 'בראשית ברא אלהים';
+  const verses = [];
+  for (let verse = from; verse <= to; verse += 1) {
+    const at = { book, chapter, verse, en: `${name} ${chapter}:${verse}`, he: `${book} ${chapter}:${verse}` };
+    const english = lies.noEnglish ? undefined : (englishFor(book, chapter, verse, lies) ?? 'And it was so.');
+    verses.push({ source: at, text, value: gematria(text), ...(english === undefined ? {} : { english }) });
+  }
+  const total = verses.reduce((sum, v) => sum + v.value, 0);
+  return sendJson(res, 200, {
+    source: { ...verses[0].source, en: toText === undefined ? `${name} ${chapter}` : `${name} ${chapter}:${from}-${to}` },
+    verses,
+    verseCount: verses.length,
+    value: lies.wrongTotal ? total + 1 : total,
+    letterCount: hebrewLetters(text).length * verses.length,
+    wordCount: text.split(' ').length * verses.length,
+  });
+}
+
 function sendJson(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   res.end(JSON.stringify(body));
@@ -600,6 +630,8 @@ function startApi(port, baseLies, tls, key) {
       const ref = params.get('ref');
       if (ref === undefined || ref === '') return fail(400, 'missing_parameter', 'ref is required.', 'Send a ref like Genesis 1:1.');
       if (!/^[\x20-\x7e]+$/.test(ref)) return fail(400, 'bad_parameter', 'ref contains bad characters.', 'Send a ref like Genesis 1:1.');
+      const passage = /^([A-Za-z]+) (\d+)(?::(\d+)-(\d+))?$/.exec(ref);
+      if (passage) return sendPassage(res, passage, lies);
       if (!validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
       const text = 'בראשית ברא אלהים';
       const words = text.split(' ');

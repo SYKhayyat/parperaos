@@ -406,7 +406,7 @@ describe('a failing store', () => {
 });
 
 describe('the english parameter', () => {
-  const PATHS = ['/v1/lookup?q=בראשית', '/v1/verse?ref=Genesis+1:1', '/v1/today?q=משה', '/v1/simcha?names=משה&occasion=birthday&age=12'];
+  const PATHS = ['/v1/lookup?q=בראשית', '/v1/verse?ref=Genesis+1:1', '/v1/verse?ref=Genesis+1:1-3', '/v1/today?q=משה', '/v1/simcha?names=משה&occasion=birthday&age=12'];
 
   it('leaves every English field out when false', async () => {
     for (const path of PATHS) {

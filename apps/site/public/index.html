@@ -41,6 +41,17 @@
     <div id="lookup-result" class="result" aria-live="polite" hidden></div>
   </section>
 
+  <section id="passage" aria-labelledby="passage-title">
+    <h2 id="passage-title">פסוק או פרק</h2>
+    <form id="passage-form" class="big-box" novalidate>
+      <label for="ref">פסוק, טווח פסוקים או פרק שלם (עד 90 פסוקים)</label>
+      <input id="ref" name="ref" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: Genesis 1:1-5, תהילים כג">
+      <button id="passage-submit" type="submit">חישוב</button>
+    </form>
+    <p id="passage-status" class="status" role="status" aria-live="polite"></p>
+    <div id="passage-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
   <section id="today" aria-labelledby="today-title">
     <h2 id="today-title">היום</h2>
     <p id="today-status" class="status" role="status" aria-live="polite"></p>

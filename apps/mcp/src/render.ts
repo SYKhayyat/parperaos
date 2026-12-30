@@ -5,6 +5,7 @@ import type {
   Check,
   Connect,
   Daf,
+  ExplorePassage,
   ExploreVerse,
   Lookup,
   Match,
@@ -238,7 +239,20 @@ export function renderSkips(s: Skips): string {
   return lines.join('\n');
 }
 
-export function renderExploreVerse(e: ExploreVerse): string {
+function renderPassage(p: ExplorePassage): string {
+  const lines: string[] = [source(p.source)];
+  for (const v of p.verses) {
+    lines.push(`• ${v.source.verse}. ${v.text} = ${v.value}`);
+    lines.push(...englishLine(v.english));
+  }
+  lines.push(
+    `Total ${p.value} · ${count(p.verseCount, 'pasuk', 'pesukim')} · ${count(p.letterCount, 'letter')} · ${count(p.wordCount, 'word')}`,
+  );
+  return lines.join('\n');
+}
+
+export function renderExploreVerse(e: ExploreVerse | ExplorePassage): string {
+  if ('verses' in e) return renderPassage(e);
   const lines: string[] = [];
   lines.push(`${source(e.source)}${e.parsha ? ` · parsha ${e.parsha}` : ''}`);
   lines.push(e.text);

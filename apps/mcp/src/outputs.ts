@@ -199,17 +199,21 @@ export const skipsOutput = z.object({
 
 export const exploreVerseOutput = z.object({
   source: sourceSchema,
-  parsha: z.string().nullable(),
-  text: z.string(),
-  textMarked: z.string(),
-  english: z.string().optional(),
   value: z.number(),
   letterCount: z.number(),
   wordCount: z.number(),
-  words: z.array(z.object({ word: z.string(), value: z.number() })),
-  sameValue: z.array(matchSchema),
-  rarity: raritySchema,
-  baalHaturim: z.array(z.string()),
+  parsha: z.string().nullable().optional(),
+  text: z.string().optional(),
+  textMarked: z.string().optional(),
+  english: z.string().optional(),
+  words: z.array(z.object({ word: z.string(), value: z.number() })).optional(),
+  sameValue: z.array(matchSchema).optional(),
+  rarity: raritySchema.optional(),
+  baalHaturim: z.array(z.string()).optional(),
+  verses: z
+    .array(z.object({ source: sourceSchema, text: z.string(), value: z.number(), english: z.string().optional() }))
+    .optional(),
+  verseCount: z.number().optional(),
 });
 
 export const baalHaturimOutput = z.object({
