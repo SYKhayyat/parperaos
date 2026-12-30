@@ -17,6 +17,32 @@ import type {
   Today,
 } from '@parperaos/engines';
 
+export interface AssumedItem {
+  typed: string;
+  used: string;
+  value: number;
+  from: 'name_list' | 'transliteration';
+  others: { hebrew: string; value: number }[];
+}
+
+function assumedOf(value: object): readonly AssumedItem[] | undefined {
+  return (value as { assumed?: readonly AssumedItem[] }).assumed;
+}
+
+// The assumed spelling and the other spellings go first, before the answer they shape.
+export function assumedLines(assumed?: readonly AssumedItem[]): string[] {
+  if (!assumed || assumed.length === 0) return [];
+  const lines: string[] = [];
+  for (const item of assumed) {
+    const guess = item.from === 'transliteration' ? ' — guessed by transliteration, check it' : '';
+    lines.push(`Read "${item.typed}" as ${item.used} (${item.value})${guess}.`);
+    if (item.others.length > 0) {
+      lines.push(`Other spellings of "${item.typed}": ${item.others.map((o) => `${o.hebrew} (${o.value})`).join(', ')}.`);
+    }
+  }
+  return lines;
+}
+
 function source(source: { en: string; he: string }): string {
   return `${source.en} (${source.he})`;
 }
@@ -98,6 +124,7 @@ function lookupCount(l: Lookup): string {
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(l)));
   lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
   const filters = lookupFilters(l.filters);
   if (filters) lines.push(filters);
@@ -113,6 +140,7 @@ export function renderLookup(l: Lookup): string {
 
 export function renderBreakdown(b: Breakdown): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(b)));
   lines.push(`${b.text} — ${count(b.letterCount, 'letter')}, ${count(b.wordCount, 'word')}`);
   lines.push(`Standard total: ${b.standard.total}`);
   lines.push(`Letters: ${b.standard.letters.map((l) => `${l.letter}(${l.value})`).join(' ')}`);
@@ -126,6 +154,7 @@ export function renderBreakdown(b: Breakdown): string {
 
 export function renderCheck(c: Check): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(c)));
   lines.push(`Claim: ${c.claim}`);
   for (const side of c.sides) {
     const terms = side.terms
@@ -155,6 +184,7 @@ export function renderSolve(s: Solve): string {
 
 export function renderConnect(c: Connect): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(c)));
   lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')}`);
   lines.push(`Sum: ${c.sum}${c.difference !== null ? ` · difference between the first two: ${c.difference}` : ''} · same value: ${c.sameValue ? 'yes' : 'no'}`);
   if (c.sharedByMethod.length) {
@@ -171,11 +201,12 @@ export function renderConnect(c: Connect): string {
 }
 
 export function renderNamePasuk(n: NamePasuk): string {
-  return pesukimBlock([n]).join('\n');
+  return [...assumedLines(assumedOf(n)), ...pesukimBlock([n])].join('\n');
 }
 
 export function renderAcrostic(a: Acrostic): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(a)));
   lines.push(`${a.letters} — ${a.end === 'first' ? 'first' : 'last'} letters of each word`);
   if (a.verses.length === 0) {
     lines.push('No pesukim.');
@@ -233,6 +264,7 @@ export function renderBaalHaturim(b: BaalHaturim): string {
 
 export function renderDaf(d: Daf): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(d)));
   const approx = d.daf.approximate ? ' (approximate)' : '';
   lines.push(`${d.daf.en} ${d.daf.daf}${approx} — ${d.daf.he}${d.date ? ` · ${d.date}` : ''}`);
   if (d.parsha) lines.push(`Parsha: ${d.parsha}`);
@@ -257,6 +289,7 @@ export function renderDaf(d: Daf): string {
 
 export function renderToday(t: Today): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(t)));
   lines.push(`${t.date} (${t.timezone}) — ${t.hebrew.he}`);
   lines.push(`Year ${t.hebrew.year} = ${t.hebrew.yearValue}`);
   lines.push('Year matches:');
@@ -285,6 +318,7 @@ export function renderToday(t: Today): string {
 
 export function renderSimcha(s: Simcha): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(assumedOf(s)));
   lines.push(`Names: ${s.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · sum ${s.sum}`);
   if (s.date) lines.push(`Date: ${s.date}${s.hebrewDate ? ` — ${s.hebrewDate}` : ''}`);
   if (s.parsha) lines.push(`Parsha: ${s.parsha.en} (${s.parsha.he})`);

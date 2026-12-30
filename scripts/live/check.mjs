@@ -113,6 +113,33 @@ function vRarity(r, p, e) {
   needStr(r.note, `${p}.note`, e);
 }
 
+
+function vAssumed(body, p, e) {
+  if (body.assumed === undefined) return;
+  if (!Array.isArray(body.assumed)) { e.push(`${p}.assumed: expected array`); return; }
+  body.assumed.forEach((a, i) => {
+    const q = `${p}.assumed[${i}]`;
+    if (!needObj(a, q, e)) return;
+    needStr(a.typed, `${q}.typed`, e);
+    needStr(a.used, `${q}.used`, e);
+    needNum(a.value, `${q}.value`, e);
+    if (!['name_list', 'transliteration'].includes(a.from)) e.push(`${q}.from: expected name_list|transliteration`);
+    if (!Array.isArray(a.others)) e.push(`${q}.others: expected array`);
+    else a.others.forEach((o, j) => {
+      const oq = `${q}.others[${j}]`;
+      if (!needObj(o, oq, e)) return;
+      needStr(o.hebrew, `${oq}.hebrew`, e);
+      needNum(o.value, `${oq}.value`, e);
+      if (isStr(o.hebrew) && isNum(o.value) && gematria(o.hebrew) !== o.value) {
+        e.push(`${oq}.value: ${o.value}, recomputed ${gematria(o.hebrew)}`);
+      }
+    });
+    if (isStr(a.used) && isNum(a.value) && gematria(a.used) !== a.value) {
+      e.push(`${q}.value: ${a.value}, recomputed ${gematria(a.used)}`);
+    }
+  });
+}
+
 function vMatchArr(a, p, e) {
   if (!Array.isArray(a)) { e.push(`${p}: expected array`); return; }
   a.forEach((m, i) => vMatch(m, `${p}[${i}]`, e));
@@ -171,6 +198,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   breakdown(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -201,6 +229,7 @@ const VALIDATORS = {
       needNum(m.value, `${q}.value`, e);
       needStr(m.describe, `${q}.describe`, e);
     });
+    vAssumed(body, p, e);
   },
   check(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -230,6 +259,7 @@ const VALIDATORS = {
     needNum(body.methodsTried, `${p}.methodsTried`, e);
     vRarity(body.rarity, `${p}.rarity`, e);
     needStr(body.verdict, `${p}.verdict`, e);
+    vAssumed(body, p, e);
   },
   solve(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -263,8 +293,9 @@ const VALIDATORS = {
       needNum(s.value, `${p}.sharedByMethod[${i}].value`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
-  namePasuk(body, p, e) { vNamePasuk(body, p, e); },
+  namePasuk(body, p, e) { vNamePasuk(body, p, e); vAssumed(body, p, e); },
   simcha(body, p, e) {
     if (!needObj(body, p, e)) return;
     if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
@@ -305,6 +336,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   acrostic(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -319,6 +351,7 @@ const VALIDATORS = {
       needEnglish(v.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   skips(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -365,6 +398,7 @@ const VALIDATORS = {
       needEnglish(it.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   daf(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -386,6 +420,7 @@ const VALIDATORS = {
     });
     if (body.parsha !== null) needStr(body.parsha, `${p}.parsha`, e);
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   today(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -421,6 +456,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   health(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -1228,6 +1264,110 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     aggregate('english: a birthday kapitel Tehillim carries the English of its first verse', failures, 'firstVerseEnglish is present and agrees with /v1/verse?ref=Psalms 13:1');
   }
 
+  // ---------- English spelling ----------
+  {
+    const failures = [];
+    const cases = [
+      { path: `/v1/lookup?q=${enc('Moshe')}`, typed: 'Moshe', used: 'משה', value: 345 },
+      { path: `/v1/lookup?q=${enc('Sarah')}`, typed: 'Sarah', used: 'שרה', value: 505 },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      const body = res.json;
+      if (body.value !== c.value) failures.push({ sent: `GET ${c.path}`, came: `value ${body.value}, expected ${c.value}` });
+      if (body.text !== c.used) failures.push({ sent: `GET ${c.path}`, came: `text ${trunc(body.text)}, expected ${c.used}` });
+      const a = Array.isArray(body.assumed) ? body.assumed[0] : undefined;
+      if (!isObj(a)) { failures.push({ sent: `GET ${c.path}`, came: 'assumed is missing' }); continue; }
+      if (a.typed !== c.typed) failures.push({ sent: `GET ${c.path}`, came: `assumed.typed ${trunc(a.typed)}, expected ${c.typed}` });
+      if (a.used !== c.used) failures.push({ sent: `GET ${c.path}`, came: `assumed.used ${trunc(a.used)}, expected ${c.used}` });
+      if (a.value !== c.value) failures.push({ sent: `GET ${c.path}`, came: `assumed.value ${a.value}, expected ${c.value}` });
+      if (a.from !== 'name_list') failures.push({ sent: `GET ${c.path}`, came: `assumed.from ${a.from}, expected name_list` });
+      if (!Array.isArray(a.others)) failures.push({ sent: `GET ${c.path}`, came: 'assumed.others is not an array' });
+      const note = `Read "${c.typed}" as ${c.used} (${c.value}).`;
+      if (!Array.isArray(body.notes) || !body.notes.some((n) => isStr(n) && n.includes(note))) {
+        failures.push({ sent: `GET ${c.path}`, came: `notes missing ${note}` });
+      }
+    }
+    aggregate('english names: lookup reads Moshe as משה (345) and Sarah as שרה (505) with assumed and a note', failures, 'value, text, assumed {typed, used, value, from: name_list, others} and the Read note');
+  }
+
+  {
+    const failures = [];
+    const cases = [
+      { path: `/v1/breakdown?q=${enc('Moshe')}`, ok: (j) => j.text === 'משה' && j.standard?.total === 345 },
+      { path: `/v1/name-pasuk?name=${enc('Sarah')}`, ok: (j) => j.name === 'שרה' && j.assumed?.[0]?.value === 505 },
+      { path: `/v1/connect?names=${enc('Moshe, Sarah')}`, ok: (j) => j.assumed?.length === 2 && j.names?.[0]?.text === 'משה' && j.names?.[1]?.text === 'שרה' && j.sum === 345 + 505 },
+      { path: `/v1/simcha?names=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.used === 'משה' },
+      { path: `/v1/acrostic?letters=${enc('Elul')}&end=first`, ok: (j) => j.assumed?.[0]?.typed === 'Elul' },
+      { path: `/v1/daf?q=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.value === 345 && j.query?.value === 345 },
+      { path: `/v1/today?q=${enc('Sarah')}&date=2026-12-24&tz=UTC`, ok: (j) => j.assumed?.[0]?.value === 505 && j.personal?.value === 505 },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (!c.ok(res.json)) failures.push({ sent: `GET ${c.path}`, came: `unexpected body ${trunc(res.json)}` });
+      const errs = [];
+      vAssumed(res.json, 'body', errs);
+      if (errs.length) failures.push({ sent: `GET ${c.path}`, came: errs.slice(0, 3).join('; ') });
+    }
+    aggregate('english names: every endpoint that takes a name or word reads English and returns assumed', failures, 'each endpoint answers the Hebrew spelling and carries a valid assumed item');
+  }
+
+  {
+    const failures = [];
+    const cases = [
+      { name: 'lookup', path: `/v1/lookup?q=${enc('משה')}` },
+      { name: 'breakdown', path: `/v1/breakdown?q=${enc('משה')}` },
+      { name: 'name-pasuk', path: `/v1/name-pasuk?name=${enc('שרה')}` },
+      { name: 'connect', path: `/v1/connect?names=${enc('אברהם,שרה')}` },
+      { name: 'simcha', path: `/v1/simcha?names=${enc('משה')}&date=2026-12-24` },
+      { name: 'acrostic', path: `/v1/acrostic?letters=${enc('אלול')}&end=first` },
+      { name: 'daf', path: `/v1/daf?q=${enc('משה')}&date=2026-12-24` },
+      { name: 'today', path: `/v1/today?q=${enc('משה')}&date=2026-12-24&tz=UTC` },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (res.json.assumed !== undefined) failures.push({ sent: `GET ${c.path}`, came: `Hebrew input got assumed ${trunc(res.json.assumed)}` });
+      if (Array.isArray(res.json.notes) && res.json.notes.some((n) => isStr(n) && n.startsWith('Read "'))) {
+        failures.push({ sent: `GET ${c.path}`, came: 'Hebrew input got a Read note' });
+      }
+    }
+    aggregate('english names: Hebrew input carries no assumed and no Read note', failures, 'assumed is absent for every Hebrew input');
+  }
+
+  {
+    const failures = [];
+    const bad = [
+      `/v1/lookup?q=${enc('Moshe1')}`,
+      `/v1/lookup?q=${enc('משהa')}`,
+      `/v1/lookup?q=${enc('!!!')}`,
+      `/v1/breakdown?q=${enc('abc123')}`,
+      `/v1/name-pasuk?name=${enc('abc123')}`,
+      `/v1/connect?names=${enc('Moshe, abc123')}`,
+      `/v1/simcha?names=${enc('abc123')}&date=2026-12-24`,
+      `/v1/solve?equation=${enc('Moshe + ? = תורה')}`,
+      `/v1/skips?word=${enc('Moshe')}&book=genesis`,
+    ];
+    for (const path of bad) {
+      const res = await get(path);
+      const reason = checkHostile(res);
+      if (reason) failures.push({ sent: `GET ${path}`, came: reason });
+      else if (res.status !== 400) failures.push({ sent: `GET ${path}`, came: `status ${res.status}, expected 400` });
+    }
+    aggregate('english names: mixed letters, digits with letters, empty text, solve and skips stay errors', failures, '400 with the documented error shape');
+  }
+
   // ---------- MCP ----------
   const mcpHeaders = (extra = {}) => ({
     'Content-Type': 'application/json',
@@ -1320,14 +1460,14 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     search_baal_haturim: { ref: 'Genesis 1:1' },
   };
   const badArgs = {
-    gematria_lookup: { q: 'hello' },
-    gematria_breakdown: { q: 'hello' },
+    gematria_lookup: { q: 'abc123' },
+    gematria_breakdown: { q: 'abc123' },
     check_gematria_claim: { claim: 'hello world' },
     solve_gematria_equation: { equation: 'hello' },
-    connect_names: { names: 'hello' },
-    name_pasuk: { name: 'hello' },
-    simcha_vort: { names: 'hello' },
-    find_acrostic: { letters: 'abc' },
+    connect_names: { names: 'abc123' },
+    name_pasuk: { name: 'abc123' },
+    simcha_vort: { names: 'abc123' },
+    find_acrostic: { letters: 'abc123' },
     find_letter_skips: { word: 'abc', book: 'nope' },
     explore_verse: { ref: 'Genesis 99:99' },
     match_daf_yomi: { date: '2026-02-30' },
@@ -1420,6 +1560,86 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const res = await request(mcpBase, '/mcp', { method: 'GET', headers: { Accept: 'text/event-stream', Authorization: `Bearer ${key}` } });
     if (res.status === 405) ok('mcp: GET /mcp with a key is 405');
     else fail('mcp: GET /mcp with a key is 405', 'GET /mcp', '405', `status ${res.status} ${trunc(res.text)}`);
+  }
+
+  // ---------- English spelling in MCP text ----------
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('gematria_lookup', { q: 'Moshe' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call gematria_lookup {"q":"Moshe"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) {
+      failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    } else if (text.split('\n')[0] !== 'Read "Moshe" as משה (345).') {
+      failures.push({ sent, came: `first line ${trunc(text.split('\n')[0])}` });
+    }
+    const assumed = rpc?.result?.structuredContent?.assumed;
+    if (!Array.isArray(assumed) || assumed[0]?.used !== 'משה' || assumed[0]?.value !== 345) {
+      failures.push({ sent, came: `structuredContent.assumed ${trunc(assumed)}` });
+    }
+    aggregate('mcp: gematria_lookup reads Moshe as משה (345) with the assumed line first and assumed in structuredContent', failures, 'first line Read "Moshe" as משה (345). and assumed used משה value 345');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('name_pasuk', { name: 'Sarah' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call name_pasuk {"name":"Sarah"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    else if (text.split('\n')[0] !== 'Read "Sarah" as שרה (505).') failures.push({ sent, came: `first line ${trunc(text.split('\n')[0])}` });
+    aggregate('mcp: name_pasuk reads Sarah as שרה (505) with the assumed line first', failures, 'first line Read "Sarah" as שרה (505).');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('connect_names', { names: 'Moshe, Sarah' });
+    const lines = resultText(rpc).split('\n').filter((line) => line.startsWith('Read "'));
+    const sent = 'POST /mcp tools/call connect_names {"names":"Moshe, Sarah"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    else if (lines[0] !== 'Read "Moshe" as משה (345).' || lines[1] !== 'Read "Sarah" as שרה (505).') {
+      failures.push({ sent, came: `Read lines ${trunc(lines.slice(0, 2).join(' | '))}` });
+    }
+    aggregate('mcp: connect_names puts each assumed name first, Moshe then Sarah', failures, 'Read "Moshe" as משה (345). then Read "Sarah" as שרה (505).');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('gematria_lookup', { q: 'משה' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call gematria_lookup {"q":"משה"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) {
+      failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      if (text.includes('Read "')) failures.push({ sent, came: `text ${trunc(text)}` });
+      const assumed = rpc?.result?.structuredContent?.assumed;
+      if (assumed !== undefined) failures.push({ sent, came: `assumed ${trunc(assumed)}` });
+    }
+    aggregate('mcp: Hebrew input has no assumed line and no assumed in structuredContent', failures, 'no Read line and no assumed field');
+  }
+  {
+    const { rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
+    const tools = rpc?.result?.tools ?? [];
+    const acceptsEnglish = [
+      'gematria_lookup',
+      'gematria_breakdown',
+      'check_gematria_claim',
+      'connect_names',
+      'name_pasuk',
+      'simcha_vort',
+      'find_acrostic',
+      'match_daf_yomi',
+      'gematria_today',
+    ];
+    const errs = [];
+    for (const t of acceptsEnglish) {
+      const tool = tools.find((x) => x.name === t);
+      const d = tool?.description ?? '';
+      if (!/English spelling is accepted/.test(d) || !/which spelling was assumed/.test(d)) {
+        errs.push(`${t}: description does not say English is accepted and the assumed spelling told`);
+      }
+    }
+    for (const t of ['solve_gematria_equation', 'find_letter_skips', 'search_baal_haturim']) {
+      const tool = tools.find((x) => x.name === t);
+      if (/English spelling is accepted/.test(tool?.description ?? '')) errs.push(`${t}: should stay Hebrew only`);
+    }
+    aggregate('mcp: tools that take a name say English spelling is accepted and the assumed spelling must be told', errs, 'each English-accepting tool description carries the sentence; solve and skips do not');
   }
 
   // ---------- Time ----------

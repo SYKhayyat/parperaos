@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { BaalHaturim, Breakdown, Daf, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
 import {
   matchLine,
+  type AssumedItem,
   renderAcrostic,
   renderBaalHaturim,
   renderBreakdown,
   renderCheck,
+  renderConnect,
   renderDaf,
   renderExploreVerse,
   renderLookup,
@@ -19,6 +21,7 @@ import {
   baalHaturimFixture,
   breakdownFixture,
   checkFixture,
+  connectFixture,
   dafFixture,
   lookupFixture,
   namePasukFixture,
@@ -303,5 +306,63 @@ describe('English beside the Hebrew', () => {
       personal: { text: 'משה', value: 345, inParsha: [inParsha], onDaf: [], inTanach: [] },
     });
     expect(text).toContain(`  ${genesis}`);
+  });
+});
+
+function withAssumed<T extends object>(value: T, assumed: AssumedItem[]): T & { assumed: AssumedItem[] } {
+  return { ...value, assumed };
+}
+
+describe('assumed English spelling goes first', () => {
+  const moshe = {
+    typed: 'Moshe',
+    used: 'משה',
+    value: 345,
+    from: 'name_list' as const,
+    others: [{ hebrew: 'מושה', value: 40 + 6 + 300 + 5 }],
+  };
+  const sarah = {
+    typed: 'Sarah',
+    used: 'שרה',
+    value: 505,
+    from: 'name_list' as const,
+    others: [],
+  };
+
+  it('prints the assumed spelling and the other spellings with values before the answer', () => {
+    const lines = renderLookup(withAssumed(lookupFixture, [moshe])).split('\n');
+    expect(lines[0]).toBe('Read "Moshe" as משה (345).');
+    expect(lines[1]).toBe('Other spellings of "Moshe": מושה (351).');
+    expect(lines[2]).toContain('345');
+  });
+
+  it('leaves out the other spellings line when there are none', () => {
+    const lines = renderNamePasuk(withAssumed(namePasukFixture, [sarah])).split('\n');
+    expect(lines[0]).toBe('Read "Sarah" as שרה (505).');
+    expect(lines[1]).not.toContain('Other spelling');
+  });
+
+  it('says a transliteration is a guess to check', () => {
+    const text = renderBreakdown(withAssumed(breakdownFixture, [{ ...moshe, from: 'transliteration' as const }]));
+    expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345) — guessed by transliteration, check it.');
+  });
+
+  it('starts every answer built from English input with the assumed line', () => {
+    const answers = [
+      renderLookup(withAssumed(lookupFixture, [moshe])),
+      renderBreakdown(withAssumed(breakdownFixture, [moshe])),
+      renderCheck(withAssumed(checkFixture, [moshe])),
+      renderConnect(withAssumed(connectFixture, [moshe])),
+      renderNamePasuk(withAssumed(namePasukFixture, [moshe])),
+      renderAcrostic(withAssumed(acrosticFixture, [moshe])),
+      renderDaf(withAssumed(dafFixture, [moshe])),
+      renderToday(withAssumed(todayFixture, [moshe])),
+      renderSimcha(withAssumed(simchaFixture, [moshe])),
+    ];
+    for (const text of answers) expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345).');
+  });
+
+  it('prints no assumed line for Hebrew and number input', () => {
+    expect(renderLookup(lookupFixture).split('\n')[0]).not.toContain('Read "');
   });
 });

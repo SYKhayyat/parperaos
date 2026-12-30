@@ -165,6 +165,26 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.assumed-line {
+  margin: 1rem 0 0.25rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.assumed-others {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+.spelling {
+  margin: 0.25rem 0 0 0.35rem;
+  padding: 0.15rem 0.65rem;
+  color: var(--ink);
+  background: var(--field);
+  border-color: var(--rule);
+  font-size: 0.95rem;
+}
+
 .result-head {
   margin: 1rem 0 0.25rem;
   font-size: 1.125rem;

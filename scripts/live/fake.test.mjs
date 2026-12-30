@@ -141,6 +141,16 @@ test('lookup with method=atbash is checked and accepts a null rarity', async () 
   assert.ok(atbash?.ok, describe(results));
 });
 
+test('a server that drops the assumed spelling is caught on the API and the MCP text', async () => {
+  const results = await check({ noAssumed: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english names: lookup reads Moshe')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english names: every endpoint that takes a name')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: gematria_lookup reads Moshe')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: name_pasuk reads Sarah')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: tools that take a name say English')), describe(results));
+});
+
 test('a null rarity on a standard lookup is caught', async () => {
   const results = await check({ rarityNullOnStandard: true });
   const fails = failed(results);

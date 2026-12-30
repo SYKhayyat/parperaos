@@ -115,6 +115,32 @@ export function formatNumber(n: number): string {
   return negative ? `-${grouped}` : grouped;
 }
 
+export interface AssumedItem {
+  typed: string;
+  used: string;
+  value: number;
+  from: 'name_list' | 'transliteration';
+  others: { hebrew: string; value: number }[];
+}
+
+export interface AssumedView {
+  typed: string;
+  line: string;
+  others: { hebrew: string; label: string }[];
+}
+
+export function assumedView(assumed: readonly AssumedItem[] | undefined): AssumedView[] {
+  if (!assumed) return [];
+  return assumed.map((item) => ({
+    typed: item.typed,
+    line: `Read as ${item.used} (${formatNumber(item.value)})`,
+    others: item.others.map((other) => ({
+      hebrew: other.hebrew,
+      label: `${other.hebrew} (${formatNumber(other.value)})`,
+    })),
+  }));
+}
+
 export interface MatchView {
   phrase: string;
   value: number;
@@ -341,9 +367,23 @@ function renderProblem(target: HTMLElement, problem: Problem, retry?: () => void
   }
 }
 
-function renderLookup(lookup: Lookup, breakdown: Breakdown | null): void {
+function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (hebrew: string) => void): void {
   const result = byId('lookup-result');
   result.replaceChildren();
+  const lookupAssumed = (lookup as { assumed?: readonly AssumedItem[] }).assumed;
+  for (const assumed of assumedView(lookupAssumed)) {
+    result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
+    if (assumed.others.length > 0) {
+      const others = node('p', { class: 'assumed-others' });
+      others.append(node('span', {}, 'צורות נוספות: '));
+      for (const other of assumed.others) {
+        const button = node('button', { type: 'button', class: 'spelling', 'aria-label': `חיפוש ${other.hebrew}` }, other.label);
+        button.addEventListener('click', () => onSpelling(other.hebrew));
+        others.append(button);
+      }
+      result.append(others);
+    }
+  }
   const head = node('p', { class: 'result-head' });
   head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
   result.append(head);
@@ -482,7 +522,10 @@ function boot(): void {
     const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
     status.textContent =
       lookup.matches.length === 0 ? 'אין תוצאות להצגה.' : `נמצאו ${formatNumber(lookup.matches.length)} תוצאות.`;
-    renderLookup(lookup, breakdown);
+    renderLookup(lookup, breakdown, (hebrew) => {
+      qInput.value = hebrew;
+      void runLookup(hebrew);
+    });
     renderCard(cardFromLookup(lookup, q));
   }
 

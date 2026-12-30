@@ -93,6 +93,18 @@ export function formatNumber(n) {
     const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return negative ? `-${grouped}` : grouped;
 }
+export function assumedView(assumed) {
+    if (!assumed)
+        return [];
+    return assumed.map((item) => ({
+        typed: item.typed,
+        line: `Read as ${item.used} (${formatNumber(item.value)})`,
+        others: item.others.map((other) => ({
+            hebrew: other.hebrew,
+            label: `${other.hebrew} (${formatNumber(other.value)})`,
+        })),
+    }));
+}
 export function wordCountLabel(words) {
     if (words === 1)
         return 'מילה אחת';
@@ -261,9 +273,23 @@ function renderProblem(target, problem, retry) {
         target.append(document.createTextNode(' '), button);
     }
 }
-function renderLookup(lookup, breakdown) {
+function renderLookup(lookup, breakdown, onSpelling) {
     const result = byId('lookup-result');
     result.replaceChildren();
+    const lookupAssumed = lookup.assumed;
+    for (const assumed of assumedView(lookupAssumed)) {
+        result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
+        if (assumed.others.length > 0) {
+            const others = node('p', { class: 'assumed-others' });
+            others.append(node('span', {}, 'צורות נוספות: '));
+            for (const other of assumed.others) {
+                const button = node('button', { type: 'button', class: 'spelling', 'aria-label': `חיפוש ${other.hebrew}` }, other.label);
+                button.addEventListener('click', () => onSpelling(other.hebrew));
+                others.append(button);
+            }
+            result.append(others);
+        }
+    }
     const head = node('p', { class: 'result-head' });
     head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
     result.append(head);
@@ -393,7 +419,10 @@ function boot() {
         const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
         status.textContent =
             lookup.matches.length === 0 ? 'אין תוצאות להצגה.' : `נמצאו ${formatNumber(lookup.matches.length)} תוצאות.`;
-        renderLookup(lookup, breakdown);
+        renderLookup(lookup, breakdown, (hebrew) => {
+            qInput.value = hebrew;
+            void runLookup(hebrew);
+        });
         renderCard(cardFromLookup(lookup, q));
     }
     form.addEventListener('submit', (event) => {

@@ -88,7 +88,8 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/health
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
-Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
+Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
+Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
 Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 
 ## 8. MCP tools
@@ -107,10 +108,12 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 | gematria_today | Hebrew date, parsha, daf, the year's gematria, and one find for the day; a name makes it personal |
 | solve_gematria_equation | "משה + ? = תורה", "2 * חי + ? = ישראל": finds the words that fill the gap |
 | search_baal_haturim | what the Baal HaTurim himself said, by pasuk, word or number |
-Descriptions say what comes back, when to use it, when to use a different tool, and "transliterate names to Hebrew first; if the
-spelling is uncertain, say which one you used". MCP prompts: `vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
+Descriptions say what comes back, when to use it, when to use a different tool, that English spellings are accepted
+by every tool that takes a name or word (except solve, letter skips and the Baal HaTurim word search), and that the assumed spelling must be told to the user. MCP prompts:
+`vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
 
-Tool text prints the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
+Tool text puts the assumed spelling and the other spellings with their values first, then the answer, and prints
+the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

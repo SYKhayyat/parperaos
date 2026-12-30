@@ -1,6 +1,6 @@
 export const INSTRUCTIONS = [
   'This server answers gematria questions from an index of Tanach, the daf, and the Kitzur Baal HaTurim. Shared rules for every tool:',
-  'Names and words must be in Hebrew letters. Write an English name in Hebrew first, say which spelling you used, and offer the other usual spelling (חיה / חי׳, יעקב / יעקוב), because the spelling changes the number.',
+  'Where a tool accepts an English spelling (Moshe, Sarah), it is read as Hebrew and the answer says in assumed which spelling it assumed: always tell the user the assumed spelling and offer the other spellings it lists, because the spelling changes the number. Solve equations, letter skips and the Baal HaTurim word search still need Hebrew letters.',
   'Values are standard gematria unless a tool names another method.',
   'Quote sources together with the pasuk.',
   'Never compute gematria yourself — ask a tool, even for a name you think you know.',

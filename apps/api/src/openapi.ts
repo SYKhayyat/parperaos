@@ -59,6 +59,7 @@ export const OPENAPI = {
       'A gematria index of Tanach: values, phrases, verses, daf yomi and parsha. ' +
       'Every route is GET, needs Authorization: Bearer <key>, and answers JSON. ' +
       'Matches, verses and page matches that come from a pasuk carry the English of the whole pasuk. ' +
+      'An English spelling of a name or Hebrew word (Moshe, Sarah) is accepted, read as Hebrew, and the answer says in assumed which spelling it used. ' +
       'English: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria.',
   },
   servers: [{ url: 'https://gematria-api.siachshai.online' }],
@@ -89,7 +90,7 @@ export const OPENAPI = {
         summary: 'Number, word or name to its value and top matches.',
         operationId: 'lookup',
         parameters: [
-          param('q', 'A number, a Hebrew word or a name.', { type: 'string' }, true),
+          param('q', 'A number, a Hebrew word or a name. An English spelling such as Moshe or Sarah is accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
           param('book', 'Book name, alias or slug, for example genesis, Genesis or Bereshit.', { type: 'string' }),
           param('section', 'One part of Tanach.', { type: 'string', enum: ['torah', 'neviim', 'ksuvim'] }),
           param('parsha', 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.', { type: 'string' }),
@@ -104,7 +105,7 @@ export const OPENAPI = {
       get: {
         summary: 'The arithmetic letter by letter, in every method.',
         operationId: 'breakdown',
-        parameters: [param('q', 'Hebrew text to break down.', { type: 'string' }, true)],
+        parameters: [param('q', 'Hebrew text to break down, or an English spelling such as Moshe, read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true)],
         responses: { '200': jsonResponse('Letters, words and totals in every method.', 'Breakdown'), ...COMMON_RESPONSES },
       },
     },
@@ -113,7 +114,7 @@ export const OPENAPI = {
         summary: 'Is this gematria claim right, and how rare is it.',
         operationId: 'check',
         parameters: [
-          param('claim', 'A claim of the form "משיח = נחש", terms joined by + or -.', { type: 'string' }, true),
+          param('claim', 'A claim of the form "משיח = נחש", terms joined by + or -. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
         ],
         responses: { '200': jsonResponse('The two sides, the verdict and the methods that work.', 'Check'), ...COMMON_RESPONSES },
       },
@@ -134,7 +135,7 @@ export const OPENAPI = {
         summary: 'Links two or more names: shared values, the sum, and bridges.',
         operationId: 'connect',
         parameters: [
-          param('names', 'Two to five names, separated by commas or +.', { type: 'string' }, true),
+          param('names', 'Two to five names, separated by commas or +. English spellings such as Moshe or Sarah are accepted; the answer says which spelling was assumed for each.', { type: 'string' }, true),
         ],
         responses: { '200': jsonResponse('Shared values, sum matches and bridges between the names.', 'Connect'), ...COMMON_RESPONSES },
       },
@@ -143,7 +144,7 @@ export const OPENAPI = {
       get: {
         summary: 'Pesukim that begin and end with the letters of a name.',
         operationId: 'namePasuk',
-        parameters: [param('name', 'A Hebrew name.', { type: 'string' }, true)],
+        parameters: [param('name', 'A name, in Hebrew or in English letters (e.g. Sarah); the answer says which Hebrew spelling was assumed.', { type: 'string' }, true)],
         responses: { '200': jsonResponse('The pesukim, their sources and their English.', 'NamePasuk'), ...COMMON_RESPONSES },
       },
     },
@@ -152,7 +153,7 @@ export const OPENAPI = {
         summary: 'A vort for a simcha: names, date or parsha, and the week around them.',
         operationId: 'simcha',
         parameters: [
-          param('names', 'One to five names, separated by commas or +.', { type: 'string' }, true),
+          param('names', 'One to five names, separated by commas or +. English spellings are accepted; the answer says which spelling was assumed for each.', { type: 'string' }, true),
           param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
           param('parsha', 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.', { type: 'string' }),
           param('occasion', 'What is being celebrated.', {
@@ -170,7 +171,7 @@ export const OPENAPI = {
         summary: 'Roshei and sofei teivos: the phrases whose words spell the letters.',
         operationId: 'acrostic',
         parameters: [
-          param('letters', 'Two to twenty Hebrew letters.', { type: 'string' }, true),
+          param('letters', 'Two to twenty letters, in Hebrew or in English letters (e.g. Elul); the answer says which Hebrew spelling was assumed.', { type: 'string' }, true),
           param('end', 'first for roshei teivos, last for sofei teivos.', { type: 'string', enum: ['first', 'last'] }),
         ],
         responses: { '200': jsonResponse('The verses and the phrase that spells the letters.', 'Acrostic'), ...COMMON_RESPONSES },
@@ -214,7 +215,7 @@ export const OPENAPI = {
         summary: 'The daf of the day, or a daf asked for: its matches and the parsha bridge.',
         operationId: 'daf',
         parameters: [
-          param('q', 'A word, name or number to look for on the daf.', { type: 'string' }),
+          param('q', 'A word, name or number to look for on the daf. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }),
           param('ref', 'A daf such as Temurah 4 or ברכות ב.', { type: 'string' }),
           param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
           param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
@@ -228,7 +229,7 @@ export const OPENAPI = {
         summary: 'Hebrew date, parsha, daf, the year value and one find for the day.',
         operationId: 'today',
         parameters: [
-          param('q', 'A word, name or number, to make the day personal.', { type: 'string' }),
+          param('q', 'A word, name or number, to make the day personal. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }),
           param('date', 'Civil date, YYYY-MM-DD; default today.', { type: 'string', format: 'date' }),
           param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
           param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),

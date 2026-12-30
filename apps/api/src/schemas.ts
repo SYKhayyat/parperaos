@@ -11,6 +11,34 @@ function arrayOf(items: Record<string, unknown>) {
 const ENGLISH_DESCRIPTION =
   'The whole pasuk the item stands in, in the JPS 1917 English translation (The Holy Scriptures: A New Translation, public domain, via Sefaria), as plain text.';
 
+const ASSUMED_NOTE =
+  'One item for each English name or word that was read as Hebrew; absent when the input was Hebrew letters or a number. The answer was computed from used, so tell the user which spelling was assumed and offer the other spellings: the spelling changes the number.';
+
+const Assumed = {
+  type: 'object',
+  required: ['typed', 'used', 'value', 'from', 'others'],
+  properties: {
+    typed: { type: 'string', description: 'The English spelling the caller sent.' },
+    used: { type: 'string', description: 'The Hebrew spelling the input was read as; the value was computed from this.' },
+    value: { type: 'integer', description: 'Standard gematria of used.' },
+    from: {
+      type: 'string',
+      enum: ['name_list', 'transliteration'],
+      description: 'name_list when the spelling is a common Hebrew name, transliteration when it was guessed by rule and should be checked.',
+    },
+    others: arrayOf({
+      type: 'object',
+      required: ['hebrew', 'value'],
+      properties: {
+        hebrew: { type: 'string', description: 'Another likely Hebrew spelling, best first.' },
+        value: { type: 'integer', description: 'Standard gematria of hebrew.' },
+      },
+    }),
+  },
+};
+
+const assumedField = () => arrayOf(ref('Assumed'));
+
 const SOURCE = {
   type: 'object',
   required: ['book', 'chapter', 'verse', 'en', 'he'],
@@ -98,6 +126,7 @@ const NAME_PASUK = {
         english: { type: 'string', description: ENGLISH_DESCRIPTION },
       },
     }),
+    assumed: { ...assumedField(), description: ASSUMED_NOTE },
     notes: arrayOf({ type: 'string' }),
   },
 };
@@ -114,6 +143,7 @@ const FINDS = {
 };
 
 export const COMPONENT_SCHEMAS = {
+  Assumed,
   Source: SOURCE,
   Match: MATCH,
   PageMatch: PAGE_MATCH,
@@ -132,6 +162,7 @@ export const COMPONENT_SCHEMAS = {
       rarity: nullable(ref('Rarity')),
       appearsInTanach: nullable(ref('Match')),
       filters: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -140,6 +171,7 @@ export const COMPONENT_SCHEMAS = {
     required: ['text', 'letterCount', 'wordCount', 'standard', 'methods'],
     properties: {
       text: { type: 'string' },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       letterCount: { type: 'integer' },
       wordCount: { type: 'integer' },
       standard: {
@@ -204,6 +236,7 @@ export const COMPONENT_SCHEMAS = {
       methodsTried: { type: 'integer' },
       rarity: ref('Rarity'),
       verdict: { type: 'string' },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
     },
   },
   Solve: {
@@ -244,6 +277,7 @@ export const COMPONENT_SCHEMAS = {
         required: ['method', 'value'],
         properties: { method: { type: 'string' }, value: { type: 'integer' } },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -254,6 +288,7 @@ export const COMPONENT_SCHEMAS = {
     properties: {
       letters: { type: 'string' },
       end: { type: 'string', enum: ['first', 'last'] },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       verses: arrayOf({
         type: 'object',
         required: ['text', 'phrase', 'source'],
@@ -340,6 +375,7 @@ export const COMPONENT_SCHEMAS = {
         properties: { value: { type: 'integer' }, onDaf: ref('PageMatch'), inParsha: ref('PageMatch') },
       }),
       parsha: { type: ['string', 'null'] },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -382,6 +418,7 @@ export const COMPONENT_SCHEMAS = {
           inTanach: arrayOf(ref('Match')),
         },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -425,6 +462,7 @@ export const COMPONENT_SCHEMAS = {
           firstVerseEnglish: { type: 'string', description: ENGLISH_DESCRIPTION },
         },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },

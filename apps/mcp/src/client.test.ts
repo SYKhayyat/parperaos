@@ -72,6 +72,16 @@ const errorFetch: HttpFetch = async (url, init) => {
     const body = { ...(FIXTURES['/v1/lookup'] as Record<string, unknown>), rarity: null };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
+  if (q === 'Moshe') {
+    const body = {
+      ...(FIXTURES['/v1/lookup'] as Record<string, unknown>),
+      query: 'Moshe',
+      assumed: [
+        { typed: 'Moshe', used: 'משה', value: 345, from: 'name_list', others: [{ hebrew: 'מושה', value: 40 + 6 + 300 + 5 }] },
+      ],
+    };
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   return fakeFetch(url, init);
 };
 
@@ -168,21 +178,62 @@ describe('tools/list', () => {
     }
   });
 
-  it('every Hebrew text field says Hebrew letters only and how to spell an English name', async () => {
+  it('every name or word field accepts English and says the assumed spelling must be told, while equation and word stay Hebrew only', async () => {
     const { tools } = await client.listTools();
-    const hebrewFields = ['q', 'name', 'names', 'claim', 'equation', 'letters', 'word'];
-    let seen = 0;
+    const englishFields = ['q', 'name', 'names', 'claim', 'letters'];
+    const hebrewOnlyFields = ['equation', 'word'];
+    let englishSeen = 0;
+    let hebrewSeen = 0;
     for (const tool of tools) {
       const properties = (tool.inputSchema.properties ?? {}) as Record<string, { description?: string }>;
-      for (const field of hebrewFields) {
+      for (const field of englishFields) {
         const description = properties[field]?.description;
         if (!description) continue;
-        seen += 1;
+        if (tool.name === 'search_baal_haturim' && field === 'q') continue;
+        englishSeen += 1;
+        expect(description, `${tool.name}.${field}`).toMatch(/English spelling is accepted/);
+        expect(description, `${tool.name}.${field}`).toMatch(/assumed/);
+        expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
+        expect(description, `${tool.name}.${field}`).not.toContain('Hebrew letters only');
+      }
+      for (const field of hebrewOnlyFields) {
+        const description = properties[field]?.description;
+        if (!description) continue;
+        hebrewSeen += 1;
         expect(description, `${tool.name}.${field}`).toContain('Hebrew letters only');
         expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
       }
     }
-    expect(seen).toBe(12);
+    expect(englishSeen).toBe(9);
+    expect(hebrewSeen).toBe(2);
+    const baal = tools.find((t) => t.name === 'search_baal_haturim');
+    const baalQ = (baal?.inputSchema.properties as Record<string, { description?: string }> | undefined)?.q?.description ?? '';
+    expect(baalQ).toContain('Hebrew letters only');
+  });
+
+  it('every tool that takes a name or word says English spelling is accepted and the assumed spelling must be told to the user', async () => {
+    const { tools } = await client.listTools();
+    const acceptsEnglish = [
+      'gematria_lookup',
+      'gematria_breakdown',
+      'check_gematria_claim',
+      'connect_names',
+      'name_pasuk',
+      'simcha_vort',
+      'find_acrostic',
+      'match_daf_yomi',
+      'gematria_today',
+    ];
+    for (const toolName of acceptsEnglish) {
+      const tool = tools.find((t) => t.name === toolName);
+      const description = tool?.description ?? '';
+      expect(description, toolName).toMatch(/English spelling is accepted/);
+      expect(description, toolName).toMatch(/tell the user which spelling was assumed/);
+    }
+    for (const toolName of ['solve_gematria_equation', 'find_letter_skips', 'search_baal_haturim']) {
+      const tool = tools.find((t) => t.name === toolName);
+      expect(tool?.description ?? '', toolName).not.toMatch(/English spelling is accepted/);
+    }
   });
 
   it('gematria_lookup takes the core method ids as an enum and says to leave method out unless asked', async () => {
@@ -315,6 +366,18 @@ describe('tools/call', () => {
     expect(todayText).toContain('כ״ד כסלו תשפ״ז');
     expect(todayText).toContain('787');
     expect(todayText).toContain('Vayigash');
+  });
+
+  it('puts the assumed English spelling and the other spellings first and returns them as assumed', async () => {
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'Moshe' } });
+    expect(result.isError).toBeFalsy();
+    const text = (result.content as { text: string }[])[0].text;
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('Read "Moshe" as משה (345).');
+    expect(lines[1]).toBe('Other spellings of "Moshe": מושה (351).');
+    expect(result.structuredContent).toMatchObject({
+      assumed: [{ typed: 'Moshe', used: 'משה', value: 345, from: 'name_list' }],
+    });
   });
 
   it('renders a lookup whose rarity is null without a rarity line', async () => {

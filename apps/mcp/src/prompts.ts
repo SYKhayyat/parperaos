@@ -58,7 +58,7 @@ export function registerPrompts(server: McpServer): void {
               `Occasion: ${args.occasion ?? 'a simcha'}`,
               `Date: ${args.date ?? 'not given'}`,
               '',
-              'Use the simcha_vort tool with these names, the occasion and the date. Names must be in Hebrew letters: write each English name in Hebrew first, say which spelling you used, and offer the other usual spelling when it changes the number. Quote every source together with the pasuk. Say how rare each match is, and do not claim a match says something about the person.',
+              'Use the simcha_vort tool with these names, the occasion and the date. Names may be written in Hebrew or in English; whenever an English spelling is read as Hebrew, tell the user which spelling was assumed and offer the other spellings when they change the number. Quote every source together with the pasuk. Say how rare each match is, and do not claim a match says something about the person.',
             ].join('\n'),
           },
         },
@@ -84,7 +84,7 @@ export function registerPrompts(server: McpServer): void {
             text: [
               'Tell me what is on today\'s daf and this week\'s parsha.',
               args.name ? `My name is ${args.name}.` : '',
-              `Use the gematria_today tool${args.name ? ' with q set to my name in Hebrew letters' : ''}. If a name is given, write it in Hebrew first and say which spelling you used. Report the Hebrew date, the parsha, the daf and the find of the day, and quote sources with the pasuk. Never compute gematria yourself.`,
+              `Use the gematria_today tool${args.name ? ' with q set to my name' : ''}. If the name is written in English, tell me which Hebrew spelling was assumed. Report the Hebrew date, the parsha, the daf and the find of the day, and quote sources with the pasuk. Never compute gematria yourself.`,
             ]
               .filter(Boolean)
               .join('\n'),

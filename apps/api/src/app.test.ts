@@ -29,6 +29,15 @@ async function errorOf(res: Response): Promise<{ code: string; message: string; 
 
 const GOOD: [string, string][] = [
   ['lookup by word', '/v1/lookup?q=משה'],
+  ['lookup by an English name', '/v1/lookup?q=Moshe'],
+  ['breakdown by an English name', '/v1/breakdown?q=Moshe'],
+  ['check with an English name', '/v1/check?claim=Moshe%20%3D%20345'],
+  ['connect English names', '/v1/connect?names=Moshe,Aharon'],
+  ['name-pasuk English name', '/v1/name-pasuk?name=Sarah'],
+  ['simcha English name', '/v1/simcha?names=Moshe&date=2026-12-24'],
+  ['acrostic English letters', '/v1/acrostic?letters=Elul'],
+  ['daf English q', '/v1/daf?q=Moshe&date=2026-12-24'],
+  ['today English q', '/v1/today?q=Sarah&date=2026-12-24'],
   ['lookup by number', '/v1/lookup?q=345'],
   ['lookup with filters', '/v1/lookup?q=משה&section=torah&words=1&limit=5'],
   ['lookup with a book name and a parsha alias', '/v1/lookup?q=358&book=Genesis&parsha=Bereishis'],
@@ -63,20 +72,16 @@ const BAD: [string, string, string][] = [
   ['limit over 100', '/v1/lookup?q=משה&limit=101', 'bad_parameter'],
   ['words over 5', '/v1/lookup?q=משה&words=9', 'bad_parameter'],
   ['unknown section', '/v1/lookup?q=משה&section=gemara', 'bad_parameter'],
-  ['latin query', '/v1/lookup?q=moshe', 'not_hebrew'],
   ['zero', '/v1/lookup?q=0', 'number_out_of_range'],
   ['decimal', '/v1/lookup?q=1.5', 'not_whole_number'],
   ['mixed query', '/v1/lookup?q=משה1', 'mixed_query'],
   ['too long', '/v1/lookup?q=' + 'א'.repeat(101), 'too_long'],
   ['unknown method', '/v1/lookup?q=משה&method=magic', 'unknown_method'],
-  ['breakdown of latin', '/v1/breakdown?q=moshe', 'not_hebrew'],
   ['claim without a side', '/v1/check?claim=משה', 'bad_claim'],
   ['claim missing', '/v1/check', 'missing_parameter'],
   ['equation with no gap', '/v1/solve?equation=משה%2B1%3D346', 'bad_claim'],
   ['connect one name', '/v1/connect?names=משה', 'bad_parameter'],
   ['connect missing', '/v1/connect', 'missing_parameter'],
-  ['name-pasuk latin', '/v1/name-pasuk?name=moshe', 'not_hebrew'],
-  ['simcha latin', '/v1/simcha?names=moshe', 'not_hebrew'],
   ['simcha bad date', '/v1/simcha?names=משה&date=2026-13-40', 'bad_date'],
   ['simcha bad il', '/v1/simcha?names=משה&il=maybe', 'bad_parameter'],
   ['simcha bad occasion', '/v1/simcha?names=משה&occasion=party', 'bad_parameter'],
@@ -120,6 +125,95 @@ describe('bad input is a 400 with a code and a hint', () => {
       expect(error.code, name).toBe(code);
     });
   }
+});
+
+describe('English spellings are read as Hebrew and the answer says which spelling was assumed', () => {
+  it('reads Moshe as משה with value 345 and a Read note', async () => {
+    const res = await get('/v1/lookup?q=Moshe');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      text: string;
+      value: number;
+      assumed: { typed: string; used: string; value: number; from: string; others: { hebrew: string; value: number }[] }[];
+      notes: string[];
+    };
+    expect(body.text).toBe('משה');
+    expect(body.value).toBe(345);
+    expect(body.assumed).toHaveLength(1);
+    expect(body.assumed[0]).toMatchObject({ typed: 'Moshe', used: 'משה', value: 345, from: 'name_list' });
+    expect(Array.isArray(body.assumed[0].others)).toBe(true);
+    expect(body.notes).toContain('Read "Moshe" as משה (345).');
+  });
+
+  it('reads Sarah as שרה with value 505', async () => {
+    const res = await get('/v1/name-pasuk?name=Sarah');
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      name: string;
+      assumed: { typed: string; used: string; value: number; from: string }[];
+    };
+    expect(body.name).toBe('שרה');
+    expect(body.assumed[0]).toMatchObject({ typed: 'Sarah', used: 'שרה', value: 505, from: 'name_list' });
+  });
+
+  it('gives one assumed item per name in connect and simcha', async () => {
+    const connect = (await (await get('/v1/connect?names=Moshe,Aharon')).json()) as {
+      names: { text: string; value: number }[];
+      assumed: { typed: string; used: string; value: number }[];
+      notes: string[];
+    };
+    expect(connect.names.map((n) => n.text)).toEqual(['משה', 'אהרן']);
+    expect(connect.assumed.map((a) => a.typed)).toEqual(['Moshe', 'Aharon']);
+    expect(connect.notes).toContain('Read "Moshe" as משה (345).');
+
+    const simcha = (await (await get('/v1/simcha?names=Sarah&date=2026-12-24')).json()) as {
+      names: { text: string; value: number }[];
+      assumed: { typed: string; used: string; value: number }[];
+    };
+    expect(simcha.names[0]).toEqual({ text: 'שרה', value: 505 });
+    expect(simcha.assumed[0]).toMatchObject({ typed: 'Sarah', used: 'שרה', value: 505 });
+  });
+
+  it('reads English in breakdown, check, acrostic, daf and today', async () => {
+    const cases: [string, (body: { assumed?: { used: string; value: number }[] }) => void][] = [
+      ['/v1/breakdown?q=Moshe', (b) => expect(b.assumed?.[0]).toMatchObject({ used: 'משה', value: 345 })],
+      ['/v1/check?claim=Moshe%20%3D%20345', (b) => expect(b.assumed?.[0]).toMatchObject({ used: 'משה', value: 345 })],
+      ['/v1/acrostic?letters=Elul', (b) => expect(b.assumed?.[0]).toMatchObject({ used: 'אלול' })],
+      ['/v1/daf?q=Moshe&date=2026-12-24', (b) => expect(b.assumed?.[0]).toMatchObject({ used: 'משה', value: 345 })],
+      ['/v1/today?q=Sarah&date=2026-12-24', (b) => expect(b.assumed?.[0]).toMatchObject({ used: 'שרה', value: 505 })],
+    ];
+    for (const [path, check] of cases) {
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      check((await res.json()) as { assumed?: { used: string; value: number }[] });
+    }
+  });
+
+  it('carries no assumed for Hebrew or number input', async () => {
+    for (const path of ['/v1/lookup?q=משה', '/v1/lookup?q=345', '/v1/breakdown?q=משה', '/v1/name-pasuk?name=שרה']) {
+      const body = (await (await get(path)).json()) as Record<string, unknown>;
+      expect('assumed' in body, path).toBe(false);
+    }
+  });
+
+  it('rejects mixed letters, digits with letters, nothing to transliterate, solve and skips with a 400 and a hint', async () => {
+    const bad = [
+      '/v1/lookup?q=משהa',
+      '/v1/lookup?q=Moshe1',
+      '/v1/lookup?q=!!!',
+      '/v1/breakdown?q=abc123',
+      '/v1/connect?names=Moshe,abc123',
+      '/v1/name-pasuk?name=abc123',
+      '/v1/solve?equation=Moshe%20%2B%20%3F%20%3D%20תורה',
+      '/v1/skips?word=Moshe&book=genesis',
+    ];
+    for (const path of bad) {
+      const res = await get(path);
+      expect(res.status, path).toBe(400);
+      const error = await errorOf(res);
+      expect(error.hint.length, path).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('the API-level bad input codes', () => {

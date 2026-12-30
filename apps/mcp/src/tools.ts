@@ -38,6 +38,7 @@ import {
 const readOnly = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
 const HEBREW_ONLY = 'Hebrew letters only; write an English name in Hebrew first, e.g. Moshe → משה.';
+const ENGLISH_OK = 'English spelling is accepted (Moshe → משה) and you must tell the user which spelling was assumed.';
 const DIGITS_ONLY = 'A number must be digits: Hebrew numerals are read as a word.';
 const METHOD_IDS = Object.keys(METHODS) as [MethodId, ...MethodId[]];
 
@@ -92,7 +93,7 @@ async function run<T>(call: () => Promise<T>, render: (data: T) => string): Prom
 }
 
 const lookupInput = {
-  q: z.string().describe(`A Hebrew word or name, or a number, e.g. משה or 345. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
+  q: z.string().describe(`A word or name, or a number, in Hebrew or English, e.g. משה, Moshe or 345. ${ENGLISH_OK} ${DIGITS_ONLY}`),
   book: z
     .string()
     .optional()
@@ -112,12 +113,12 @@ const lookupInput = {
 type LookupArgs = z.infer<z.ZodObject<typeof lookupInput>>;
 
 const breakdownInput = {
-  q: z.string().describe(`Hebrew text to break down, e.g. משה. ${HEBREW_ONLY}`),
+  q: z.string().describe(`Hebrew text to break down, or an English spelling, e.g. משה or Moshe. ${ENGLISH_OK}`),
 };
 type BreakdownArgs = z.infer<z.ZodObject<typeof breakdownInput>>;
 
 const checkInput = {
-  claim: z.string().describe(`A claim with two sides joined by =, e.g. משיח = נחש or 2 * חי + 322 = משיח. ${HEBREW_ONLY}`),
+  claim: z.string().describe(`A claim with two sides joined by =, e.g. משיח = נחש or 2 * חי + 322 = משיח. ${ENGLISH_OK}`),
 };
 type CheckArgs = z.infer<z.ZodObject<typeof checkInput>>;
 
@@ -128,17 +129,17 @@ const solveInput = {
 type SolveArgs = z.infer<z.ZodObject<typeof solveInput>>;
 
 const connectInput = {
-  names: z.string().describe(`Two to five Hebrew names, comma or + separated, e.g. חיים + שרה. ${HEBREW_ONLY}`),
+  names: z.string().describe(`Two to five names, comma or + separated, in Hebrew or English, e.g. חיים + שרה or Chaim + Sarah. ${ENGLISH_OK}`),
 };
 type ConnectArgs = z.infer<z.ZodObject<typeof connectInput>>;
 
 const namePasukInput = {
-  name: z.string().describe(`A Hebrew name, e.g. שרה. ${HEBREW_ONLY}`),
+  name: z.string().describe(`A name in Hebrew or English, e.g. שרה or Sarah. ${ENGLISH_OK}`),
 };
 type NamePasukArgs = z.infer<z.ZodObject<typeof namePasukInput>>;
 
 const simchaInput = {
-  names: z.string().describe(`One to five Hebrew names, comma or + separated, e.g. חיים + שרה. ${HEBREW_ONLY}`),
+  names: z.string().describe(`One to five names, comma or + separated, in Hebrew or English, e.g. חיים + שרה or Chaim + Sarah. ${ENGLISH_OK}`),
   date: z.string().optional().describe('Civil date of the simcha as YYYY-MM-DD, e.g. 2026-03-15'),
   parsha: z
     .string()
@@ -154,7 +155,7 @@ const simchaInput = {
 type SimchaArgs = z.infer<z.ZodObject<typeof simchaInput>>;
 
 const acrosticInput = {
-  letters: z.string().describe(`Two to twenty Hebrew letters, e.g. אלול. ${HEBREW_ONLY}`),
+  letters: z.string().describe(`Two to twenty letters, in Hebrew or English, e.g. אלול or Elul. ${ENGLISH_OK}`),
   end: z.enum(['first', 'last']).optional().describe('Take the first letter of each word or the last, e.g. first'),
 };
 type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
@@ -174,7 +175,7 @@ const verseInput = {
 type VerseArgs = z.infer<z.ZodObject<typeof verseInput>>;
 
 const dafInput = {
-  q: z.string().optional().describe(`A Hebrew name or word, or a number, e.g. משה or 345. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
+  q: z.string().optional().describe(`A name or word, or a number, in Hebrew or English, e.g. משה, Moshe or 345. ${ENGLISH_OK} ${DIGITS_ONLY}`),
   ref: z.string().optional().describe('A daf to look at, e.g. Temurah 4 or Berachos 2a'),
   date: z.string().optional().describe('Civil date of the daf as YYYY-MM-DD, e.g. 2026-03-15'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
@@ -183,7 +184,7 @@ const dafInput = {
 type DafArgs = z.infer<z.ZodObject<typeof dafInput>>;
 
 const todayInput = {
-  q: z.string().optional().describe(`A Hebrew name or word to make it personal, e.g. משה. ${HEBREW_ONLY}`),
+  q: z.string().optional().describe(`A name or word to make it personal, in Hebrew or English, e.g. משה or Moshe. ${ENGLISH_OK}`),
   date: z.string().optional().describe('Civil date as YYYY-MM-DD, e.g. 2026-03-15 (default today)'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha, e.g. true'),
@@ -203,7 +204,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the value of a word or name, or the phrases worth a number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a word or name (משה) or a number (345) in q; English spelling is accepted; tell the user which spelling was assumed; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -221,7 +222,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'The arithmetic letter by letter',
       description:
-        'Shows the arithmetic of one Hebrew word or phrase letter by letter and in every method: each letter\'s value, each word\'s total, and the total for standard, gadol, katan and the rest. Use it for "How do you get 345 from משה?" or to check someone\'s arithmetic. It returns the letter count, word count, the letters with their values, and every method with its explanation. Put the Hebrew text (up to 100 letters) in q. To find other words with the same value use gematria_lookup; to test a claim that two sides are equal use check_gematria_claim.',
+        'Shows the arithmetic of one word or phrase letter by letter and in every method: each letter\'s value, each word\'s total, and the total for standard, gadol, katan and the rest. Use it for "How do you get 345 from משה?" or to check someone\'s arithmetic. It returns the letter count, word count, the letters with their values, and every method with its explanation. Put the text in q (Hebrew, or an English spelling like Moshe); English spelling is accepted; tell the user which spelling was assumed. To find other words with the same value use gematria_lookup; to test a claim that two sides are equal use check_gematria_claim.',
       inputSchema: breakdownInput,
       outputSchema: out.breakdownOutput,
       annotations: readOnly,
@@ -239,7 +240,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Is this gematria vort true?',
       description:
-        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with +, - and a factor like 2 * word. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
+        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with +, - and a factor like 2 * word; English spelling is accepted; tell the user which spelling was assumed. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
       inputSchema: checkInput,
       outputSchema: out.checkOutput,
       annotations: readOnly,
@@ -275,7 +276,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'What links two or more names',
       description:
-        'Links two to five Hebrew names: each name\'s value, their sum, whether two share a value, the Tanach phrases worth the sum, and for each neighbouring pair what in Tanach equals the gap between them, with the methods in which the names meet. Every match and bridge phrase comes with the English of the whole pasuk it stands in (JPS 1917). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 Hebrew names in names, separated by commas or +. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort.',
+        'Links two to five names: each value, their sum, whether two share a value, phrases worth the sum, and for each neighbouring pair what equals the gap, with the methods in which the names meet. Every match and bridge phrase comes with the English of the whole pasuk it stands in (JPS 1917). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 names in names, separated by commas or +; English spelling is accepted; tell the user which spelling was assumed. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort.',
       inputSchema: connectInput,
       outputSchema: out.connectOutput,
       annotations: readOnly,
@@ -293,7 +294,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Pesukim that begin and end with a name',
       description:
-        'Finds the pesukim whose first word begins with the first letter of a Hebrew name and whose last word ends with its last letter — the verses said at the end of Shemoneh Esrei. It returns the name, its first and last letters, the count, and each pasuk in Hebrew with its English translation (JPS 1917), its source and whether it contains the name. Use it for "Which pasuk goes with the name שרה?" Put the name in Hebrew in name. For a whole simcha that includes this and more use simcha_vort; to spell a phrase from the initials of words in pesukim use find_acrostic; for a name\'s gematria use gematria_lookup.',
+        'Finds the pesukim whose first word begins with the first letter of a name and whose last word ends with its last letter — the verses said at the end of Shemoneh Esrei. It returns the name, its first and last letters, the count, and each pasuk in Hebrew with its English translation (JPS 1917), its source and whether it contains the name. Use it for "Which pasuk goes with the name שרה?" Put the name in name; English spelling is accepted (Sarah) and you must tell the user which spelling was assumed. For a whole simcha that includes this and more use simcha_vort; to spell a phrase from the initials of words in pesukim use find_acrostic; for a name\'s gematria use gematria_lookup.',
       inputSchema: namePasukInput,
       outputSchema: out.namePasukOutput,
       annotations: readOnly,
@@ -311,7 +312,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A vort for a simcha',
       description:
-        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and the phrases in it worth those values, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf with its matches, and for a birthday the kapitel Tehillim of the new year. Pesukim and matches carry the pasuk\'s English (JPS 1917), and so does the kapitel\'s first verse. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 Hebrew names in names; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
+        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and its matching phrases, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf, and for a birthday the kapitel Tehillim. Pesukim and matches carry the pasuk\'s English (JPS 1917), and so does the kapitel\'s first verse. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 names in names; English spelling is accepted; tell the user which spelling was assumed; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
       inputSchema: simchaInput,
       outputSchema: out.simchaOutput,
       annotations: readOnly,
@@ -329,7 +330,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Acrostic: initials or final letters spell a phrase',
       description:
-        'Finds pesukim whose first letters or last letters spell a Hebrew phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 Hebrew letters in letters, and end as first or last. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
+        'Finds pesukim whose first letters or last letters spell a phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 letters in letters (Hebrew, or English like Elul), and end as first or last; English spelling is accepted; tell the user which spelling was assumed. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
       inputSchema: acrosticInput,
       outputSchema: out.acrosticOutput,
       annotations: readOnly,
@@ -383,7 +384,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A name, word or number on the daf',
       description:
-        'Finds a name, word or number on today\'s daf or any daf or date: the tractate and daf, the date, and the phrases on the daf with that value. The daf has no English; a bridge\'s parsha side carries its pasuk\'s English (JPS 1917). With no name in q it returns only the phrases the daf shares with this week\'s parsha (the bridges), rarest first. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the Hebrew word or number in q; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with tz and il. For the whole day — Hebrew date, parsha and year\'s gematria — use gematria_today; for a simcha use simcha_vort.',
+        'Finds a name, word or number on today\'s daf or any daf or date: the tractate, daf, date and phrases with that value. The daf has no English; a bridge\'s parsha side carries its pasuk\'s English (JPS 1917). With no q it returns only the bridges: phrases shared with this week\'s parsha, rarest first. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the word or number in q; English spelling is accepted; tell the user which spelling was assumed; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with tz and il. For the whole day — Hebrew date, parsha and year\'s gematria — use gematria_today; for a simcha use simcha_vort.',
       inputSchema: dafInput,
       outputSchema: out.dafOutput,
       annotations: readOnly,
@@ -401,7 +402,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Today in gematria',
       description:
-        'The day in gematria: the Hebrew date, this week\'s parsha, today\'s daf, the gematria of the Hebrew year with matches, and one find shared by the daf and the parsha. A name makes it personal, with that name\'s value in the parsha, on the daf and in Tanach. Pesukim and their matches carry the English of the pasuk (JPS 1917); the daf has none. Use it for "What is today in gematria?" or "Anything for my name today?". Put an optional Hebrew name or word in q, and optional date, tz and il. For one specific daf alone use match_daf_yomi; for a simcha with names and a date use simcha_vort; for a plain lookup of a word or number use gematria_lookup.',
+        'The day in gematria: the Hebrew date, this week\'s parsha, today\'s daf, the year\'s gematria with matches, and one find shared by daf and parsha. A name makes it personal: its value in the parsha, on the daf and in Tanach. Pesukim and their matches carry the English of the pasuk (JPS 1917); the daf has none. Use it for "What is today in gematria?" or "Anything for my name today?". Put an optional name or word in q; English spelling is accepted; tell the user which spelling was assumed; optional date, tz and il. For one specific daf alone use match_daf_yomi; for a simcha with names and a date use simcha_vort; for a plain lookup of a word or number use gematria_lookup.',
       inputSchema: todayInput,
       outputSchema: out.todayOutput,
       annotations: readOnly,

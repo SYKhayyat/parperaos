@@ -1,5 +1,17 @@
 import { z } from 'zod';
 
+const assumedSchema = z
+  .array(
+    z.object({
+      typed: z.string(),
+      used: z.string(),
+      value: z.number(),
+      from: z.enum(['name_list', 'transliteration']),
+      others: z.array(z.object({ hebrew: z.string(), value: z.number() })),
+    }),
+  )
+  .optional();
+
 const sourceSchema = z.object({
   book: z.string(),
   chapter: z.number(),
@@ -59,6 +71,7 @@ const namePasukSchema = z.object({
       english: z.string().optional(),
     }),
   ),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
@@ -73,11 +86,13 @@ export const lookupOutput = z.object({
   rarity: raritySchema.nullable(),
   appearsInTanach: matchSchema.nullable(),
   filters: z.record(z.union([z.string(), z.number()])),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
 export const breakdownOutput = z.object({
   text: z.string(),
+  assumed: assumedSchema,
   letterCount: z.number(),
   wordCount: z.number(),
   standard: z.object({
@@ -111,6 +126,7 @@ export const checkOutput = z.object({
   methodsTried: z.number(),
   rarity: raritySchema,
   verdict: z.string(),
+  assumed: assumedSchema,
 });
 
 export const solveOutput = z.object({
@@ -135,6 +151,7 @@ export const connectOutput = z.object({
     }),
   ),
   sharedByMethod: z.array(z.object({ method: z.string(), value: z.number() })),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
@@ -151,6 +168,7 @@ export const acrosticOutput = z.object({
       english: z.string().optional(),
     }),
   ),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
@@ -209,6 +227,7 @@ export const dafOutput = z.object({
     }),
   ),
   parsha: z.string().nullable(),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
@@ -244,6 +263,7 @@ export const todayOutput = z.object({
       inTanach: z.array(matchSchema),
     })
     .nullable(),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });
 
@@ -267,5 +287,6 @@ export const simchaOutput = z.object({
   tehillim: z
     .object({ kapitel: z.number(), firstVerse: z.string(), firstVerseEnglish: z.string().optional() })
     .nullable(),
+  assumed: assumedSchema,
   notes: z.array(z.string()),
 });

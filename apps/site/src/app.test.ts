@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   API_BASE,
   KEY_STORAGE,
+  assumedView,
   breakdownUrl,
   buildUrl,
   cardFromLookup,
@@ -179,6 +180,33 @@ describe('formatting', () => {
     expect(wrapLines('אב גד הו זח', 60, measure, 3)).toEqual(['אב גד', 'הו זח']);
     expect(wrapLines('אב גד הו זח', 60, measure, 1)).toEqual(['אב גד…']);
     expect(wrapLines('', 60, measure, 3)).toEqual([]);
+  });
+});
+
+describe('assumed English spelling', () => {
+  it('makes the Read as line and the other spelling buttons take the value with them', () => {
+    const view = assumedView([
+      {
+        typed: 'Moshe',
+        used: 'משה',
+        value: 345,
+        from: 'name_list',
+        others: [{ hebrew: 'מושה', value: 40 + 6 + 300 + 5 }],
+      },
+      { typed: 'Sarah', used: 'שרה', value: 505, from: 'name_list', others: [] },
+    ]);
+    expect(view[0].line).toBe('Read as משה (345)');
+    expect(view[0].others).toEqual([{ hebrew: 'מושה', label: 'מושה (351)' }]);
+    expect(view[1].line).toBe('Read as שרה (505)');
+    expect(view[1].others).toEqual([]);
+    expect(assumedView(undefined)).toEqual([]);
+  });
+
+  it('groups thousands in the assumed value', () => {
+    const view = assumedView([
+      { typed: 'bereshit bara', used: 'בראשית ברא', value: 913 + 203, from: 'transliteration', others: [] },
+    ]);
+    expect(view[0].line).toBe('Read as בראשית ברא (1,116)');
   });
 });
 
@@ -428,6 +456,16 @@ describe('page source', () => {
     }
     expect(html).toContain('ירושלמי שקלים: מהדורת היינריך גוגנהיימר');
     expect(html).not.toContain('תרגום גוגנהיימר');
+  });
+
+  it('takes an English spelling in the search box and says which Hebrew spelling was read', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toContain('placeholder="למשל: משה, Moshe, בראשית, 345"');
+    expect(html).toContain('Moshe, Sarah');
+    const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+    expect(js).toContain('Read as ');
+    expect(js).toContain('assumed-others');
+    expect(js).toContain('spelling');
   });
 
   it('ships the built module with the fixed labels', () => {

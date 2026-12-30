@@ -60,7 +60,7 @@ export const ROUTES: readonly RouteDef[] = [
     summary: 'Number, word or name to its value and top matches.',
     example: '/v1/lookup?q=משה',
     params: [
-      { name: 'q', type: 'string', required: true, description: 'A number, a Hebrew word or a name.' },
+      { name: 'q', type: 'string', required: true, description: 'A number, a Hebrew word or a name. An English spelling such as Moshe or Sarah is accepted and read as Hebrew; the answer says which spelling was assumed.' },
       { name: 'book', type: 'string', description: 'Book name, alias or slug, for example genesis, Genesis or Bereshit.' },
       { name: 'section', type: 'string', values: SECTION, description: 'One part of Tanach.' },
       { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.' },
@@ -87,7 +87,7 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/v1/breakdown',
     summary: 'The arithmetic letter by letter, in every method.',
     example: '/v1/breakdown?q=משה',
-    params: [{ name: 'q', type: 'string', required: true, description: 'Hebrew text to break down.' }],
+    params: [{ name: 'q', type: 'string', required: true, description: 'Hebrew text to break down, or an English spelling such as Moshe, read as Hebrew; the answer says which spelling was assumed.' }],
     run: ({ store, params, now }) => engines.breakdown(store, { q: params.q }, { now }),
   },
   {
@@ -99,7 +99,7 @@ export const ROUTES: readonly RouteDef[] = [
         name: 'claim',
         type: 'string',
         required: true,
-        description: 'A claim of the form "משיח = נחש", terms joined by + or -.',
+        description: 'A claim of the form "משיח = נחש", terms joined by + or -. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.',
       },
     ],
     run: ({ store, params, now }) => engines.check(store, { claim: params.claim }, { now }),
@@ -133,7 +133,7 @@ export const ROUTES: readonly RouteDef[] = [
         name: 'names',
         type: 'string',
         required: true,
-        description: 'Two to five names, separated by commas or +.',
+        description: 'Two to five names, separated by commas or +. English spellings such as Moshe or Sarah are accepted; the answer says which spelling was assumed for each.',
       },
     ],
     run: ({ store, params, now }) =>
@@ -143,7 +143,7 @@ export const ROUTES: readonly RouteDef[] = [
     path: '/v1/name-pasuk',
     summary: 'Pesukim that begin and end with the letters of a name.',
     example: '/v1/name-pasuk?name=אברהם',
-    params: [{ name: 'name', type: 'string', required: true, description: 'A Hebrew name.' }],
+    params: [{ name: 'name', type: 'string', required: true, description: 'A name, in Hebrew or in English letters (e.g. Sarah); the answer says which Hebrew spelling was assumed.' }],
     run: ({ store, params, now }) => engines.namePasuk(store, { name: params.name }, { now }),
   },
   {
@@ -151,7 +151,7 @@ export const ROUTES: readonly RouteDef[] = [
     summary: 'A vort for a simcha: names, date or parsha, and the week around them.',
     example: '/v1/simcha?names=אברהם&date=2026-12-24',
     params: [
-      { name: 'names', type: 'string', required: true, description: 'One to five names, separated by commas or +.' },
+      { name: 'names', type: 'string', required: true, description: 'One to five names, separated by commas or +. English spellings are accepted; the answer says which spelling was assumed for each.' },
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
       { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.' },
       { name: 'occasion', type: 'string', values: OCCASIONS, description: 'What is being celebrated.' },
@@ -177,7 +177,7 @@ export const ROUTES: readonly RouteDef[] = [
     summary: 'Roshei and sofei teivos: the phrases whose words spell the letters.',
     example: '/v1/acrostic?letters=אלול',
     params: [
-      { name: 'letters', type: 'string', required: true, description: 'Two to twenty Hebrew letters.' },
+      { name: 'letters', type: 'string', required: true, description: 'Two to twenty letters, in Hebrew or in English letters (e.g. Elul); the answer says which Hebrew spelling was assumed.' },
       { name: 'end', type: 'string', values: END, description: 'first for roshei teivos, last for sofei teivos.' },
     ],
     run: ({ store, params, now }) =>
@@ -236,7 +236,7 @@ export const ROUTES: readonly RouteDef[] = [
     summary: 'The daf of the day, or a daf asked for: its matches and the parsha bridge.',
     example: '/v1/daf?date=2026-12-24',
     params: [
-      { name: 'q', type: 'string', description: 'A word, name or number to look for on the daf.' },
+      { name: 'q', type: 'string', description: 'A word, name or number to look for on the daf. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.' },
       { name: 'ref', type: 'string', description: 'A daf such as Temurah 4 or ברכות ב.' },
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
       { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
@@ -260,7 +260,7 @@ export const ROUTES: readonly RouteDef[] = [
     summary: 'Hebrew date, parsha, daf, the year value and one find for the day.',
     example: '/v1/today',
     params: [
-      { name: 'q', type: 'string', description: 'A word, name or number, to make the day personal.' },
+      { name: 'q', type: 'string', description: 'A word, name or number, to make the day personal. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.' },
       { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
       { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
       { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },

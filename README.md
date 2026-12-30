@@ -22,7 +22,10 @@ The MCP server knows only the API's address and the key. It never touches the da
 ```sh
 curl -H "Authorization: Bearer $CLASS_KEY" "https://gematria-api.siachshai.online/v1/lookup?q=345"
 curl -G -H "Authorization: Bearer $CLASS_KEY" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=משה"
+curl -G -H "Authorization: Bearer $CLASS_KEY" "https://gematria-api.siachshai.online/v1/lookup" --data-urlencode "q=Moshe"
 ```
+
+A name may be typed in English letters too (`Moshe`, `Sarah`). It is read as Hebrew, and the answer says which spelling was assumed: `Read "Moshe" as משה (345).`
 
 A real answer from the live MCP server: `gematria_lookup` with `q` = משה and `limit` = 3.
 
@@ -118,7 +121,11 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
 
-Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request. `q=Moshe` gets a 400 which asks for the name in Hebrew letters.
+Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request.
+
+### English spellings
+
+Every route that takes a name or Hebrew word accepts an English spelling: lookup `q`, breakdown `q`, check `claim`, connect `names`, name-pasuk `name`, simcha `names`, acrostic `letters`, daf `q` and today `q`. The first likely Hebrew spelling is used, and the answer says so in `assumed`: one item per English input, with `typed` (what was sent), `used` (the Hebrew spelling the value was computed from), `value` (its standard gematria), `from` (`name_list` for a common name, `transliteration` for a rule-based guess to check) and `others` (the other likely spellings, each with its value). Where the result has `notes`, it carries a note too: `Read "Moshe" as משה (345).` Hebrew input and numbers carry no `assumed`. `solve`, `skips` and the Baal HaTurim word search stay Hebrew only, and Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate is a 400.
 
 ## MCP tools
 
@@ -140,6 +147,8 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 
 Every tool whose answer includes pesukim or Tanach matches prints the English of each pasuk under the Hebrew, and says so in its description. The daf's own text has no English.
 
+The tools that take a name or Hebrew word also take an English spelling (`Moshe`, `Sarah`) and say so in their description. The tool text starts with `Read "Moshe" as משה (345).` and the other spellings with their values, before the answer; `assumed` is in the structured result, and the description tells the model to pass the assumed spelling on to the user. `solve_gematria_equation`, `find_letter_skips` and the word search of `search_baal_haturim` stay Hebrew only.
+
 There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool is read-only.
 
 ## What was added, and why
@@ -151,6 +160,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Daf yomi, parsha and today** (`match_daf_yomi`, `gematria_today`). There is something new every day, and it ties to what people are learning.
 - **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
+- **English spellings** (`assumed`). A name can be typed as it is spelled in English; the answer says which Hebrew spelling it read, offers the other likely spellings with their values, and marks a rule-based guess as one to check.
 - **Filters** on the lookup: book, section, parsha and number of words.
 - **A playground** for people without Claude.
 

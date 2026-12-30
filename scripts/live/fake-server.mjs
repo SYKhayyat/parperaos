@@ -33,6 +33,18 @@ const ENGLISH_TOOLS = new Set([
   'search_baal_haturim',
 ]);
 
+const ENGLISH_INPUT_TOOLS = new Set([
+  'gematria_lookup',
+  'gematria_breakdown',
+  'check_gematria_claim',
+  'connect_names',
+  'name_pasuk',
+  'simcha_vort',
+  'find_acrostic',
+  'match_daf_yomi',
+  'gematria_today',
+]);
+
 function englishFor(book, chapter, verse, lies) {
   if (lies.noEnglish) return undefined;
   const text = ENGLISH[`${book} ${chapter}:${verse}`];
@@ -184,10 +196,113 @@ function validTz(v) {
   }
 }
 
-function validQ(v) {
-  if (typeof v !== 'string') return false;
-  if (/^\d+$/.test(v)) return Number(v) >= 1 && Number(v) <= 1000000;
-  return isHebrewText(v, { max: 100 });
+const LATIN_LETTER = /[A-Za-z]/;
+const HEBREW_LETTER = /[\u05d0-\u05ea]/;
+
+const NAMES = {
+  moshe: { used: 'משה', name_list: true, others: ['מושה'] },
+  moses: { used: 'משה', name_list: true, others: ['מושה'] },
+  sarah: { used: 'שרה', name_list: true, others: ['שרי'] },
+  sara: { used: 'שרה', name_list: true, others: ['שרי'] },
+  avraham: { used: 'אברהם', name_list: true, others: [] },
+  abraham: { used: 'אברהם', name_list: true, others: [] },
+  chaim: { used: 'חיים', name_list: true, others: [] },
+  elul: { used: 'אלול', name_list: false, others: [] },
+};
+
+const TRANSLIT = [
+  ['sh', 'ש'], ['ch', 'ח'], ['tz', 'צ'], ['ts', 'צ'], ['th', 'ת'], ['ph', 'פ'], ['kh', 'ח'],
+  ['oo', 'ו'], ['ee', 'י'], ['ou', 'ו'],
+  ['a', 'א'], ['b', 'ב'], ['c', 'כ'], ['d', 'ד'], ['e', 'ה'], ['f', 'פ'], ['g', 'ג'], ['h', 'ה'],
+  ['i', 'י'], ['j', 'ג'], ['k', 'ק'], ['l', 'ל'], ['m', 'מ'], ['n', 'נ'], ['o', 'ו'], ['p', 'פ'],
+  ['q', 'ק'], ['r', 'ר'], ['s', 'ס'], ['t', 'ט'], ['u', 'ו'], ['v', 'ו'], ['w', 'ו'], ['x', 'קס'],
+  ['y', 'י'], ['z', 'ז'],
+];
+
+function transliterate(word) {
+  const key = word.toLowerCase().replace(/['`’\-]/g, '');
+  if (!key) return null;
+  const known = NAMES[key];
+  if (known) return known;
+  let out = '';
+  for (let i = 0; i < key.length; ) {
+    const pair = TRANSLIT.find(([latin]) => latin.length === 2 && key.startsWith(latin, i));
+    if (pair) {
+      out += pair[1];
+      i += 2;
+      continue;
+    }
+    const single = TRANSLIT.find(([latin]) => latin.length === 1 && key.startsWith(latin, i));
+    if (!single) return null;
+    out += single[1];
+    i += 1;
+  }
+  return { used: out, name_list: false, others: [] };
+}
+
+function assumedItemFor(text, resolved) {
+  const used = resolved.map((r) => r.used).join(' ');
+  const others = [];
+  for (let i = 0; i < resolved.length; i++) {
+    for (const other of resolved[i].others) {
+      const words = resolved.map((r) => r.used);
+      words[i] = other;
+      const hebrew = words.join(' ');
+      others.push({ hebrew, value: gematria(hebrew) });
+    }
+  }
+  return {
+    typed: text.trim(),
+    used,
+    value: gematria(used),
+    from: resolved.every((r) => r.name_list) ? 'name_list' : 'transliteration',
+    others: others.slice(0, 3),
+  };
+}
+
+function readText(raw, { max = 100 } = {}) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  const hasDigit = /[0-9]/.test(trimmed);
+  const hasLatin = LATIN_LETTER.test(trimmed);
+  const hasHebrew = HEBREW_LETTER.test(trimmed);
+  if (hasDigit && (hasLatin || hasHebrew)) return null;
+  if (hasLatin && hasHebrew) return null;
+  if (!hasLatin) {
+    return isHebrewText(trimmed, { max }) ? { hebrew: trimmed, assumed: null } : null;
+  }
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  const resolved = parts.map(transliterate);
+  if (resolved.some((r) => r === null)) return null;
+  const used = resolved.map((r) => r.used).join(' ');
+  const count = hebrewLetters(used).length;
+  if (count < 1 || count > max) return null;
+  return { hebrew: used, assumed: assumedItemFor(trimmed, resolved) };
+}
+
+function assumedNote(a) {
+  const guess = a.from === 'transliteration' ? ' It is a guess by transliteration: check it.' : '';
+  return `Read "${a.typed}" as ${a.used} (${a.value}).${guess}`;
+}
+
+function withAssumed(body, assumed, lies = {}) {
+  if (!assumed || lies.noAssumed) return body;
+  const list = (Array.isArray(assumed) ? assumed : [assumed]).filter(Boolean);
+  if (list.length === 0) return body;
+  const next = { ...body, assumed: list };
+  if (Array.isArray(body.notes)) next.notes = [...body.notes, ...list.map(assumedNote)];
+  return next;
+}
+
+function readQ(v) {
+  if (typeof v !== 'string' || v === '') return null;
+  if (/^\d+$/.test(v)) {
+    const n = Number(v);
+    return n >= 1 && n <= 1000000 ? { kind: 'number', value: n, assumed: null } : null;
+  }
+  const read = readText(v, { max: 100 });
+  return read === null ? null : { kind: 'text', hebrew: read.hebrew, assumed: read.assumed };
 }
 
 const ALLOWED = {
@@ -257,55 +372,76 @@ function startApi(port, lies, tls, key) {
     if (path === '/v1/lookup') {
       const q = params.get('q');
       if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send q= a number, a Hebrew word or a name.');
-      if (!validQ(q)) return fail(400, 'bad_parameter', 'q is not a number or Hebrew text.', 'Send a number or Hebrew letters.');
+      const read = readQ(q);
+      if (read === null) return fail(400, 'bad_parameter', 'q is not a number, Hebrew text or an English name.', 'Send a number, Hebrew letters or an English spelling such as Moshe.');
       if (params.has('book') && !BOOKS[params.get('book')]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
       if (params.has('section') && !['torah', 'neviim', 'ksuvim'].includes(params.get('section'))) return fail(400, 'bad_parameter', 'Unknown section.', 'Use torah, neviim or ktsuvim.');
       if (params.has('parsha') && !/^[a-z-]{2,30}$/.test(params.get('parsha'))) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
       if (params.has('words') && !isInt(params.get('words'), 1, 5)) return fail(400, 'bad_parameter', 'words must be 1..5.', 'Use a whole number from 1 to 5.');
       if (params.has('method') && !METHODS.includes(params.get('method'))) return fail(400, 'unknown_method', 'Unknown method.', `Use one of: ${METHODS.join(', ')}.`);
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
-      const isNumber = /^\d+$/.test(q);
-      let value = isNumber ? Number(q) : gematria(q);
+      const isNumber = read.kind === 'number';
+      const hebrew = isNumber ? '' : read.hebrew;
+      let value = isNumber ? read.value : gematria(hebrew);
       if (lies.wrongValue) value += 1;
-      const matches = matchesFor(value, isNumber ? [] : [q], lies);
+      const matches = matchesFor(value, isNumber ? [] : [hebrew], lies);
       const method = params.get('method') ?? 'standard';
-      return sendJson(res, 200, {
-        query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : q, value,
+      return sendJson(res, 200, withAssumed({
+        query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value,
         method, count: matches.length, matches,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
         appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
-      });
+      }, read.assumed, lies));
     }
     if (path === '/v1/breakdown') {
       const q = params.get('q');
-      if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send Hebrew text.');
-      if (!isHebrewText(q, { max: 100 })) return fail(400, 'bad_parameter', 'q must be Hebrew text.', 'Send Hebrew letters.');
-      const letters = [...stripNikud(q)].filter((ch) => /[\u05d0-\u05ea]/.test(ch));
-      const words = q.split(/\s+/).filter(Boolean);
-      const total = gematria(q);
-      return sendJson(res, 200, {
-        text: q, letterCount: letters.length, wordCount: words.length,
+      if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send text to break down.');
+      const read = readText(q, { max: 100 });
+      if (read === null) return fail(400, 'bad_parameter', 'q must be Hebrew text or an English spelling.', 'Send Hebrew letters or an English spelling such as Moshe.');
+      const text = read.hebrew;
+      const letters = [...stripNikud(text)].filter((ch) => /[\u05d0-\u05ea]/.test(ch));
+      const words = text.split(/\s+/).filter(Boolean);
+      const total = gematria(text);
+      return sendJson(res, 200, withAssumed({
+        text, letterCount: letters.length, wordCount: words.length,
         standard: {
           letters: letters.map((letter) => ({ letter, value: gematria(letter) })),
           words: words.map((word) => ({ word, value: gematria(word) })),
           total,
         },
         methods: METHODS.map((id) => ({ id, he: id, en: id, value: total, describe: `The ${id} method gives ${total}.` })),
-      });
+      }, read.assumed, lies));
     }
     if (path === '/v1/check') {
       const claim = params.get('claim');
       if (claim === undefined || claim === '') return fail(400, 'missing_parameter', 'claim is required.', 'Send a claim like משיח = נחש.');
-      if (!claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=]+$/.test(claim)) {
+      const assumed = [];
+      let badWord = false;
+      const claimHe = claim.replace(/[A-Za-z][A-Za-z'’`\-]*/g, (word) => {
+        const r = transliterate(word);
+        if (r === null) {
+          badWord = true;
+          return '';
+        }
+        assumed.push({
+          typed: word,
+          used: r.used,
+          value: gematria(r.used),
+          from: r.name_list ? 'name_list' : 'transliteration',
+          others: r.others.map((h) => ({ hebrew: h, value: gematria(h) })),
+        });
+        return r.used;
+      });
+      if (badWord || !claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=]+$/.test(claimHe)) {
         return fail(400, 'bad_claim', 'The claim is not a gematria equation.', 'Send A = B, terms joined with + or -.');
       }
-      const parts = claim.split('=');
+      const parts = claimHe.split('=');
       if (parts.length !== 2) return fail(400, 'bad_claim', 'The claim needs one =.', 'Send A = B.');
       const [left, right] = parts.map((s) => s.trim());
       const lv = evalExpression(left);
       const rv = evalExpression(right);
       const correct = lv === rv;
-      return sendJson(res, 200, {
+      return sendJson(res, 200, withAssumed({
         claim,
         sides: [
           { expression: left, value: lv, terms: parseTerms(left) },
@@ -317,13 +453,16 @@ function startApi(port, lies, tls, key) {
         methodsTried: 1,
         rarity: rarity(),
         verdict: correct ? 'The sums agree.' : 'The sums do not agree.',
-      });
+      }, assumed, lies));
     }
     if (path === '/v1/solve') {
       const equation = params.get('equation');
       if (equation === undefined || equation === '') return fail(400, 'missing_parameter', 'equation is required.', 'Send משה + ? = תורה.');
       if (!equation.includes('=') || !equation.includes('?')) {
         return fail(400, 'bad_parameter', 'The equation needs = and exactly one ?.', 'Send משה + ? = תורה.');
+      }
+      if (LATIN_LETTER.test(equation)) {
+        return fail(400, 'bad_parameter', 'The equation must be in Hebrew letters.', 'Send the words in Hebrew, e.g. משה + ? = תורה.');
       }
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
       const [left, right] = equation.split('=').map((s) => s.trim());
@@ -335,30 +474,38 @@ function startApi(port, lies, tls, key) {
     if (path === '/v1/connect') {
       const namesRaw = params.get('names');
       if (namesRaw === undefined || namesRaw === '') return fail(400, 'missing_parameter', 'names is required.', 'Send two names separated by a comma.');
-      const names = namesRaw.split(/[,+]/).map((n) => n.trim()).filter(Boolean);
-      if (names.length < 2 || names.length > 5) return fail(400, 'bad_parameter', 'names needs 2..5 names.', 'Send two to five Hebrew names.');
-      if (!names.every((n) => isHebrewText(n))) return fail(400, 'bad_parameter', 'A name is not Hebrew.', 'Send Hebrew letters.');
+      const rawNames = namesRaw.split(/[,+]/).map((n) => n.trim()).filter(Boolean);
+      if (rawNames.length < 2 || rawNames.length > 5) return fail(400, 'bad_parameter', 'names needs 2..5 names.', 'Send two to five names.');
+      const reads = rawNames.map((n) => readText(n));
+      if (reads.some((r) => r === null)) return fail(400, 'bad_parameter', 'A name is not Hebrew or an English name.', 'Send Hebrew names or English spellings such as Moshe.');
+      const names = reads.map((r) => r.hebrew);
+      const assumed = reads.map((r) => r.assumed).filter(Boolean);
       const named = names.map((text) => ({ text, value: gematria(text) }));
       const sum = named.reduce((a, n) => a + n.value, 0);
-      return sendJson(res, 200, {
+      return sendJson(res, 200, withAssumed({
         names: named, sum, difference: named.length === 2 ? Math.abs(named[0].value - named[1].value) : null,
         sameValue: new Set(named.map((n) => n.value)).size === 1,
         sumMatches: matchesFor(sum, [], lies),
         bridges: named.length >= 2 ? [{ from: named[0].text, to: named[1].text, gap: Math.abs(named[0].value - named[1].value), matches: matchesFor(Math.abs(named[0].value - named[1].value), [], lies) }] : [],
         sharedByMethod: [], notes: [],
-      });
+      }, assumed, lies));
     }
     if (path === '/v1/name-pasuk') {
       const name = params.get('name');
-      if (name === undefined || name === '') return fail(400, 'missing_parameter', 'name is required.', 'Send a Hebrew name.');
-      if (!isHebrewText(name)) return fail(400, 'bad_parameter', 'name must be Hebrew.', 'Send Hebrew letters.');
-      return sendJson(res, 200, namePasuk(name, lies));
+      if (name === undefined || name === '') return fail(400, 'missing_parameter', 'name is required.', 'Send a name.');
+      const read = readText(name);
+      if (read === null) return fail(400, 'bad_parameter', 'name must be Hebrew or an English name.', 'Send a Hebrew name or an English spelling such as Sarah.');
+      return sendJson(res, 200, withAssumed(namePasuk(read.hebrew, lies), read.assumed, lies));
     }
     if (path === '/v1/simcha') {
       const namesRaw = params.get('names');
       if (namesRaw === undefined || namesRaw === '') return fail(400, 'missing_parameter', 'names is required.', 'Send one to five Hebrew names.');
-      const names = namesRaw.split(/[,+]/).map((n) => n.trim()).filter(Boolean);
-      if (names.length < 1 || names.length > 5 || !names.every((n) => isHebrewText(n))) return fail(400, 'bad_parameter', 'names must be 1..5 Hebrew names.', 'Send Hebrew names.');
+      const rawNames = namesRaw.split(/[,+]/).map((n) => n.trim()).filter(Boolean);
+      if (rawNames.length < 1 || rawNames.length > 5) return fail(400, 'bad_parameter', 'names must be 1..5 names.', 'Send one to five names.');
+      const reads = rawNames.map((n) => readText(n));
+      if (reads.some((r) => r === null)) return fail(400, 'bad_parameter', 'names must be Hebrew or English names.', 'Send Hebrew names or English spellings such as Moshe.');
+      const names = reads.map((r) => r.hebrew);
+      const simchaAssumed = reads.map((r) => r.assumed).filter(Boolean);
       if (params.has('date') && !validDate(params.get('date'))) return fail(400, 'bad_date', 'The date is not YYYY-MM-DD.', 'Send a real date like 2026-12-24.');
       if (params.has('parsha') && !/^[a-z-]{2,30}$/.test(params.get('parsha'))) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
       if (params.has('occasion') && !['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'].includes(params.get('occasion'))) return fail(400, 'bad_parameter', 'Unknown occasion.', 'Use a documented occasion.');
@@ -379,21 +526,24 @@ function startApi(port, lies, tls, key) {
         firstVerse: 'אשרי האיש',
         ...(tehillimEnglish === undefined ? {} : { firstVerseEnglish: tehillimEnglish }),
       };
-      return sendJson(res, 200, {
+      return sendJson(res, 200, withAssumed({
         names: named, sum: named.reduce((a, n) => a + n.value, 0), date, hebrewDate: 'י״ד כסלו תשפ״ז',
         parsha: { en: 'Bereshis', he: 'בראשית' }, year: { he: 'תשפ״ז', value: gematria('תשפו') },
         parshaMatches: [{ for: named[0].text, matches: [parshaMatch] }],
         tanachMatches: matchesFor(named.reduce((a, n) => a + n.value, 0), [], lies),
         pesukim: [namePasuk(names[0], lies)], daf: dafObj(date, lies),
         dafMatches: [], tehillim, notes: [],
-      });
+      }, simchaAssumed, lies));
     }
     if (path === '/v1/acrostic') {
-      const letters = params.get('letters');
-      if (letters === undefined || letters === '') return fail(400, 'missing_parameter', 'letters is required.', 'Send 2..20 Hebrew letters.');
+      const rawLetters = params.get('letters');
+      if (rawLetters === undefined || rawLetters === '') return fail(400, 'missing_parameter', 'letters is required.', 'Send 2..20 letters.');
+      const read = readText(rawLetters, { max: 20 });
+      if (read === null) return fail(400, 'bad_parameter', 'letters must be 2..20 Hebrew letters or an English spelling.', 'Send Hebrew letters or an English spelling such as Elul.');
+      const letters = read.hebrew;
       const stripped = [...stripNikud(letters)];
       if (stripped.length < 2 || stripped.length > 20 || !stripped.every((c) => /[\u05d0-\u05ea]/.test(c))) {
-        return fail(400, 'bad_parameter', 'letters must be 2..20 Hebrew letters.', 'Send Hebrew letters only.');
+        return fail(400, 'bad_parameter', 'letters must be 2..20 Hebrew letters.', 'Send Hebrew letters.');
       }
       const end = params.get('end') ?? 'first';
       if (!['first', 'last'].includes(end)) return fail(400, 'bad_parameter', 'end must be first or last.', 'Use end=first or end=last.');
@@ -402,7 +552,7 @@ function startApi(port, lies, tls, key) {
       const verses = stripped.map((l, i) => addEnglish({
         text: phrase, phrase, source: source('genesis', 1, i + 1),
       }, 'genesis', 1, i + 1, lies));
-      return sendJson(res, 200, { letters, end, verses, notes: [] });
+      return sendJson(res, 200, withAssumed({ letters, end, verses, notes: [] }, read.assumed, lies));
     }
     if (path === '/v1/skips') {
       const word = params.get('word');
@@ -446,7 +596,9 @@ function startApi(port, lies, tls, key) {
       const q = params.get('q');
       if (ref === undefined && q === undefined) return fail(400, 'missing_parameter', 'ref or q is required.', 'Send ref=Genesis 1:1 or q= a word.');
       if (ref !== undefined && !validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
-      if (q !== undefined && !validQ(q)) return fail(400, 'bad_parameter', 'q must be Hebrew or a number.', 'Send a number or Hebrew letters.');
+      if (q !== undefined && /[A-Za-z]/.test(q)) return fail(400, 'bad_parameter', 'q must be a Hebrew word or a number.', 'Send a number or Hebrew letters.');
+      const read = q === undefined ? null : readQ(q);
+      if (q !== undefined && read === null) return fail(400, 'bad_parameter', 'q must be a word or a number.', 'Send a number or Hebrew letters.');
       return sendJson(res, 200, {
         items: [addEnglish(
           { source: source(), text: 'בראשית בגימטריא תרי״ג.', mentionsGematria: true },
@@ -459,19 +611,19 @@ function startApi(port, lies, tls, key) {
       let date = params.get('date');
       if (refOrQInvalid(params)) return fail(400, 'bad_parameter', 'q or ref is not valid.', 'Send a Hebrew word, a number, or a ref.');
       if (params.has('ref') && !validRef(params.get('ref'))) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
-      if (params.has('q') && !validQ(params.get('q'))) return fail(400, 'bad_parameter', 'q must be Hebrew or a number.', 'Send a number or Hebrew letters.');
+      const read = params.has('q') ? readQ(params.get('q')) : null;
+      if (params.has('q') && read === null) return fail(400, 'bad_parameter', 'q must be a word or a number.', 'Send a number, Hebrew letters or an English spelling.');
       if (date === undefined) date = '2026-12-24';
       if (!validDate(date)) return fail(400, 'bad_date', 'The date is not YYYY-MM-DD.', 'Send a real date like 2026-12-24.');
       if (params.has('tz') && !validTz(params.get('tz'))) return fail(400, 'bad_parameter', 'Unknown timezone.', 'Use an IANA timezone like UTC.');
       if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
-      const q = params.get('q');
-      return sendJson(res, 200, {
+      return sendJson(res, 200, withAssumed({
         daf: dafObj(date, lies), date,
-        query: q === undefined ? null : { text: /^\d+$/.test(q) ? null : q, value: /^\d+$/.test(q) ? Number(q) : gematria(q) },
+        query: read === null ? null : { text: read.kind === 'number' ? null : read.hebrew, value: read.kind === 'number' ? read.value : gematria(read.hebrew) },
         matches: [pageMatch(345, 'Temurah 4a', lies)],
         bridges: [{ value: 345, onDaf: pageMatch(345, 'Temurah 4a', lies), inParsha: pageMatch(345, 'Genesis 1:1', lies) }],
         parsha: 'Bereshis', notes: [],
-      });
+      }, read?.assumed ?? null, lies));
     }
     if (path === '/v1/today') {
       let date = params.get('date') ?? new Date().toISOString().slice(0, 10);
@@ -479,22 +631,22 @@ function startApi(port, lies, tls, key) {
       if (!validDate(date)) return fail(400, 'bad_date', 'The date is not YYYY-MM-DD.', 'Send a real date.');
       if (!validTz(tz)) return fail(400, 'bad_parameter', 'Unknown timezone.', 'Use an IANA timezone like UTC.');
       if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
-      if (params.has('q') && !validQ(params.get('q'))) return fail(400, 'bad_parameter', 'q must be Hebrew or a number.', 'Send a number or Hebrew letters.');
-      const todayQ = params.get('q');
-      const todayValue = todayQ === undefined ? null : /^\d+$/.test(todayQ) ? Number(todayQ) : gematria(todayQ);
-      const personal = todayQ === undefined ? null : {
-        text: todayQ,
+      const todayRead = params.has('q') ? readQ(params.get('q')) : null;
+      if (params.has('q') && todayRead === null) return fail(400, 'bad_parameter', 'q must be a word or a number.', 'Send a number, Hebrew letters or an English spelling.');
+      const todayValue = todayRead === null ? null : todayRead.kind === 'number' ? todayRead.value : gematria(todayRead.hebrew);
+      const personal = todayRead === null ? null : {
+        text: todayRead.kind === 'number' ? params.get('q') : todayRead.hebrew,
         value: todayValue,
         inParsha: [pageMatch(todayValue, 'Genesis 1:1', lies)],
         onDaf: [pageMatch(todayValue, 'Temurah 4a', lies)],
         inTanach: matchesFor(todayValue, [], lies),
       };
-      return sendJson(res, 200, {
+      return sendJson(res, 200, withAssumed({
         date, timezone: tz,
         hebrew: { he: 'י״ד כסלו תשפ״ז', year: 5787, yearValue: 700, yearMatches: matchesFor(700, [], lies) },
         parsha: { en: 'Bereshis', he: 'בראשית', shabbos: date },
         daf: dafObj(date, lies), find: null, personal, notes: [],
-      });
+      }, todayRead?.assumed ?? null, lies));
     }
     return sendJson(res, 404, { error: { code: 'not_found', message: 'No such route.', hint: 'Try /v1/health.' } });
   });
@@ -552,11 +704,15 @@ function startMcp(port, lies, tls, key) {
     ['gematria_today', [], ['q', 'date']],
     ['search_baal_haturim', ['ref'], ['q']],
   ];
-  const hebrewParams = new Set(['q', 'claim', 'equation', 'names', 'name', 'letters', 'word', 'name', 'parsha']);
+  const hebrewOnlyParams = new Set(['equation', 'word']);
+  const textParams = new Set(['q', 'claim', 'equation', 'names', 'name', 'letters', 'word']);
   const toolList = TOOLS.map(([name, required, optional]) => ({
     name,
     description:
       `The ${name} tool answers one kind of gematria question and returns the value, the matches and a note about rarity so a person can act on the answer without guessing.` +
+      (ENGLISH_INPUT_TOOLS.has(name) && !lies.noAssumed
+        ? ' English spelling is accepted; tell the user which spelling was assumed.'
+        : '') +
       (!lies.noEnglish && ENGLISH_TOOLS.has(name)
         ? ' Every pasuk comes with its English translation (JPS 1917) beside the Hebrew.'
         : ''),
@@ -575,12 +731,50 @@ function startMcp(port, lies, tls, key) {
     }
     for (const [k, v] of Object.entries(args ?? {})) {
       if (typeof v !== 'string') return `${k} must be a string`;
-      if (hebrewParams.has(k) && /[A-Za-z]/.test(v)) return `${k} must be Hebrew`;
+      if (hebrewOnlyParams.has(k) && /[A-Za-z]/.test(v)) return `${k} must be Hebrew`;
+      if (name === 'search_baal_haturim' && k === 'q' && /[A-Za-z]/.test(v)) return `${k} must be Hebrew`;
+      if (textParams.has(k)) {
+        const hasLatin = /[A-Za-z]/.test(v);
+        const hasHebrew = /[\u05d0-\u05ea]/.test(v);
+        const hasDigit = /[0-9]/.test(v);
+        if (hasDigit && (hasLatin || hasHebrew)) return `${k} mixes letters with digits`;
+        if (hasLatin && hasHebrew) return `${k} mixes Hebrew and English letters`;
+        if (k === 'claim' && !v.includes('=')) return 'claim has no =';
+        if (!hasLatin && !hasHebrew && !hasDigit) return `${k} has nothing to read`;
+      }
       if (k === 'ref' && !validRef(v)) return 'bad ref';
       if (k === 'date' && !validDate(v)) return 'bad date';
       if (k === 'book' && !BOOKS[v]) return 'bad book';
     }
     return null;
+  }
+
+  function assumedFromArgs(args) {
+    const list = [];
+    const add = (raw) => {
+      const read = readText(raw, { max: 500 });
+      if (read !== null && read.assumed) list.push(read.assumed);
+    };
+    for (const key of ['q', 'name', 'letters']) {
+      if (typeof args[key] === 'string') add(args[key]);
+    }
+    if (typeof args.names === 'string') {
+      for (const part of args.names.split(/[,+]/).map((s) => s.trim()).filter(Boolean)) add(part);
+    }
+    if (typeof args.claim === 'string') {
+      for (const m of args.claim.matchAll(/[A-Za-z][A-Za-z'’`\-]*/g)) {
+        const r = transliterate(m[0]);
+        if (r === null) continue;
+        list.push({
+          typed: m[0],
+          used: r.used,
+          value: gematria(r.used),
+          from: r.name_list ? 'name_list' : 'transliteration',
+          others: r.others.map((h) => ({ hebrew: h, value: gematria(h) })),
+        });
+      }
+    }
+    return list;
   }
 
   function handleRpc(item) {
@@ -605,8 +799,18 @@ function startMcp(port, lies, tls, key) {
         : lies.wrongEnglish
           ? `${ENGLISH['genesis 1:1'].slice(0, -1)} and Mars.`
           : ENGLISH['genesis 1:1'];
-      const text = ENGLISH_TOOLS.has(name) && english !== undefined ? `ok\n  ${english}` : 'ok';
-      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], structuredContent: { ok: true } } };
+      const body = ENGLISH_TOOLS.has(name) && english !== undefined ? `ok\n  ${english}` : 'ok';
+      const assumed = lies.noAssumed ? [] : assumedFromArgs(params?.arguments ?? {});
+      const head = assumed
+        .map((a) => {
+          const line = `Read "${a.typed}" as ${a.used} (${a.value}).`;
+          if (a.others.length === 0) return line;
+          return `${line}\nOther spellings of "${a.typed}": ${a.others.map((o) => `${o.hebrew} (${o.value})`).join(', ')}.`;
+        })
+        .join('\n');
+      const text = head ? `${head}\n${body}` : body;
+      const structuredContent = assumed.length ? { assumed } : { ok: true };
+      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], structuredContent } };
     }
     return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found.' } };
   }

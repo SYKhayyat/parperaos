@@ -6,6 +6,7 @@ interface DocParam {
   name: string;
   in: string;
   required: boolean;
+  description?: string;
   schema: { type?: string; enum?: string[]; minimum?: number; maximum?: number };
 }
 interface DocOperation {
@@ -16,7 +17,9 @@ interface DocOperation {
 }
 
 interface DocSchema {
+  $ref?: string;
   required?: string[];
+  enum?: string[];
   properties?: Record<string, DocSchema & { $ref?: string }>;
   items?: DocSchema;
   oneOf?: DocSchema[];
@@ -97,6 +100,53 @@ describe('the OpenAPI document', () => {
     const tehillim = schemas.Simcha.properties!.tehillim;
     const object = tehillim.oneOf?.find((option) => option.properties !== undefined);
     expect(object?.properties?.firstVerseEnglish).toBeDefined();
+  });
+
+  it('declares the Assumed item with typed, used, value, from and others', () => {
+    const assumed = schemas.Assumed;
+    expect(assumed.required).toEqual(['typed', 'used', 'value', 'from', 'others']);
+    expect(assumed.properties?.from?.enum).toEqual(['name_list', 'transliteration']);
+    const other = assumed.properties?.others?.items;
+    expect(other?.required).toEqual(['hebrew', 'value']);
+    expect(other?.properties?.hebrew).toBeDefined();
+    expect(other?.properties?.value).toBeDefined();
+  });
+
+  it('declares the optional assumed list on every result that reads English input', () => {
+    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Simcha', 'Daf', 'Today'];
+    for (const name of withAssumed) {
+      const schema = schemas[name];
+      expect(schema.properties?.assumed, name).toBeDefined();
+      expect(schema.properties?.assumed?.items?.$ref, name).toBe('#/components/schemas/Assumed');
+      expect(schema.required, name).not.toContain('assumed');
+    }
+    for (const name of ['Solve', 'Skips', 'ExploreVerse', 'Health']) {
+      expect(schemas[name].properties?.assumed, name).toBeUndefined();
+    }
+  });
+
+  it('says in the parameter text where an English spelling is accepted', () => {
+    const accepted: [string, string][] = [
+      ['/v1/lookup', 'q'],
+      ['/v1/breakdown', 'q'],
+      ['/v1/check', 'claim'],
+      ['/v1/connect', 'names'],
+      ['/v1/name-pasuk', 'name'],
+      ['/v1/simcha', 'names'],
+      ['/v1/acrostic', 'letters'],
+      ['/v1/daf', 'q'],
+      ['/v1/today', 'q'],
+    ];
+    for (const [path, name] of accepted) {
+      const description = (paths[path].get.parameters ?? []).find((p) => p.name === name)?.description ?? '';
+      expect(description, `${path} ${name}`).toMatch(/English/);
+      expect(description, `${path} ${name}`).toMatch(/assumed/);
+    }
+    for (const [path, name] of [['/v1/solve', 'equation'], ['/v1/skips', 'word']] as [string, string][]) {
+      const description = (paths[path].get.parameters ?? []).find((p) => p.name === name)?.description ?? '';
+      expect(description, `${path} ${name}`).not.toMatch(/English spelling/);
+    }
+    expect(OPENAPI.info.description).toContain('assumed');
   });
 
   it('points every endpoint response at the schema that declares its fields', () => {
