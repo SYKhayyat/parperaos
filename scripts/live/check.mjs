@@ -179,6 +179,20 @@ function vNamePasuk(n, p, e) {
   needStrArr(n.notes, `${p}.notes`, e);
 }
 
+function vNumber(number, value, p, e) {
+  if (!needObj(number, p, e)) return;
+  needStr(number.hebrew, `${p}.hebrew`, e);
+  if (value < 1000 && isStr(number.hebrew) && gematria(number.hebrew) !== value) e.push(`${p}.hebrew: ${number.hebrew} is not ${value}`);
+  if (!Array.isArray(number.factors)) e.push(`${p}.factors: expected array`);
+  else for (const pair of number.factors) {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair[0] * pair[1] !== value) e.push(`${p}.factors: ${JSON.stringify(pair)} does not multiply to ${value}`);
+  }
+  if (number.year !== undefined) {
+    needNum(number.year?.hebrew, `${p}.year.hebrew`, e);
+    needStr(number.year?.civil, `${p}.year.civil`, e);
+  }
+}
+
 const VALIDATORS = {
   lookup(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -188,6 +202,7 @@ const VALIDATORS = {
     needNum(body.value, `${p}.value`, e);
     needStr(body.method, `${p}.method`, e);
     for (const key of ['count', 'total', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
+    vNumber(body.number, body.value, `${p}.number`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
     if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     if (body.method === 'standard') vRarity(body.rarity, `${p}.rarity`, e);
@@ -931,6 +946,12 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const said = week.notes.some((n) => /^This week\b.*Shabbos \d{4}-\d\d-\d\d/.test(n));
     if (isStr(week.filters.parsha) && week.filters.parsha !== 'this week' && said) ok("contract: this week's parsha is named in the answer");
     else fail("contract: this week's parsha is named in the answer", 'GET /v1/lookup?q=345&parsha=this week', 'filters.parsha is a parsha and a note gives its name and Shabbos', trunc(JSON.stringify({ filters: week.filters, notes: week.notes })));
+  }
+  const profile = await shapeCheck('contract: /v1/lookup number shape', '/v1/lookup?q=338&limit=1', 'lookup');
+  if (profile) {
+    const { factors, year } = profile.number;
+    if (JSON.stringify(factors) === '[[2,169],[13,26]]' && year?.hebrew === 5338 && year.civil === '1577-1578') ok('contract: a number comes with its year and factors');
+    else fail('contract: a number comes with its year and factors', 'GET /v1/lookup?q=338&limit=1', 'year 5338 (1577-1578), factors 2 × 169 and 13 × 26', trunc(JSON.stringify(profile.number)));
   }
   const [firstTwo, second] = await Promise.all([
     shapeCheck('contract: /v1/lookup first page shape', '/v1/lookup?q=345&limit=2', 'lookup'),

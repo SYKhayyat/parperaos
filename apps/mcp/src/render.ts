@@ -11,6 +11,7 @@ import type {
   Lookup,
   Match,
   NamePasuk,
+  NumberProfile,
   PageMatch,
   Phrase,
   Rarity,
@@ -123,6 +124,14 @@ function pageLine(page: { total: number; offset: number }, shown: number): strin
   return [`Showing ${page.offset + 1}-${last} of ${page.total}${last < page.total ? '; raise offset for more' : ''}.`];
 }
 
+function numberLine({ hebrew, year, factors }: NumberProfile, value: number): string {
+  const parts = [hebrew];
+  if (year) parts.push(`as a year ${year.hebrew} (${year.civil})`);
+  if (factors.length > 0) parts.push(factors.map(([a, b]) => `${a} × ${b}`).join(', '));
+  else if (value > 1) parts.push('prime');
+  return `Number: ${parts.join(' · ')}`;
+}
+
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
   lines.push(...assumedLines(l.assumed));
@@ -131,6 +140,7 @@ export function renderLookup(l: Lookup): string {
     const terms = l.expression.terms.map((t) => `${t.text} = ${t.value}`).join(', ');
     lines.push(`Arithmetic: ${l.expression.text} = ${l.expression.result} (terms: ${terms})`);
   }
+  lines.push(numberLine(l.number, l.value));
   const filters = lookupFilters(l.filters);
   if (filters) lines.push(filters);
   if (l.rarity) lines.push(rarityLine(l.rarity));

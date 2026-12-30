@@ -118,6 +118,19 @@ describe('lookup echoes the filters applied', () => {
   });
 });
 
+describe('the number line of a lookup', () => {
+  it('gives the letters, the year and the factors', () => {
+    expect(renderLookup(lookupFixture)).toContain('Number: שמ״ה · as a year 5345 (1584-1585) · 3 × 115, 5 × 69, 15 × 23');
+  });
+
+  it('says prime, but not for 1, and leaves out a year it is not', () => {
+    const line = (value: number, hebrew: string) =>
+      renderLookup({ ...lookupFixture, value, number: { hebrew, factors: [] } }).split('\n').find((l) => l.startsWith('Number:'));
+    expect(line(13, 'י״ג')).toBe('Number: י״ג · prime');
+    expect(line(1, 'א׳')).toBe('Number: א׳');
+  });
+});
+
 describe('a list that is cut says which part it is', () => {
   const page: Lookup = { ...lookupFixture, total: 41 };
 

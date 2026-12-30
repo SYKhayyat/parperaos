@@ -80,7 +80,7 @@ Default is always standard. Others run only when asked for, and the answer names
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, il, words, method, limit, offset, within
+    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value, its letters/year/factors + top 20. Optional: book, section, parsha, il, words, method, limit, offset, within
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=

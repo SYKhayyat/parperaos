@@ -31,6 +31,7 @@ A real answer from the live MCP server: `gematria_lookup` with `q` = משה and 
 
 ```
 משה → 345 (משה) · method standard · 392 matches
+Number: שמ״ה · as a year 5345 (1584-1585) · 3 × 115, 5 × 69, 15 × 23
 Rarity: uncommon — 392 of 540,571 different phrases in Tanach have this value, so a match is uncommon.
 Appears in Tanach: • משה = 345 — Exodus 2:10 (שמות ב:י) [1 word; 729 times]
 • ענני יהוה כי טוב חסדך = 345 — Psalms 69:17 (תהילים סט:יז) [5 words]
@@ -98,6 +99,10 @@ A value can have hundreds of matches, and the API returns the top 20. They are c
 5. **Within a length, more occurrences first**, then the order of Tanach. An occurrence is a place where the phrase stands, ksiv and kri counted together.
 
 The rank is worked out when the index is built, so a lookup is a short read from the start of the list.
+
+## The number itself
+
+Every lookup says what its number is, in `number`: the number in Hebrew letters, `factors` (every pair that multiplies to it, such as 13 × 26 for 338; empty for a prime), and `year` when it reads as a Hebrew year. That is 5000 to 6000, or 100 to 999 with the 5000 left out, as in תשפ״ז for 5787. Smaller numbers are not read as years, since almost any of them could be one. How common the value is comes in `rarity`.
 
 ## Paging
 

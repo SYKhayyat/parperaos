@@ -15,6 +15,7 @@ import {
 } from './shared';
 import { assumedField, assumedList, assumedNote, englishReader, readQuery } from './assumed';
 import { placeFilter, readPlace, type PlaceInput } from './place';
+import { numberProfile } from './profile';
 import { matchesWithin, nearNotes, nearestMatches } from './near';
 
 export interface LookupInput extends Omit<PlaceInput, 'chapter'> {
@@ -121,6 +122,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     kind: parsed.kind,
     text,
     value,
+    number: numberProfile(value),
     method,
     count: matches.length,
     total,

@@ -82,7 +82,7 @@ export const OPERATIONS = {
       name: 'gematria_lookup',
       title: 'Gematria of a word, name or number',
       description:
-        `Finds the value of a word or name, or the phrases worth a number. It returns the value, top matches with source, each pasuk's English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name's gematria?" or "What equals 345?". Put a word (משה), number or arithmetic with + - * / and parentheses in q; English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values. For letters use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation; to locate words find_phrase; for sums combine_names.`,
+        `Finds the value of a word or name, or the phrases worth a number. Returns the value with its letters, year and factors, top matches with source, English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name's gematria?" or "What equals 345?". q takes a word (משה), number or arithmetic (+ - * / and parentheses); English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values. For letters use gematria_breakdown; to test claims check_gematria_claim; for gaps solve_gematria_equation; to locate words find_phrase; for sums combine_names.`,
     },
   },
   breakdown: {

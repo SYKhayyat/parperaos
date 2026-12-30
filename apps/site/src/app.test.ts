@@ -146,6 +146,7 @@ describe('formatting', () => {
       kind: 'text' as const,
       text: 'משה',
       value: 345,
+      number: { hebrew: 'שמ״ה', factors: [] },
       method: 'standard',
       count: 1,
       total: 1,
@@ -182,8 +183,6 @@ describe('formatting', () => {
       value: 913,
       count: 0,
       total: 0,
-      limit: 20,
-      offset: 0,
       matches: [],
     };
     expect(cardFromLookup(numberLookup, ' 913 ')).toEqual({ name: '913', value: 913, phrase: '', source: '' });

@@ -22,6 +22,14 @@ export interface Match {
   difference?: number;
 }
 
+export interface NumberProfile {
+  hebrew: string;
+  /** Only when the number reads as a Hebrew year. */
+  year?: { hebrew: number; civil: string };
+  /** Every pair of whole numbers that multiply to it, without 1; empty for a prime. */
+  factors: [number, number][];
+}
+
 export interface Rarity {
   distinctTexts: number;
   percent: number;
@@ -42,6 +50,7 @@ export interface Lookup {
   kind: 'number' | 'text';
   text: string | null;
   value: number;
+  number: NumberProfile;
   method: string;
   /** How many are in this answer; total is how many there are. */
   count: number;

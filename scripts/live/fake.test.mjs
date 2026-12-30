@@ -101,6 +101,11 @@ test("a week's parsha that is not named is caught", async () => {
   assert.ok(failed(results).some((r) => r.name === "contract: this week's parsha is named in the answer"), describe(results));
 });
 
+test('a missing factor is caught', async () => {
+  const results = await check({ factorMissing: true });
+  assert.ok(failed(results).some((r) => r.name === 'contract: a number comes with its year and factors'), describe(results));
+});
+
 test('an offset that is ignored is caught', async () => {
   const results = await check({ offsetIgnored: true });
   assert.ok(failed(results).some((r) => r.name === 'contract: offset gives the next page of a lookup'), describe(results));

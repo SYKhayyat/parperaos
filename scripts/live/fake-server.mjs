@@ -363,6 +363,19 @@ function readQ(v) {
   return read === null ? null : { kind: 'text', hebrew: read.hebrew, assumed: read.assumed };
 }
 
+function numberOf(value, lies) {
+  let hebrew = '';
+  let rest = value;
+  for (const [letter, worth] of [['ת', 400], ['ש', 300], ['ר', 200], ['ק', 100], ['צ', 90], ['פ', 80], ['ע', 70], ['ס', 60], ['נ', 50], ['מ', 40], ['ל', 30], ['כ', 20], ['י', 10], ['ט', 9], ['ח', 8], ['ז', 7], ['ו', 6], ['ה', 5], ['ד', 4], ['ג', 3], ['ב', 2], ['א', 1]]) {
+    while (rest >= worth) { hebrew += letter; rest -= worth; }
+  }
+  const factors = [];
+  for (let a = 2; a * a <= value; a++) if (value % a === 0) factors.push([a, value / a]);
+  if (lies.factorMissing) factors.pop();
+  const year = value >= 100 && value <= 999 ? value + 5000 : value;
+  return { hebrew, factors, ...(year >= 5000 && year <= 6000 ? { year: { hebrew: year, civil: `${year - 3761}-${year - 3760}` } } : {}) };
+}
+
 function pageOf(matches, params, lies) {
   const limit = Number(params.get('limit') ?? 20);
   const offset = Number(params.get('offset') ?? 0);
@@ -475,7 +488,7 @@ function startApi(port, baseLies, tls, key) {
       const { matches: page, limit, offset } = pageOf(matches, params, lies);
       return sendJson(res, 200, withAssumed({
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value, expression,
-        method, count: page.length, total: matches.length, limit, offset, matches: page,
+        number: numberOf(value, lies), method, count: page.length, total: matches.length, limit, offset, matches: page,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
         appearsInTanach: matches[0] ?? null,
         filters: thisWeek ? { parsha: 'vayechi' } : {},

@@ -287,35 +287,25 @@ const ONES = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט'];
 const TENS = ['', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ'];
 const HUNDREDS = ['', 'ק', 'ר', 'ש', 'ת'];
 
+function numeralLetters(n: number): string {
+  let rest = n;
+  let out = '';
+  while (rest >= 400) { out += 'ת'; rest -= 400; }
+  out += HUNDREDS[Math.floor(rest / 100)];
+  rest %= 100;
+  if (rest === 15) return out + 'טו';
+  if (rest === 16) return out + 'טז';
+  return out + TENS[Math.floor(rest / 10)] + ONES[rest % 10];
+}
+
 export function hebrewNumeral(n: number): string {
   if (!Number.isInteger(n) || n <= 0) throw new InputError('bad_number', 'Hebrew numerals need a positive whole number.', 'Send a number from 1 up.');
-  let out = '';
   const thousands = Math.floor(n / 1000);
-  let rest = n % 1000;
-  if (thousands > 0) {
-    let t = '';
-    let tt = thousands;
-    while (tt >= 400) { t += 'ת'; tt -= 400; }
-    while (tt >= 100) { t += 'ק'; tt -= 100; }
-    if (tt > 0) t += ONES[tt];
-    out += t + '׳';
-  }
-  let body = '';
-  while (rest >= 400) { body += 'ת'; rest -= 400; }
-  if (rest >= 100) { body += HUNDREDS[Math.floor(rest / 100)]; rest %= 100; }
-  if (rest === 15) body += 'טו';
-  else if (rest === 16) body += 'טז';
-  else {
-    const tens = Math.floor(rest / 10);
-    const ones = rest % 10;
-    if (tens > 0) body += TENS[tens];
-    if (ones > 0) body += ONES[ones];
-  }
-  if (body) {
-    if ([...body].length === 1) out += body + '׳';
-    else out += [...body].slice(0, -1).join('') + '״' + [...body].slice(-1)[0];
-  }
-  return out;
+  // Without the word, a round thousand would read as its thousands digit: ה׳ is 5.
+  if (n % 1000 === 0) return n === 1000 ? 'אלף' : `${hebrewNumeral(thousands)} אלפים`;
+  const body = numeralLetters(n % 1000);
+  const marked = body.length === 1 ? `${body}׳` : `${body.slice(0, -1)}״${body.slice(-1)}`;
+  return (thousands > 0 ? `${numeralLetters(thousands)}׳` : '') + marked;
 }
 
 export interface HebrewDate {

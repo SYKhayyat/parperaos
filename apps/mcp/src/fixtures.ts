@@ -34,6 +34,7 @@ export const lookupFixture: Lookup = {
   kind: 'text',
   text: 'משה',
   value: 345,
+  number: { hebrew: 'שמ״ה', year: { hebrew: 5345, civil: '1584-1585' }, factors: [[3, 115], [5, 69], [15, 23]] },
   method: 'standard',
   count: 1,
   total: 1,

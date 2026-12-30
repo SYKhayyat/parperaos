@@ -157,14 +157,29 @@ export const COMPONENT_SCHEMAS = {
   Match: MATCH,
   PageMatch: PAGE_MATCH,
   Rarity: RARITY,
+  NumberProfile: {
+    type: 'object',
+    required: ['hebrew', 'factors'],
+    properties: {
+      hebrew: { type: 'string', description: 'The number in Hebrew letters.' },
+      year: {
+        type: 'object',
+        description: 'Only when the number reads as a Hebrew year: 5000 to 6000, or 100 to 999 with the 5000 left out.',
+        required: ['hebrew', 'civil'],
+        properties: { hebrew: { type: 'integer' }, civil: { type: 'string', description: 'The civil years it runs over, e.g. 2026-2027.' } },
+      },
+      factors: { ...arrayOf(arrayOf({ type: 'integer' })), description: 'Every pair of whole numbers that multiply to it, without 1; empty for a prime.' },
+    },
+  },
   Lookup: {
     type: 'object',
-    required: ['query', 'kind', 'text', 'value', 'method', 'count', 'total', 'limit', 'offset', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
+    required: ['query', 'kind', 'text', 'value', 'number', 'method', 'count', 'total', 'limit', 'offset', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
     properties: {
       query: { type: 'string' },
       kind: { type: 'string', enum: ['number', 'text'] },
       text: { type: ['string', 'null'] },
       value: { type: 'integer' },
+      number: ref('NumberProfile'),
       method: { type: 'string' },
       count: { type: 'integer', description: 'How many matches are in this answer.' },
       ...PAGE,
