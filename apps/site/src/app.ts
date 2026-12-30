@@ -348,6 +348,13 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null): void {
   head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
   result.append(head);
   if (lookup.text) result.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.text));
+  if (lookup.expression) {
+    const terms = lookup.expression.terms.map((t) => `${t.text} = ${formatNumber(t.value)}`).join(' · ');
+    result.append(
+      node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.expression.text),
+      node('p', { class: 'note', dir: 'rtl', lang: 'he' }, terms),
+    );
+  }
   if (breakdown) result.append(renderBreakdown(breakdown));
   if (lookup.matches.length === 0) {
     result.append(node('p', { class: 'empty' }, 'לא נמצא ביטוי בעל ערך זה בתנ״ך.'));
@@ -479,7 +486,8 @@ function boot(): void {
       return;
     }
     const lookup = lookupResponse.data;
-    const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
+    // A breakdown of arithmetic would add up every word and ignore the operators.
+    const breakdown = breakdownResponse.ok && !lookup.expression ? breakdownResponse.data : null;
     status.textContent =
       lookup.matches.length === 0 ? 'אין תוצאות להצגה.' : `נמצאו ${formatNumber(lookup.matches.length)} תוצאות.`;
     renderLookup(lookup, breakdown);

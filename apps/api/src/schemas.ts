@@ -133,6 +133,19 @@ export const COMPONENT_SCHEMAS = {
       appearsInTanach: nullable(ref('Match')),
       filters: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
       notes: NOTES,
+      expression: {
+        type: 'object',
+        required: ['text', 'terms', 'result'],
+        properties: {
+          text: { type: 'string' },
+          terms: arrayOf({
+            type: 'object',
+            required: ['text', 'value'],
+            properties: { text: { type: 'string' }, value: { type: 'integer' } },
+          }),
+          result: { type: 'integer' },
+        },
+      },
     },
   },
   Breakdown: {

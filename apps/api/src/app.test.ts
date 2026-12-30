@@ -33,6 +33,8 @@ const GOOD: [string, string][] = [
   ['lookup with filters', '/v1/lookup?q=משה&section=torah&words=1&limit=5'],
   ['lookup with a book name and a parsha alias', '/v1/lookup?q=358&book=Genesis&parsha=Bereishis'],
   ['lookup with a method', '/v1/lookup?q=משה&method=standard'],
+  ['lookup by arithmetic', `/v1/lookup?q=${encodeURIComponent('(משה + אב) × 2 - 1')}`],
+  ['check with parentheses and division', `/v1/check?claim=${encodeURIComponent('(משה + אב) / 2 = 174')}`],
   ['breakdown', '/v1/breakdown?q=משה'],
   ['check', '/v1/check?claim=משה%20%3D%20345'],
   ['solve', '/v1/solve?equation=משה%20%2B%20%3F%20%3D%20תורה'],
@@ -56,6 +58,8 @@ const GOOD: [string, string][] = [
 const BAD: [string, string, string][] = [
   ['missing q', '/v1/lookup', 'missing_parameter'],
   ['empty q', '/v1/lookup?q=', 'missing_parameter'],
+  ['a division that is not exact', `/v1/lookup?q=${encodeURIComponent('משה / 2')}`, 'bad_expression'],
+  ['a result below one', `/v1/lookup?q=${encodeURIComponent('אב - משה')}`, 'number_out_of_range'],
   ['repeated q', '/v1/lookup?q=משה&q=תורה', 'bad_parameter'],
   ['unknown parameter', '/v1/lookup?q=משה&width=3', 'bad_parameter'],
   ['limit not a number', '/v1/lookup?q=משה&limit=many', 'bad_parameter'],
@@ -149,6 +153,22 @@ describe('the API-level bad input codes', () => {
     const res = await get('/v1/lookup?q=&limit=5');
     expect(res.status).toBe(400);
     expect((await errorOf(res)).code).toBe('missing_parameter');
+  });
+});
+
+describe('arithmetic lookup', () => {
+  it('reads an encoded plus and reports the terms and result', async () => {
+    const res = await get(`/v1/lookup?q=${encodeURIComponent('משה + אב')}`);
+    const body = (await res.json()) as { value: number; expression: unknown };
+    expect(body.value).toBe(348);
+    expect(body.expression).toEqual({
+      text: 'משה + אב',
+      terms: [
+        { text: 'משה', value: 345 },
+        { text: 'אב', value: 3 },
+      ],
+      result: 348,
+    });
   });
 });
 

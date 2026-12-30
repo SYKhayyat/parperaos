@@ -1,5 +1,6 @@
-import { InputError, METHODS, parseQuery, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
-import type { Lookup, Match } from './types';
+import { InputError, METHODS, parseQuery, valueOf, type IndexStore, type LookupFilter, type MethodId } from '@parperaos/core';
+import type { ExpressionReport, Lookup, Match } from './types';
+import { evaluate, leaves, parseArithmetic } from './expression';
 import {
   EnglishBatch,
   applyEnglish,
@@ -49,10 +50,25 @@ function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 
   return out;
 }
 
+function workOut(q: string, method: MethodId): ExpressionReport | null {
+  const node = parseArithmetic(q, { code: 'bad_expression', allowUnknown: false, lookup: true });
+  if (node === null) return null;
+  const terms = leaves(node).map((leaf) => ({
+    text: leaf.text ?? String(leaf.number),
+    value: leaf.number ?? valueOf(leaf.text!, method),
+  }));
+  const result = evaluate(node, method, 'bad_expression');
+  if (result < 1 || result > 1_000_000) {
+    throw new InputError('number_out_of_range', `The expression works out to ${result}, outside 1 to 1000000.`, 'Gematria values are positive; change the expression so it comes out from 1 to 1000000.');
+  }
+  return { text: q.trim(), terms, result };
+}
+
 export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): Promise<Lookup> {
   void ctx;
-  const parsed = parseQuery(input.q);
   const method = input.method === undefined ? 'standard' : checkMethodId(input.method);
+  const expression = workOut(input.q, method);
+  const parsed = expression ? ({ kind: 'number', value: expression.result } as const) : parseQuery(input.q);
   const limit = checkLimit(input.limit);
   const filters = checkFilters(input);
 
@@ -120,5 +136,6 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     appearsInTanach,
     filters: applied,
     notes,
+    ...(expression ? { expression } : {}),
   };
 }

@@ -116,3 +116,36 @@ export function addDays(iso, days) {
   const t = Date.UTC(y, m - 1, d) + days * 86400000;
   return new Date(t).toISOString().slice(0, 10);
 }
+
+export const ARITHMETIC = /[+*/×−()]|\s-\s/;
+
+/** Exact value of an expression of words and integers; null if it is malformed or a division is not exact. */
+export function arithmetic(text) {
+  const tokens = text.replace(/×/g, '*').replace(/−/g, '-').match(/[+\-*/()]|[^+\-*/()]+/g)
+    ?.map((t) => t.trim()).filter(Boolean) ?? [];
+  let at = 0;
+  const atom = () => {
+    const token = tokens[at++];
+    if (token === '(') {
+      const inner = sum();
+      return tokens[at++] === ')' ? inner : NaN;
+    }
+    if (token === undefined || /^[+\-*/)]$/.test(token)) return NaN;
+    return /^\d+$/.test(token) ? Number(token) : gematria(token);
+  };
+  const product = () => {
+    let value = atom();
+    while (tokens[at] === '*' || tokens[at] === '/') {
+      value = tokens[at++] === '*' ? value * atom() : value / atom();
+      if (!Number.isInteger(value)) value = NaN;
+    }
+    return value;
+  };
+  const sum = () => {
+    let value = product();
+    while (tokens[at] === '+' || tokens[at] === '-') value = tokens[at++] === '+' ? value + product() : value - product();
+    return value;
+  };
+  const value = sum();
+  return at === tokens.length && Number.isInteger(value) ? value : null;
+}

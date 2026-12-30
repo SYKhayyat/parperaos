@@ -99,6 +99,10 @@ function lookupCount(l: Lookup): string {
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
   lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
+  if (l.expression) {
+    const terms = l.expression.terms.map((t) => `${t.text} = ${t.value}`).join(', ');
+    lines.push(`Arithmetic: ${l.expression.text} = ${l.expression.result} (terms: ${terms})`);
+  }
   const filters = lookupFilters(l.filters);
   if (filters) lines.push(filters);
   if (l.rarity) lines.push(rarityLine(l.rarity));

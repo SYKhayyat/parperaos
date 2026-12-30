@@ -101,7 +101,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 | Path | Answers |
 |---|---|
-| `/v1/lookup?q=` | a number, word or name → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit` |
+| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit` |
 | `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
 | `/v1/check?claim=` | is `משיח = נחש` true? |
 | `/v1/solve?equation=` | `משה + ? = תורה` |
@@ -118,13 +118,23 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
 
+### Arithmetic
+
+`q=ראובן + שמעון - חנה` is worked out (259 + 466 - 63 = 662) and answered as a lookup of 662, with an `expression` field listing each term's value and the result. The same arithmetic works on either side of a claim or an equation.
+
+- `+ - * × /` and parentheses, with ordinary precedence. Words are valued under the chosen `method`; integers are taken as written.
+- In a lookup a hyphen or maqaf joining two words is still part of the phrase; put spaces around `-` to subtract. In a claim or equation a hyphen always subtracts.
+- Nothing is rounded. A division that is not exact, division by zero, or a lookup result outside 1 to 1,000,000 is an error that says so.
+- At most 1000 characters, 50 terms and 20 levels of parentheses.
+- In a URL, encode `+` as `%2B` (`curl --data-urlencode` does it).
+
 Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request. `q=Moshe` gets a 400 which asks for the name in Hebrew letters.
 
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `gematria_lookup` | The value of a word or name and its top matches in Tanach, or the top matches for a number |
+| `gematria_lookup` | The value of a word or name and its top matches in Tanach, or the top matches for a number or a sum like `ראובן + שמעון - חנה` |
 | `gematria_breakdown` | The arithmetic letter by letter, in every method |
 | `check_gematria_claim` | Whether a gematria is right; if not, by how much it is off or which method makes it work; and how rare it is |
 | `solve_gematria_equation` | The Tanach phrases that fill the `?` in an equation |

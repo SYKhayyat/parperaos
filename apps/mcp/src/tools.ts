@@ -92,7 +92,7 @@ async function run<T>(call: () => Promise<T>, render: (data: T) => string): Prom
 }
 
 const lookupInput = {
-  q: z.string().describe(`A Hebrew word or name, or a number, e.g. משה or 345. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
+  q: z.string().describe(`A Hebrew word or name, a number, or arithmetic on them with + - * / and parentheses, e.g. משה, 345 or ראובן + שמעון - חנה. ${HEBREW_ONLY} ${DIGITS_ONLY}`),
   book: z
     .string()
     .optional()
@@ -203,7 +203,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the gematria value of a Hebrew word or name, or words and pesukim worth a number or sum. It returns the value, top matches with source, each pasuk\'s English (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What equals ראובן + שמעון?". Put a word (משה), number (345) or arithmetic with + - * / and parentheses in q; arithmetic also returns term values. Book, section, parsha, words, method and limit narrow the list. For letter values use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -239,7 +239,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Is this gematria vort true?',
       description:
-        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with +, - and a factor like 2 * word. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
+        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with + - * / and parentheses. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
       inputSchema: checkInput,
       outputSchema: out.checkOutput,
       annotations: readOnly,
@@ -257,7 +257,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Fill the gap in a gematria equation',
       description:
-        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
+        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, with + - * / and parentheses. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
       inputSchema: solveInput,
       outputSchema: out.solveOutput,
       annotations: readOnly,

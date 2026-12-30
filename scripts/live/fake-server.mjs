@@ -1,6 +1,8 @@
 import http from 'node:http';
 import https from 'node:https';
 import {
+  ARITHMETIC,
+  arithmetic,
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, METHODS, textForValue,
 } from './gematria.mjs';
 
@@ -257,7 +259,9 @@ function startApi(port, lies, tls, key) {
     if (path === '/v1/lookup') {
       const q = params.get('q');
       if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send q= a number, a Hebrew word or a name.');
-      if (!validQ(q)) return fail(400, 'bad_parameter', 'q is not a number or Hebrew text.', 'Send a number or Hebrew letters.');
+      const worked = ARITHMETIC.test(q) ? arithmetic(q) : undefined;
+      if (worked === null || worked < 1) return fail(400, 'bad_expression', 'The expression does not come out to a positive whole number.', 'Change the expression.');
+      if (worked === undefined && !validQ(q)) return fail(400, 'bad_parameter', 'q is not a number or Hebrew text.', 'Send a number or Hebrew letters.');
       if (params.has('book') && !BOOKS[params.get('book')]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
       if (params.has('section') && !['torah', 'neviim', 'ksuvim'].includes(params.get('section'))) return fail(400, 'bad_parameter', 'Unknown section.', 'Use torah, neviim or ktsuvim.');
       if (params.has('parsha') && !/^[a-z-]{2,30}$/.test(params.get('parsha'))) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
@@ -265,12 +269,18 @@ function startApi(port, lies, tls, key) {
       if (params.has('method') && !METHODS.includes(params.get('method'))) return fail(400, 'unknown_method', 'Unknown method.', `Use one of: ${METHODS.join(', ')}.`);
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
       const isNumber = /^\d+$/.test(q);
-      let value = isNumber ? Number(q) : gematria(q);
+      let value = worked ?? (isNumber ? Number(q) : gematria(q));
       if (lies.wrongValue) value += 1;
-      const matches = matchesFor(value, isNumber ? [] : [q], lies);
+      const plain = isNumber || worked !== undefined;
+      const matches = matchesFor(value, plain ? [] : [q], lies);
+      const expression = worked === undefined ? undefined : {
+        text: q,
+        terms: q.split(/[+*/×−()-]/).map((t) => t.trim()).filter(Boolean).map((text) => ({ text, value: evalTerm(text) })),
+        result: value,
+      };
       const method = params.get('method') ?? 'standard';
       return sendJson(res, 200, {
-        query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : q, value,
+        query: q, kind: plain ? 'number' : 'text', text: plain ? null : q, value, expression,
         method, count: matches.length, matches,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
         appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
@@ -296,14 +306,14 @@ function startApi(port, lies, tls, key) {
     if (path === '/v1/check') {
       const claim = params.get('claim');
       if (claim === undefined || claim === '') return fail(400, 'missing_parameter', 'claim is required.', 'Send a claim like משיח = נחש.');
-      if (!claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=]+$/.test(claim)) {
+      if (!claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=()/×−]+$/.test(claim)) {
         return fail(400, 'bad_claim', 'The claim is not a gematria equation.', 'Send A = B, terms joined with + or -.');
       }
       const parts = claim.split('=');
       if (parts.length !== 2) return fail(400, 'bad_claim', 'The claim needs one =.', 'Send A = B.');
       const [left, right] = parts.map((s) => s.trim());
-      const lv = evalExpression(left);
-      const rv = evalExpression(right);
+      const lv = ARITHMETIC.test(left) && /[()/×]/.test(left) ? arithmetic(left) : evalExpression(left);
+      const rv = ARITHMETIC.test(right) && /[()/×]/.test(right) ? arithmetic(right) : evalExpression(right);
       const correct = lv === rv;
       return sendJson(res, 200, {
         claim,

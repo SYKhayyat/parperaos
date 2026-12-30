@@ -78,7 +78,7 @@ Default is always standard. Others run only when asked for, and the answer names
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word or name -> value + top 20. Optional: book, section, parsha, words, method, limit
+    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, words, method, limit
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
@@ -87,6 +87,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
     /v1/health
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Arithmetic (lookup, check, solve) is one small parser in packages/engines/src/expression.ts, with exact fractions and no eval. A lookup treats input as arithmetic only when an operator has a word or number on both sides, so plain input answers as before.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
 Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
@@ -94,7 +95,7 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 ## 8. MCP tools
 | Tool | For |
 |---|---|
-| gematria_lookup | number, word or name -> value and top matches (Parts 1-3) |
+| gematria_lookup | number, word, name or arithmetic on them -> value and top matches (Parts 1-3) |
 | gematria_breakdown | the arithmetic, letter by letter, in every method |
 | check_gematria_claim | is this vort's gematria right? If not: which method, or how far off. And how rare is it? |
 | connect_names | links two or more names: shared values, phrases equal to the sum, the Tanach word that bridges the gap |
