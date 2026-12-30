@@ -64,14 +64,16 @@ function quoteSize(value: string): number {
 function chunks(text: string): string[] {
   const out: string[] = [];
   let current = '';
+  let size = 2;
   for (const ch of text) {
-    const next = current + ch;
-    if (current && quoteSize(next) > CHUNK_BUDGET) {
+    const added = quoteSize(ch) - 2;
+    if (current && size + added > CHUNK_BUDGET) {
       out.push(current);
-      current = ch;
-    } else {
-      current = next;
+      current = '';
+      size = 2;
     }
+    current += ch;
+    size += added;
   }
   if (current) out.push(current);
   return out;
