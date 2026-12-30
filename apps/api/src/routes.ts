@@ -205,12 +205,12 @@ export const ROUTES: readonly RouteDef[] = [
   },
   {
     path: '/v1/verse',
-    summary: 'One pasuk: values word by word, its best matches and Baal HaTurim on it.',
+    summary: 'One pasuk in depth, or a range or whole perek with the value of each pasuk and the total.',
     example: '/v1/verse?ref=Genesis%201:1',
     params: [
-      { name: 'ref', type: 'string', required: true, description: 'A reference such as Genesis 1:1 or בראשית א:א.' },
+      { name: 'ref', type: 'string', required: true, description: 'A pasuk, a range inside one chapter or a whole chapter: Genesis 1:1, Genesis 1:1-5, Psalms 23 or בראשית א:א. At most 90 verses.' },
     ],
-    run: ({ store, params, now }) => engines.exploreVerse(store, { ref: params.ref }, { now }),
+    run: ({ store, params, now }) => engines.exploreRef(store, { ref: params.ref }, { now }),
   },
   {
     path: '/v1/baal-haturim',

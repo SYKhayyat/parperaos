@@ -89,7 +89,7 @@ Default is always standard. Others run only when asked for, and the answer names
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
-Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
+Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, passage 1..90 verses (every chapter but Psalm 119 fits).
 
 ## 8. MCP tools
 | Tool | For |
@@ -102,7 +102,7 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |
 | find_letter_skips | dilugim, always with the number expected by pure chance |
-| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it |
+| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it. A range or whole perek (at most 90 pesukim, one chapter): each pasuk with value and English, and the total |
 | match_daf_yomi | a name, word or number on today's daf (or any daf or date); with no name, the daf's best matches with the parsha |
 | gematria_today | Hebrew date, parsha, daf, the year's gematria, and one find for the day; a name makes it personal |
 | solve_gematria_equation | "משה + ? = תורה", "2 * חי + ? = ישראל": finds the words that fill the gap |

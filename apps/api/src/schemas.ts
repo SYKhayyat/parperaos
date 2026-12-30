@@ -283,6 +283,28 @@ export const COMPONENT_SCHEMAS = {
       note: { type: 'string' },
     },
   },
+  VerseOrPassage: { oneOf: [ref('ExploreVerse'), ref('ExplorePassage')] },
+  ExplorePassage: {
+    type: 'object',
+    required: ['source', 'verses', 'verseCount', 'value', 'letterCount', 'wordCount'],
+    properties: {
+      source: ref('Source'),
+      verses: arrayOf({
+        type: 'object',
+        required: ['source', 'text', 'value'],
+        properties: {
+          source: ref('Source'),
+          text: { type: 'string' },
+          value: { type: 'integer' },
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      verseCount: { type: 'integer' },
+      value: { type: 'integer', description: 'The total of all the verse values.' },
+      letterCount: { type: 'integer' },
+      wordCount: { type: 'integer' },
+    },
+  },
   ExploreVerse: {
     type: 'object',
     required: ['source', 'parsha', 'text', 'textMarked', 'value', 'letterCount', 'wordCount', 'words', 'sameValue', 'rarity', 'baalHaturim'],

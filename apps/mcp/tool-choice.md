@@ -1,4 +1,4 @@
-# Tool choice: 40 sample questions
+# Tool choice: 42 sample questions
 
 Each question and the tool it should reach. No two tools should look right for the same question.
 
@@ -44,3 +44,5 @@ Each question and the tool it should reach. No two tools should look right for t
 | 38 | What is on Temurah 4? | match_daf_yomi |
 | 39 | What is today in gematria? | gematria_today |
 | 40 | What does the Baal HaTurim say on Genesis 1:1? | search_baal_haturim |
+| 41 | Add up the pesukim of Psalms 23. | explore_verse |
+| 42 | Show Genesis 1:1-5 with each pasuk's value and the total. | explore_verse |

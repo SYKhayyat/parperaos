@@ -110,7 +110,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
 | `/v1/acrostic?letters=` | roshei teivos, or sofei teivos with `end=last` |
 | `/v1/skips?word=&book=` | letter skips. Optional: `max_skip` |
-| `/v1/verse?ref=` | one pasuk in depth |
+| `/v1/verse?ref=` | one pasuk in depth; or a range (`Genesis 1:1-5`) or a whole chapter (`Psalms 23`): each pasuk with its value and English, and the total. At most 90 verses, inside one chapter |
 | `/v1/daf?q=` | today's daf, or the daf of a `date` or a `ref` |
 | `/v1/today` | Hebrew date, parsha, daf and a find. Optional: `q`, `date`, `tz`, `il` |
 | `/v1/baal-haturim` | by `ref` or `q` |
@@ -133,7 +133,7 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 | `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
 | `find_acrostic` | Roshei and sofei teivos, such as אלול in אני לדודי ודודי לי |
 | `find_letter_skips` | Letter skips in one book, with the number to expect from chance alone |
-| `explore_verse` | One pasuk: its value word by word, its matches, and the Kitzur Baal HaTurim on it |
+| `explore_verse` | One pasuk: its value word by word, its matches, and the Kitzur Baal HaTurim on it. Or a range or perek (up to 90 pesukim) with each value and the total |
 | `match_daf_yomi` | A name, word or number on today's daf, or any daf |
 | `gematria_today` | The Hebrew date, parsha, daf and year, with one find for the day |
 | `search_baal_haturim` | What the Kitzur Baal HaTurim says, by pasuk, word or number |

@@ -110,6 +110,12 @@ test('a wrong English text is caught', async () => {
   assert.ok(fails.some((r) => r.name === 'mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew'), describe(results));
 });
 
+test('a wrong passage total is caught', async () => {
+  const results = await check({ wrongTotal: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('passage: a range')), describe(results));
+});
+
 test('a route answering 200 without a key is caught', async () => {
   const results = await check({ authBypass: true });
   const fails = failed(results);

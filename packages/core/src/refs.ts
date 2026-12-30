@@ -121,6 +121,33 @@ export function parseRef(s: string): Ref {
   return { book: matched.book.slug, chapter, verse };
 }
 
+export interface PassageRef {
+  book: string;
+  chapter: number;
+  from: number | null;
+  to: number | null;
+}
+
+const PASSAGE_HINT = 'Try a range like Genesis 1:1-5 or a whole chapter like Psalms 23.';
+
+export function parsePassage(s: string): PassageRef | null {
+  const matched = matchBook(s);
+  if (!matched || /\d\.\d/.test(s)) return null;
+  const rest = matched.rest.replace(/[\u05F3\u05F4'"]/g, '');
+  const book = matched.book.slug;
+  const range = /^([^\s:,]+)\s*[:,\s]\s*([^\s:,]+?)\s*[-\u2013\u2014\u05BE]\s*(.+)$/.exec(rest);
+  if (range) {
+    const [chapter, from, to] = [range[1], range[2], range[3]].map(parsePart);
+    if (!chapter || !from || !to) {
+      throw new InputError('bad_reference', `Cannot read the range in reference: ${s}. A range stays inside one chapter.`, PASSAGE_HINT);
+    }
+    if (to < from) throw new InputError('bad_reference', `The range runs backwards in reference: ${s}`, PASSAGE_HINT);
+    return { book, chapter, from, to };
+  }
+  const chapter = parsePart(rest);
+  return chapter ? { book, chapter, from: null, to: null } : null;
+}
+
 export function formatRef(book: string, chapter: number, verse: number): { en: string; he: string } {
   const found = BOOKS.find((b) => b.slug === book);
   if (!found) throw new InputError('bad_reference', `Unknown book: ${book}`, 'Send a book slug like genesis.');

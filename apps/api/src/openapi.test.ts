@@ -110,7 +110,7 @@ describe('the OpenAPI document', () => {
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',
       '/v1/skips': 'Skips',
-      '/v1/verse': 'ExploreVerse',
+      '/v1/verse': 'VerseOrPassage',
       '/v1/baal-haturim': 'BaalHaturim',
       '/v1/daf': 'Daf',
       '/v1/today': 'Today',

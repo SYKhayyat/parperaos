@@ -287,6 +287,39 @@ function renderLookup(lookup, breakdown) {
     }
     result.hidden = false;
 }
+export function passageLine(p) {
+    return `סך הכול ${formatNumber(p.value)} · ${formatNumber(p.verseCount)} פסוקים`;
+}
+function renderExplored(explored) {
+    const result = byId('passage-result');
+    result.replaceChildren();
+    const source = node('p', { class: 'result-head' });
+    source.append(node('bdi', { lang: 'he', dir: 'rtl' }, explored.source.he), document.createTextNode(' · '), node('bdi', { lang: 'en', dir: 'ltr' }, explored.source.en));
+    result.append(source);
+    const list = node('ol', { class: 'matches' });
+    if ('verses' in explored) {
+        result.append(node('p', { class: 'result-head' }, passageLine(explored)));
+        for (const verse of explored.verses)
+            list.append(renderPasuk(verse.text, verse.english, verse.value, verse.source.he));
+    }
+    else {
+        list.append(renderPasuk(explored.text, explored.english, explored.value, explored.source.he));
+        for (const match of explored.sameValue)
+            list.append(renderMatch(match));
+    }
+    result.append(list);
+    result.hidden = false;
+}
+function renderPasuk(text, english, value, where) {
+    const item = node('li', { class: 'match' });
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, text));
+    if (english)
+        item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, english));
+    const meta = node('p', { class: 'match-meta' });
+    meta.append(node('bdi', { dir: 'ltr', class: 'match-value' }, formatNumber(value)), document.createTextNode(' · '), node('bdi', { dir: 'rtl', lang: 'he' }, where));
+    item.append(meta);
+    return item;
+}
 function renderToday(today) {
     const dl = byId('today-result');
     dl.replaceChildren();
@@ -396,6 +429,35 @@ function boot() {
         renderLookup(lookup, breakdown);
         renderCard(cardFromLookup(lookup, q));
     }
+    async function runPassage(raw) {
+        const ref = raw.trim();
+        const passageStatus = byId('passage-status');
+        byId('passage-result').hidden = true;
+        if (ref === '') {
+            passageStatus.textContent = 'הזינו פסוק או פרק.';
+            return;
+        }
+        if (!key) {
+            passageStatus.textContent = NO_KEY_LINE;
+            return;
+        }
+        const button = byId('passage-submit');
+        button.disabled = true;
+        passageStatus.textContent = 'מחשב…';
+        const response = await requestJson('/v1/verse', { ref }, key);
+        button.disabled = false;
+        if (!response.ok) {
+            renderProblem(passageStatus, response.problem, () => void runPassage(ref));
+            return;
+        }
+        passageStatus.textContent = '';
+        renderExplored(response.data);
+    }
+    byId('passage-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runPassage(byId('ref').value);
+    });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();

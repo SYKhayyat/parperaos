@@ -12,6 +12,7 @@ import {
   formatNumber,
   lookupUrl,
   noteAttrs,
+  passageLine,
   problemFromNetwork,
   problemFromResponse,
   readStoredKey,
@@ -438,5 +439,14 @@ describe('page source', () => {
     expect(js).not.toContain('המוצא של היום');
     expect(js).toContain('המציאה של היום');
     expect(js).toContain('match-english');
+  });
+});
+
+describe('passage summary', () => {
+  it('states the total and the number of pesukim', () => {
+    const source = { book: 'psalms', chapter: 23, verse: 1, en: 'Psalms 23', he: 'תהילים כג' } as const;
+    const line = passageLine({ source, verses: [], verseCount: 6, value: 100, letterCount: 0, wordCount: 0 });
+    expect(line).toContain(formatNumber(100));
+    expect(line).toContain('6');
   });
 });

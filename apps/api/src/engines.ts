@@ -9,7 +9,7 @@ export {
   simcha,
   acrostic,
   skips,
-  exploreVerse,
+  exploreRef,
   baalHaturim,
   daf,
   today,

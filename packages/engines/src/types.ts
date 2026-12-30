@@ -107,6 +107,22 @@ export interface Skips {
   note: string;
 }
 
+export interface PassageVerse {
+  source: Match['source'];
+  text: string;
+  value: number;
+  english?: string;
+}
+
+export interface ExplorePassage {
+  source: Match['source'];
+  verses: PassageVerse[];
+  verseCount: number;
+  value: number;
+  letterCount: number;
+  wordCount: number;
+}
+
 export interface ExploreVerse {
   source: Match['source'];
   parsha: string | null;
