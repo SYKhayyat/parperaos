@@ -5,6 +5,7 @@ export { breakdown, type BreakdownInput } from './breakdown';
 export { check, type CheckInput } from './check';
 export { solve, type SolveInput } from './solve';
 export { connect, type ConnectInput } from './connect';
+export { combine, type CombineInput } from './combine';
 export { namePasuk, type NamePasukInput } from './namePasuk';
 export { simcha, type SimchaInput } from './simcha';
 export { acrostic, type AcrosticInput } from './acrostic';

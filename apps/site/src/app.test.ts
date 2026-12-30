@@ -5,6 +5,7 @@ import {
   KEY_STORAGE,
   breakdownUrl,
   buildUrl,
+  combineParams,
   cardFromLookup,
   drawCard,
   formatLetterPairs,
@@ -383,6 +384,16 @@ describe('stored key', () => {
     writeStoredKey(storage, '');
     expect(readStoredKey(storage)).toBe('');
     expect(storage.data.has(KEY_STORAGE)).toBe(false);
+  });
+});
+
+describe('combine form', () => {
+  it('sends the trimmed fields and drops the empty ones', () => {
+    const url = buildUrl('/v1/combine', combineParams(' משה, אהרן ', ' בשלח ', '', ''));
+    const sent = new URL(url).searchParams;
+    expect(sent.get('names')).toBe('משה, אהרן');
+    expect(sent.get('parsha')).toBe('בשלח');
+    expect([...sent.keys()]).toEqual(['names', 'parsha']);
   });
 });
 

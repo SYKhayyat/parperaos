@@ -23,6 +23,7 @@ const CONTRACT_PARAMS: Record<string, string[]> = {
   '/v1/check': ['claim'],
   '/v1/solve': ['equation', 'limit'],
   '/v1/connect': ['names'],
+  '/v1/combine': ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all'],
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],
@@ -106,6 +107,7 @@ describe('tools/list', () => {
     expect(names).toEqual(
       [
         'check_gematria_claim',
+        'combine_names',
         'connect_names',
         'explore_verse',
         'find_acrostic',
@@ -156,6 +158,8 @@ describe('tools/list', () => {
       ['gematria_lookup', 'parsha'],
       ['simcha_vort', 'parsha'],
       ['find_letter_skips', 'book'],
+      ['combine_names', 'book'],
+      ['combine_names', 'parsha'],
     ];
     for (const [toolName, field] of fields) {
       const tool = tools.find((t) => t.name === toolName);
@@ -182,7 +186,7 @@ describe('tools/list', () => {
         expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
       }
     }
-    expect(seen).toBe(12);
+    expect(seen).toBe(13);
   });
 
   it('gematria_lookup takes the core method ids as an enum and says to leave method out unless asked', async () => {
@@ -201,6 +205,7 @@ describe('tools/list', () => {
       'gematria_lookup',
       'solve_gematria_equation',
       'connect_names',
+      'combine_names',
       'name_pasuk',
       'simcha_vort',
       'find_acrostic',

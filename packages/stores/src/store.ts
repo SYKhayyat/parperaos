@@ -14,6 +14,7 @@ import {
   acrosticQuery,
   baalHaturimQuery,
   bookLettersQuery,
+  bookQuery,
   chapterQuery,
   dafQuery,
   ENGLISH_CHUNK,
@@ -190,6 +191,10 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
 
     async versesInParsha(slug: string): Promise<VerseRow[]> {
       return (await rows(parshaQuery(slug))).map(toVerse);
+    },
+
+    async versesInBook(book: string): Promise<VerseRow[]> {
+      return (await rows(bookQuery(book))).map(toVerse);
     },
 
     async chapter(book: string, chapter: number): Promise<VerseRow[]> {

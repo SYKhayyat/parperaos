@@ -264,6 +264,33 @@ const VALIDATORS = {
     });
     needStrArr(body.notes, `${p}.notes`, e);
   },
+  combine(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
+    else body.names.forEach((n, i) => {
+      needStr(n.text, `${p}.names[${i}].text`, e);
+      needNum(n.value, `${p}.names[${i}].value`, e);
+    });
+    if (needObj(body.place, `${p}.place`, e)) {
+      needStr(body.place.kind, `${p}.place.kind`, e);
+      needStr(body.place.en, `${p}.place.en`, e);
+    }
+    needBool(body.useAll, `${p}.useAll`, e);
+    needNum(body.totalFound, `${p}.totalFound`, e);
+    if (!Array.isArray(body.results)) e.push(`${p}.results: expected array`);
+    else body.results.forEach((r, i) => {
+      const q = `${p}.results[${i}]`;
+      if (!needObj(r, q, e)) return;
+      for (const k of ['expression', 'arithmetic', 'text', 'kind', 'pasuk']) needStr(r[k], `${q}.${k}`, e);
+      needNum(r.value, `${q}.value`, e);
+      needNum(r.words, `${q}.words`, e);
+      needBool(r.isUnit, `${q}.isUnit`, e);
+      vSource(r.source, `${q}.source`, e);
+      needEnglish(r.english, `${q}.english`, e);
+    });
+    needBool(body.cut, `${p}.cut`, e);
+    needStrArr(body.notes, `${p}.notes`, e);
+  },
   namePasuk(body, p, e) { vNamePasuk(body, p, e); },
   simcha(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -619,6 +646,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     check: `/v1/check?claim=${enc('משיח = נחש')}`,
     solve: `/v1/solve?equation=${enc('משה + ? = תורה')}`,
     connect: `/v1/connect?names=${enc('אברהם,שרה')}`,
+    combine: `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`,
     'name-pasuk': `/v1/name-pasuk?name=${enc('משה')}`,
     simcha: `/v1/simcha?names=${enc('משה')}&date=2026-12-24`,
     acrostic: `/v1/acrostic?letters=${enc('אלול')}&end=first`,
@@ -719,6 +747,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
     { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit'] },
     { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
+    { name: 'combine', path: '/v1/combine', base: { names: 'אברהם,שרה', parsha: 'bereshit' }, params: ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all'] },
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
     { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
     { name: 'acrostic', path: '/v1/acrostic', base: { letters: 'אלול' }, params: ['letters', 'end'] },
@@ -887,6 +916,28 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     }
   }
   aggregate('contract: connect sum and match values agree with our own', connectFails, 'sum = Σ name values, every sumMatch recomputes to sum');
+
+  const combineFails = [];
+  {
+    const path = `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      combineFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const results = Array.isArray(res.json.results) ? res.json.results : [];
+      if (results.length === 0) combineFails.push({ sent: `GET ${path}`, came: 'no results' });
+      for (const n of res.json.names ?? []) {
+        if (n.value !== gematria(n.text)) combineFails.push({ sent: `GET ${path} name ${n.text}`, came: `value ${n.value}, recomputed ${gematria(n.text)}` });
+      }
+      for (const r of results) {
+        const own = /^[\d+\-*/() ]+$/.test(r.arithmetic ?? '') ? Function(`return (${r.arithmetic});`)() : NaN;
+        if (own !== r.value) combineFails.push({ sent: `GET ${path} "${r.arithmetic}"`, came: `value ${r.value}, own sum ${own}` });
+        if (gematria(r.text) !== r.value) combineFails.push({ sent: `GET ${path} match "${r.text}"`, came: `value ${r.value}, recomputed ${gematria(r.text)}` });
+      }
+    }
+  }
+  aggregate('contract: combine arithmetic and matching text agree with our own', combineFails, 'every result has arithmetic === value === gematria(text)');
+  await shapeCheck('contract: /v1/combine shape', `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`, 'combine');
 
   if (namePasuk) {
     const errs = [];
@@ -1092,6 +1143,18 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     aggregate('english: connect matches carry the English of the pasuk they stand in', failures, 'every match carries its pasuk English');
   }
 
+  {
+    const failures = [];
+    const path = `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      (res.json.results ?? []).forEach((m, i) => checkMatchEnglish(m, `results[${i}]`, `GET ${path}`, failures));
+    }
+    aggregate('english: combine results carry the English of their pasuk', failures, 'every result carries its pasuk English');
+  }
+
   const crossCheckVerse = async (ref, english, failures, sent) => {
     const path = `/v1/verse?ref=${enc(ref)}`;
     const res = await get(path);
@@ -1260,11 +1323,11 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const { res, rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
     const tools = rpc?.result?.tools;
     if (res.status !== 200 || !Array.isArray(tools)) {
-      fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
+      fail('mcp: tools/list returns 14 described tools', 'POST /mcp tools/list', '14 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
     } else {
       toolNames = tools.map((t) => t.name);
       const errs = [];
-      if (tools.length !== 13) errs.push(`got ${tools.length} tools`);
+      if (tools.length !== 14) errs.push(`got ${tools.length} tools`);
       if (new Set(toolNames).size !== toolNames.length) errs.push('duplicate tool names');
       for (const t of tools) {
         if (!isStr(t.description) || t.description.length <= 100) errs.push(`${t.name}: description length ${t.description?.length ?? 0}`);
@@ -1276,13 +1339,14 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
           }
         }
       }
-      if (errs.length) fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
-      else ok('mcp: tools/list returns 13 described tools');
+      if (errs.length) fail('mcp: tools/list returns 14 described tools', 'POST /mcp tools/list', '14 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
+      else ok('mcp: tools/list returns 14 described tools');
 
       const englishTools = [
         'gematria_lookup',
         'solve_gematria_equation',
         'connect_names',
+        'combine_names',
         'name_pasuk',
         'simcha_vort',
         'find_acrostic',
@@ -1310,6 +1374,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     check_gematria_claim: { claim: 'משיח = נחש' },
     solve_gematria_equation: { equation: 'משה + ? = תורה' },
     connect_names: { names: 'אברהם,שרה' },
+    combine_names: { names: 'אברהם,שרה', parsha: 'bereshit' },
     name_pasuk: { name: 'משה' },
     simcha_vort: { names: 'משה', date: '2026-12-24' },
     find_acrostic: { letters: 'אלול', end: 'first' },
@@ -1325,6 +1390,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     check_gematria_claim: { claim: 'hello world' },
     solve_gematria_equation: { equation: 'hello' },
     connect_names: { names: 'hello' },
+    combine_names: { names: 'hello', parsha: 'bereshit' },
     name_pasuk: { name: 'hello' },
     simcha_vort: { names: 'hello' },
     find_acrostic: { letters: 'abc' },

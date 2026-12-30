@@ -139,6 +139,21 @@ export const OPENAPI = {
         responses: { '200': jsonResponse('Shared values, sum matches and bridges between the names.', 'Connect'), ...COMMON_RESPONSES },
       },
     },
+    '/v1/combine': {
+      get: {
+        summary: 'Arithmetic on two to six names that equals a pasuk or phrase in a parsha, book or chapter.',
+        operationId: 'combine',
+        parameters: [
+          param('names', 'Two to six names, separated by commas or +.', { type: 'string' }, true),
+          param('parsha', 'Parsha name, slug or Hebrew name; send this or book.', { type: 'string' }),
+          param('book', 'Book name, alias or slug; send this or parsha.', { type: 'string' }),
+          param('chapter', 'One chapter of the book.', { type: 'integer', minimum: 1, maximum: 150 }),
+          param('limit', 'How many results to return, default 10.', { type: 'integer', minimum: 1, maximum: 100 }),
+          param('use_all', 'false to let some names go unused, default true.', { type: 'boolean' }),
+        ],
+        responses: { '200': jsonResponse('The expressions, simplest first, with the text each one equals. Exactly one of parsha or book is required.', 'Combine'), ...COMMON_RESPONSES },
+      },
+    },
     '/v1/name-pasuk': {
       get: {
         summary: 'Pesukim that begin and end with the letters of a name.',

@@ -8,6 +8,7 @@ export const ROUTE_PARAMS = {
   '/v1/check': ['claim'],
   '/v1/solve': ['equation', 'limit'],
   '/v1/connect': ['names'],
+  '/v1/combine': ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all'],
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],

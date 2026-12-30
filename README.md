@@ -106,6 +106,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/check?claim=` | is `משיח = נחש` true? |
 | `/v1/solve?equation=` | `משה + ? = תורה` |
 | `/v1/connect?names=` | what links two to five names |
+| `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `limit` (default 10), `use_all` |
 | `/v1/name-pasuk?name=` | pesukim for a name |
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
 | `/v1/acrostic?letters=` | roshei teivos, or sofei teivos with `end=last` |
@@ -129,6 +130,7 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 | `check_gematria_claim` | Whether a gematria is right; if not, by how much it is off or which method makes it work; and how rare it is |
 | `solve_gematria_equation` | The Tanach phrases that fill the `?` in an equation |
 | `connect_names` | What links two to five names: shared values, phrases worth their sum, words that bridge the gap |
+| `combine_names` | Sums, differences, products and exact quotients of two to six names that equal a pasuk or phrase in a parsha, book or chapter |
 | `name_pasuk` | Pesukim that begin and end with the letters of a name, as said after Shemoneh Esrei |
 | `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
 | `find_acrostic` | Roshei and sofei teivos, such as אלול in אני לדודי ודודי לי |
@@ -148,6 +150,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Rarity.** Nearly any two words can be matched somehow. Each answer says how common the value is, and a claim says how many methods were tried, so an ordinary match is not dressed up as a wonder. Letter skips come with the number chance would give.
 - **Eleven methods**: standard, gadol, katan, siduri, kolel, im ha-osiyos, milui, atbash, albam, boneh and perati. Standard is the default, and an answer in any other method names it.
 - **Names and simchos** (`connect_names`, `name_pasuk`, `simcha_vort`). This is what people want gematria for: a wedding, a bar mitzvah, a bris.
+- **Combining names** (`combine_names`). Give the names and a place, and the arithmetic is chosen for you. Each name is used once (`use_all=false` allows leaving some out); every step must be a positive whole number. The search builds every value reachable from each subset of the names, keeping the simplest expression, and looks those values up among the pesukim and phrases of up to five words in the place. Results put plain addition first, then fewest `×` and `÷`. With this much freedom almost anything can be matched, and the answer says so. Intermediate values above 1,000,000 are not followed, and the answer marks `cut` if the work budget runs out. D1 reads one row per pasuk in the place (about 150 for a parsha, 2,500 for all of Tehillim) plus one per English pasuk returned.
 - **Daf yomi, parsha and today** (`match_daf_yomi`, `gematria_today`). There is something new every day, and it ties to what people are learning.
 - **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.

@@ -106,6 +106,7 @@ describe('the OpenAPI document', () => {
       '/v1/check': 'Check',
       '/v1/solve': 'Solve',
       '/v1/connect': 'Connect',
+      '/v1/combine': 'Combine',
       '/v1/name-pasuk': 'NamePasuk',
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',

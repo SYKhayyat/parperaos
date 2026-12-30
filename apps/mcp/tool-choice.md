@@ -1,4 +1,4 @@
-# Tool choice: 40 sample questions
+# Tool choice: 43 sample questions
 
 Each question and the tool it should reach. No two tools should look right for the same question.
 
@@ -44,3 +44,6 @@ Each question and the tool it should reach. No two tools should look right for t
 | 38 | What is on Temurah 4? | match_daf_yomi |
 | 39 | What is today in gematria? | gematria_today |
 | 40 | What does the Baal HaTurim say on Genesis 1:1? | search_baal_haturim |
+| 41 | Can משה, אהרן and מרים be added or multiplied into something in Beshalach? | combine_names |
+| 42 | Find any way to get from our three names to a pasuk in Tehillim 23. | combine_names |
+| 43 | Use math on חיים, שרה and לאה to reach a phrase in this parsha. | combine_names |

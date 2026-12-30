@@ -82,6 +82,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
+    /v1/combine?names=&parsha=|book=&chapter=&limit=&use_all=   2..6 names, arithmetic chosen for them; subset DP, max 500,000 pair operations, values <= 1,000,000
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
@@ -98,6 +99,7 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 | gematria_breakdown | the arithmetic, letter by letter, in every method |
 | check_gematria_claim | is this vort's gematria right? If not: which method, or how far off. And how rare is it? |
 | connect_names | links two or more names: shared values, phrases equal to the sum, the Tanach word that bridges the gap |
+| combine_names | arithmetic on 2..6 names that equals a pasuk or phrase in a parsha, book or chapter, simplest first |
 | name_pasuk | pesukim that begin and end with the letters of a name (said at the end of Shemoneh Esrei) |
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |

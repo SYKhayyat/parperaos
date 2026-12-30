@@ -6,6 +6,7 @@ import type {
   BaalHaturim,
   Breakdown,
   Check,
+  Combine,
   Connect,
   Daf,
   ExploreVerse,
@@ -24,6 +25,7 @@ import {
   renderBaalHaturim,
   renderBreakdown,
   renderCheck,
+  renderCombine,
   renderConnect,
   renderDaf,
   renderExploreVerse,
@@ -132,6 +134,22 @@ const connectInput = {
 };
 type ConnectArgs = z.infer<z.ZodObject<typeof connectInput>>;
 
+const combineInput = {
+  names: z.string().describe(`Two to six Hebrew names or phrases, comma or + separated, e.g. משה, אהרן, מרים. ${HEBREW_ONLY}`),
+  parsha: z
+    .string()
+    .optional()
+    .describe('Parsha to search, instead of book: English name, common spelling, slug or a Hebrew name in Hebrew letters (Beshalach, beshalach, בשלח), e.g. beshalach or בשלח'),
+  book: z
+    .string()
+    .optional()
+    .describe('Book to search, instead of parsha: English name, common spelling, slug or a Hebrew name in Hebrew letters (Psalms, Tehillim, psalms, תהלים), e.g. Psalms or תהלים'),
+  chapter: z.number().int().min(1).max(150).optional().describe('Only this chapter of the book, e.g. 23'),
+  limit: z.number().int().min(1).max(100).optional().describe('How many results to return, 1 to 100, e.g. 5 (default 10)'),
+  use_all: z.boolean().optional().describe('False lets some names go unused, e.g. false (default true: each name exactly once)'),
+};
+type CombineArgs = z.infer<z.ZodObject<typeof combineInput>>;
+
 const namePasukInput = {
   name: z.string().describe(`A Hebrew name, e.g. שרה. ${HEBREW_ONLY}`),
 };
@@ -203,7 +221,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation; to combine several names use combine_names.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -257,7 +275,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Fill the gap in a gematria equation',
       description:
-        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
+        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown; to have operations chosen for names use combine_names.',
       inputSchema: solveInput,
       outputSchema: out.solveOutput,
       annotations: readOnly,
@@ -275,7 +293,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'What links two or more names',
       description:
-        'Links two to five Hebrew names: each name\'s value, their sum, whether two share a value, the Tanach phrases worth the sum, and for each neighbouring pair what in Tanach equals the gap between them, with the methods in which the names meet. Every match and bridge phrase comes with the English of the whole pasuk it stands in (JPS 1917). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 Hebrew names in names, separated by commas or +. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort.',
+        'Links two to five Hebrew names: each name\'s value, their sum, whether two share a value, the Tanach phrases worth the sum, and for each neighbouring pair what in Tanach equals the gap between them, with the methods in which the names meet. Every match and bridge phrase comes with the English of the whole pasuk it stands in (JPS 1917). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 Hebrew names in names, separated by commas or +. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort; for arithmetic use combine_names.',
       inputSchema: connectInput,
       outputSchema: out.connectOutput,
       annotations: readOnly,
@@ -284,6 +302,24 @@ export function registerTools(server: McpServer, api: ApiClient): void {
       run(
         () => api.get('/v1/connect', { names: args.names }) as Promise<Connect>,
         renderConnect,
+      ),
+  );
+
+  addTool<CombineArgs>(
+    server,
+    'combine_names',
+    {
+      title: 'Arithmetic on names that equals a pasuk',
+      description:
+        'Finds arithmetic on 2 to 6 Hebrew names (+ − × ÷, exact only, parentheses), each name used once, that equals a pasuk, phrase or word in one parsha, book or chapter. It returns each expression with names and numbers, the value, the matching text, source, pasuk and English (JPS 1917), the total found and notes. So much freedom matches almost anything, so results are few, simplest first. Use it for "Can משה, אהרן and מרים make something in Beshalach?". Put names in names, and give parsha, or book with optional chapter. For the plain sum and gaps use connect_names; to fill a gap in your own equation use solve_gematria_equation; for one number use gematria_lookup.',
+      inputSchema: combineInput,
+      outputSchema: out.combineOutput,
+      annotations: readOnly,
+    },
+    async (args) =>
+      run(
+        () => api.get('/v1/combine', { ...args } as Query) as Promise<Combine>,
+        renderCombine,
       ),
   );
 

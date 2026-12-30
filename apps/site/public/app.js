@@ -13,6 +13,9 @@ export function buildUrl(path, params = {}) {
 export const lookupUrl = (q) => buildUrl('/v1/lookup', { q });
 export const breakdownUrl = (q) => buildUrl('/v1/breakdown', { q });
 export const todayUrl = () => buildUrl('/v1/today');
+export function combineParams(names, parsha, book, chapter) {
+    return { names: names.trim(), parsha: parsha.trim(), book: book.trim(), chapter: chapter.trim() };
+}
 function errorBody(body) {
     if (typeof body !== 'object' || body === null)
         return null;
@@ -287,6 +290,29 @@ function renderLookup(lookup, breakdown) {
     }
     result.hidden = false;
 }
+function renderCombine(data) {
+    const box = byId('combine-result');
+    box.replaceChildren();
+    const list = node('ol', { class: 'matches' });
+    for (const found of data.results) {
+        const item = node('li', { class: 'match' });
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.expression));
+        item.append(node('p', { class: 'match-meta', dir: 'ltr' }, `${found.arithmetic} = ${formatNumber(found.value)}`));
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.text));
+        if (found.english)
+            item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, found.english));
+        const meta = node('p', { class: 'match-meta' });
+        meta.append(node('bdi', { dir: 'rtl', lang: 'he' }, found.source.he), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en));
+        item.append(meta);
+        list.append(item);
+    }
+    box.append(list);
+    for (const note of data.notes) {
+        const attrs = noteAttrs(note);
+        box.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
+    box.hidden = false;
+}
 function renderToday(today) {
     const dl = byId('today-result');
     dl.replaceChildren();
@@ -396,6 +422,30 @@ function boot() {
         renderLookup(lookup, breakdown);
         renderCard(cardFromLookup(lookup, q));
     }
+    async function runCombine() {
+        const status = byId('combine-status');
+        const box = byId('combine-result');
+        const value = (id) => byId(id).value;
+        const params = combineParams(value('combine-names'), value('combine-parsha'), value('combine-book'), value('combine-chapter'));
+        box.hidden = true;
+        if (!key) {
+            status.textContent = NO_KEY_LINE;
+            return;
+        }
+        status.textContent = 'מחשב…';
+        const response = await requestJson('/v1/combine', params, key);
+        if (!response.ok) {
+            renderProblem(status, response.problem, () => void runCombine());
+            return;
+        }
+        status.textContent = response.data.results.length === 0 ? 'אין תוצאות להצגה.' : '';
+        renderCombine(response.data);
+    }
+    byId('combine-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runCombine();
+    });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();

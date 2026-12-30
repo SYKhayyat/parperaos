@@ -1,4 +1,4 @@
-import type { ApiError, Breakdown, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
+import type { ApiError, Breakdown, Combine, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
@@ -16,6 +16,10 @@ export function buildUrl(path: string, params: Record<string, string | number | 
 export const lookupUrl = (q: string): string => buildUrl('/v1/lookup', { q });
 export const breakdownUrl = (q: string): string => buildUrl('/v1/breakdown', { q });
 export const todayUrl = (): string => buildUrl('/v1/today');
+
+export function combineParams(names: string, parsha: string, book: string, chapter: string): Record<string, string> {
+  return { names: names.trim(), parsha: parsha.trim(), book: book.trim(), chapter: chapter.trim() };
+}
 
 export interface Problem {
   code: string;
@@ -364,6 +368,33 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null): void {
   result.hidden = false;
 }
 
+function renderCombine(data: Combine): void {
+  const box = byId('combine-result');
+  box.replaceChildren();
+  const list = node('ol', { class: 'matches' });
+  for (const found of data.results) {
+    const item = node('li', { class: 'match' });
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.expression));
+    item.append(node('p', { class: 'match-meta', dir: 'ltr' }, `${found.arithmetic} = ${formatNumber(found.value)}`));
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.text));
+    if (found.english) item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, found.english));
+    const meta = node('p', { class: 'match-meta' });
+    meta.append(
+      node('bdi', { dir: 'rtl', lang: 'he' }, found.source.he),
+      document.createTextNode(' · '),
+      node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en),
+    );
+    item.append(meta);
+    list.append(item);
+  }
+  box.append(list);
+  for (const note of data.notes) {
+    const attrs = noteAttrs(note);
+    box.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+  }
+  box.hidden = false;
+}
+
 function renderToday(today: Today): void {
   const dl = byId<HTMLDListElement>('today-result');
   dl.replaceChildren();
@@ -485,6 +516,32 @@ function boot(): void {
     renderLookup(lookup, breakdown);
     renderCard(cardFromLookup(lookup, q));
   }
+
+  async function runCombine(): Promise<void> {
+    const status = byId('combine-status');
+    const box = byId('combine-result');
+    const value = (id: string): string => byId<HTMLInputElement>(id).value;
+    const params = combineParams(value('combine-names'), value('combine-parsha'), value('combine-book'), value('combine-chapter'));
+    box.hidden = true;
+    if (!key) {
+      status.textContent = NO_KEY_LINE;
+      return;
+    }
+    status.textContent = 'מחשב…';
+    const response = await requestJson<Combine>('/v1/combine', params, key);
+    if (!response.ok) {
+      renderProblem(status, response.problem, () => void runCombine());
+      return;
+    }
+    status.textContent = response.data.results.length === 0 ? 'אין תוצאות להצגה.' : '';
+    renderCombine(response.data);
+  }
+
+  byId<HTMLFormElement>('combine-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    rememberKey();
+    void runCombine();
+  });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();

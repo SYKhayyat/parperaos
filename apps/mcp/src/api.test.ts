@@ -51,6 +51,7 @@ describe('ApiClient urls', () => {
       '/v1/baal-haturim',
       '/v1/breakdown',
       '/v1/check',
+      '/v1/combine',
       '/v1/connect',
       '/v1/daf',
       '/v1/lookup',
