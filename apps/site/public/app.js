@@ -276,8 +276,7 @@ function renderProblem(target, problem, retry) {
 function renderLookup(lookup, breakdown, onSpelling) {
     const result = byId('lookup-result');
     result.replaceChildren();
-    const lookupAssumed = lookup.assumed;
-    for (const assumed of assumedView(lookupAssumed)) {
+    for (const assumed of assumedView(lookup.assumed)) {
         result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
         if (assumed.others.length > 0) {
             const others = node('p', { class: 'assumed-others' });

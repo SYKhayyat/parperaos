@@ -370,8 +370,7 @@ function renderProblem(target: HTMLElement, problem: Problem, retry?: () => void
 function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (hebrew: string) => void): void {
   const result = byId('lookup-result');
   result.replaceChildren();
-  const lookupAssumed = (lookup as { assumed?: readonly AssumedItem[] }).assumed;
-  for (const assumed of assumedView(lookupAssumed)) {
+  for (const assumed of assumedView(lookup.assumed)) {
     result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
     if (assumed.others.length > 0) {
       const others = node('p', { class: 'assumed-others' });

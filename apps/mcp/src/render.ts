@@ -25,10 +25,6 @@ export interface AssumedItem {
   others: { hebrew: string; value: number }[];
 }
 
-function assumedOf(value: object): readonly AssumedItem[] | undefined {
-  return (value as { assumed?: readonly AssumedItem[] }).assumed;
-}
-
 // The assumed spelling and the other spellings go first, before the answer they shape.
 export function assumedLines(assumed?: readonly AssumedItem[]): string[] {
   if (!assumed || assumed.length === 0) return [];
@@ -124,7 +120,7 @@ function lookupCount(l: Lookup): string {
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(l)));
+  lines.push(...assumedLines(l.assumed));
   lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
   const filters = lookupFilters(l.filters);
   if (filters) lines.push(filters);
@@ -140,7 +136,7 @@ export function renderLookup(l: Lookup): string {
 
 export function renderBreakdown(b: Breakdown): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(b)));
+  lines.push(...assumedLines(b.assumed));
   lines.push(`${b.text} — ${count(b.letterCount, 'letter')}, ${count(b.wordCount, 'word')}`);
   lines.push(`Standard total: ${b.standard.total}`);
   lines.push(`Letters: ${b.standard.letters.map((l) => `${l.letter}(${l.value})`).join(' ')}`);
@@ -154,7 +150,7 @@ export function renderBreakdown(b: Breakdown): string {
 
 export function renderCheck(c: Check): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(c)));
+  lines.push(...assumedLines(c.assumed));
   lines.push(`Claim: ${c.claim}`);
   for (const side of c.sides) {
     const terms = side.terms
@@ -184,7 +180,7 @@ export function renderSolve(s: Solve): string {
 
 export function renderConnect(c: Connect): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(c)));
+  lines.push(...assumedLines(c.assumed));
   lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')}`);
   lines.push(`Sum: ${c.sum}${c.difference !== null ? ` · difference between the first two: ${c.difference}` : ''} · same value: ${c.sameValue ? 'yes' : 'no'}`);
   if (c.sharedByMethod.length) {
@@ -201,12 +197,12 @@ export function renderConnect(c: Connect): string {
 }
 
 export function renderNamePasuk(n: NamePasuk): string {
-  return [...assumedLines(assumedOf(n)), ...pesukimBlock([n])].join('\n');
+  return [...assumedLines(n.assumed), ...pesukimBlock([n])].join('\n');
 }
 
 export function renderAcrostic(a: Acrostic): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(a)));
+  lines.push(...assumedLines(a.assumed));
   lines.push(`${a.letters} — ${a.end === 'first' ? 'first' : 'last'} letters of each word`);
   if (a.verses.length === 0) {
     lines.push('No pesukim.');
@@ -264,7 +260,7 @@ export function renderBaalHaturim(b: BaalHaturim): string {
 
 export function renderDaf(d: Daf): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(d)));
+  lines.push(...assumedLines(d.assumed));
   const approx = d.daf.approximate ? ' (approximate)' : '';
   lines.push(`${d.daf.en} ${d.daf.daf}${approx} — ${d.daf.he}${d.date ? ` · ${d.date}` : ''}`);
   if (d.parsha) lines.push(`Parsha: ${d.parsha}`);
@@ -289,7 +285,7 @@ export function renderDaf(d: Daf): string {
 
 export function renderToday(t: Today): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(t)));
+  lines.push(...assumedLines(t.assumed));
   lines.push(`${t.date} (${t.timezone}) — ${t.hebrew.he}`);
   lines.push(`Year ${t.hebrew.year} = ${t.hebrew.yearValue}`);
   lines.push('Year matches:');
@@ -318,7 +314,7 @@ export function renderToday(t: Today): string {
 
 export function renderSimcha(s: Simcha): string {
   const lines: string[] = [];
-  lines.push(...assumedLines(assumedOf(s)));
+  lines.push(...assumedLines(s.assumed));
   lines.push(`Names: ${s.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · sum ${s.sum}`);
   if (s.date) lines.push(`Date: ${s.date}${s.hebrewDate ? ` — ${s.hebrewDate}` : ''}`);
   if (s.parsha) lines.push(`Parsha: ${s.parsha.en} (${s.parsha.he})`);

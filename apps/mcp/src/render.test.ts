@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { BaalHaturim, Breakdown, Daf, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
 import {
   matchLine,
-  type AssumedItem,
   renderAcrostic,
   renderBaalHaturim,
   renderBreakdown,
@@ -309,10 +308,6 @@ describe('English beside the Hebrew', () => {
   });
 });
 
-function withAssumed<T extends object>(value: T, assumed: AssumedItem[]): T & { assumed: AssumedItem[] } {
-  return { ...value, assumed };
-}
-
 describe('assumed English spelling goes first', () => {
   const moshe = {
     typed: 'Moshe',
@@ -330,34 +325,34 @@ describe('assumed English spelling goes first', () => {
   };
 
   it('prints the assumed spelling and the other spellings with values before the answer', () => {
-    const lines = renderLookup(withAssumed(lookupFixture, [moshe])).split('\n');
+    const lines = renderLookup({ ...lookupFixture, assumed: [moshe] }).split('\n');
     expect(lines[0]).toBe('Read "Moshe" as משה (345).');
     expect(lines[1]).toBe('Other spellings of "Moshe": מושה (351).');
     expect(lines[2]).toContain('345');
   });
 
   it('leaves out the other spellings line when there are none', () => {
-    const lines = renderNamePasuk(withAssumed(namePasukFixture, [sarah])).split('\n');
+    const lines = renderNamePasuk({ ...namePasukFixture, assumed: [sarah] }).split('\n');
     expect(lines[0]).toBe('Read "Sarah" as שרה (505).');
     expect(lines[1]).not.toContain('Other spelling');
   });
 
   it('says a transliteration is a guess to check', () => {
-    const text = renderBreakdown(withAssumed(breakdownFixture, [{ ...moshe, from: 'transliteration' as const }]));
+    const text = renderBreakdown({ ...breakdownFixture, assumed: [{ ...moshe, from: 'transliteration' as const }] });
     expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345) — guessed by transliteration, check it.');
   });
 
   it('starts every answer built from English input with the assumed line', () => {
     const answers = [
-      renderLookup(withAssumed(lookupFixture, [moshe])),
-      renderBreakdown(withAssumed(breakdownFixture, [moshe])),
-      renderCheck(withAssumed(checkFixture, [moshe])),
-      renderConnect(withAssumed(connectFixture, [moshe])),
-      renderNamePasuk(withAssumed(namePasukFixture, [moshe])),
-      renderAcrostic(withAssumed(acrosticFixture, [moshe])),
-      renderDaf(withAssumed(dafFixture, [moshe])),
-      renderToday(withAssumed(todayFixture, [moshe])),
-      renderSimcha(withAssumed(simchaFixture, [moshe])),
+      renderLookup({ ...lookupFixture, assumed: [moshe] }),
+      renderBreakdown({ ...breakdownFixture, assumed: [moshe] }),
+      renderCheck({ ...checkFixture, assumed: [moshe] }),
+      renderConnect({ ...connectFixture, assumed: [moshe] }),
+      renderNamePasuk({ ...namePasukFixture, assumed: [moshe] }),
+      renderAcrostic({ ...acrosticFixture, assumed: [moshe] }),
+      renderDaf({ ...dafFixture, assumed: [moshe] }),
+      renderToday({ ...todayFixture, assumed: [moshe] }),
+      renderSimcha({ ...simchaFixture, assumed: [moshe] }),
     ];
     for (const text of answers) expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345).');
   });
