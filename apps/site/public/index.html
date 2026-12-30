@@ -30,6 +30,17 @@
     <div id="lookup-result" class="result" aria-live="polite" hidden></div>
   </section>
 
+  <section id="phrase" aria-labelledby="phrase-title">
+    <h2 id="phrase-title">היכן כתוב</h2>
+    <form id="phrase-form" class="big-box" novalidate>
+      <label for="phrase-q">מילה או ביטוי בתנ״ך (עם אותו מפתח API)</label>
+      <input id="phrase-q" name="phrase-q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: לך לך">
+      <button type="submit">חיפוש</button>
+    </form>
+    <p id="phrase-status" class="status" role="status" aria-live="polite"></p>
+    <div id="phrase-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
   <section id="today" aria-labelledby="today-title">
     <h2 id="today-title">היום</h2>
     <p id="today-status" class="status" role="status" aria-live="polite"></p>

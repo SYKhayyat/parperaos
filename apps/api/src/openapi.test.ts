@@ -89,6 +89,7 @@ describe('the OpenAPI document', () => {
   it('declares the english field on the verse, acrostic, verse-explore and Baal HaTurim results', () => {
     expect(englishOfSchema(schemas.NamePasuk.properties!.verses), 'NamePasuk.verses').toBeDefined();
     expect(englishOfSchema(schemas.Acrostic.properties!.verses), 'Acrostic.verses').toBeDefined();
+    expect(englishOfSchema(schemas.Phrase.properties!.verses), 'Phrase.verses').toBeDefined();
     expect(englishOfSchema(schemas.ExploreVerse), 'ExploreVerse').toBeDefined();
     expect(englishOfSchema(schemas.BaalHaturim.properties!.items), 'BaalHaturim.items').toBeDefined();
   });
@@ -109,6 +110,7 @@ describe('the OpenAPI document', () => {
       '/v1/name-pasuk': 'NamePasuk',
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',
+      '/v1/phrase': 'Phrase',
       '/v1/skips': 'Skips',
       '/v1/verse': 'ExploreVerse',
       '/v1/baal-haturim': 'BaalHaturim',

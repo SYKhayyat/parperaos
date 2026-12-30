@@ -91,6 +91,25 @@ export interface NamePasuk {
   notes: string[];
 }
 
+export interface PhraseVerse {
+  text: string;
+  times: number;
+  reading?: 'kri';
+  source: Match['source'];
+  english?: string;
+}
+
+export interface Phrase {
+  phrase: string;
+  words: number;
+  total: number;
+  occurrences: number;
+  limit: number;
+  offset: number;
+  verses: PhraseVerse[];
+  notes: string[];
+}
+
 export interface Acrostic {
   letters: string;
   end: 'first' | 'last';

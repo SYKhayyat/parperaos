@@ -82,10 +82,14 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
+    /v1/phrase?q=&limit=&offset=   whole words, nikud/te'amim ignored; limit 1..100, default 20
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
     /v1/health
+Phrase finder, no new table: 1-3 words read the `entries` rows of the phrase's value (primary key) and keep equal text; D1 rows read are
+the rows sharing that value (about 131 on average, at most about 8,900) plus the verses of the returned page. 4+ words read `value_stats`
+for each 3-word window, take the rarest, and check the words in each candidate pasuk (ksiv only).
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
@@ -100,6 +104,7 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 | connect_names | links two or more names: shared values, phrases equal to the sum, the Tanach word that bridges the gap |
 | name_pasuk | pesukim that begin and end with the letters of a name (said at the end of Shemoneh Esrei) |
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
+| find_phrase | every pasuk where a word or phrase stands, with the total |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |
 | find_letter_skips | dilugim, always with the number expected by pure chance |
 | explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it |

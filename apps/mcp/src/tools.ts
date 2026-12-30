@@ -11,6 +11,7 @@ import type {
   ExploreVerse,
   Lookup,
   NamePasuk,
+  Phrase,
   Simcha,
   Skips,
   Solve,
@@ -29,6 +30,7 @@ import {
   renderExploreVerse,
   renderLookup,
   renderNamePasuk,
+  renderPhrase,
   renderSimcha,
   renderSkips,
   renderSolve,
@@ -159,6 +161,13 @@ const acrosticInput = {
 };
 type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
 
+const phraseInput = {
+  q: z.string().describe(`A Hebrew word or phrase, e.g. לך לך. ${HEBREW_ONLY}`),
+  limit: z.number().int().min(1).max(100).optional().describe('How many pesukim to return, 1 to 100, e.g. 10 (default 20)'),
+  offset: z.number().int().min(0).optional().describe('How many pesukim to skip, for the next page, e.g. 20 (default 0)'),
+};
+type PhraseArgs = z.infer<z.ZodObject<typeof phraseInput>>;
+
 const skipsInput = {
   word: z.string().describe(`A Hebrew word of 3 to 12 letters, e.g. תורה. ${HEBREW_ONLY}`),
   book: z
@@ -203,7 +212,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation; to locate words use find_phrase.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -329,7 +338,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Acrostic: initials or final letters spell a phrase',
       description:
-        'Finds pesukim whose first letters or last letters spell a Hebrew phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 Hebrew letters in letters, and end as first or last. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
+        'Finds pesukim whose first letters or last letters spell a Hebrew phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 Hebrew letters in letters, and end as first or last. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for where a word or phrase itself stands use find_phrase; for a value use gematria_lookup.',
       inputSchema: acrosticInput,
       outputSchema: out.acrosticOutput,
       annotations: readOnly,
@@ -338,6 +347,24 @@ export function registerTools(server: McpServer, api: ApiClient): void {
       run(
         () => api.get('/v1/acrostic', { ...args } as Query) as Promise<Acrostic>,
         renderAcrostic,
+      ),
+  );
+
+  addTool<PhraseArgs>(
+    server,
+    'find_phrase',
+    {
+      title: 'Where a word or phrase stands in Tanach',
+      description:
+        'Lists every pasuk where a Hebrew word or phrase stands in Tanach. It returns the total number of pesukim and occurrences, then in Tanach order each source, the whole pasuk, how often it holds the phrase and its English (JPS 1917). Use it for "Where does לך לך appear?" or "How many times is הנני said?". Put it in q; page with limit and offset. Whole words only, nikud and teamim ignored, other spellings or prefixes not matched. For words of equal value use gematria_lookup; for initials or final letters use find_acrostic; for one known pasuk use explore_verse.',
+      inputSchema: phraseInput,
+      outputSchema: out.phraseOutput,
+      annotations: readOnly,
+    },
+    async (args) =>
+      run(
+        () => api.get('/v1/phrase', { ...args } as Query) as Promise<Phrase>,
+        renderPhrase,
       ),
   );
 
@@ -365,7 +392,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Explore one pasuk',
       description:
-        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, the English translation of the pasuk (JPS 1917), other pesukim and phrases with the same value (each with the English of its own pasuk), how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
+        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, the English translation of the pasuk (JPS 1917), other pesukim and phrases with the same value (each with the English of its own pasuk), how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup; to search words use find_phrase.',
       inputSchema: verseInput,
       outputSchema: out.exploreVerseOutput,
       annotations: readOnly,

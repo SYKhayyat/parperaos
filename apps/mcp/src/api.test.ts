@@ -55,6 +55,7 @@ describe('ApiClient urls', () => {
       '/v1/daf',
       '/v1/lookup',
       '/v1/name-pasuk',
+      '/v1/phrase',
       '/v1/simcha',
       '/v1/skips',
       '/v1/solve',

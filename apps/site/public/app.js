@@ -119,6 +119,15 @@ export function viewMatch(m) {
 export function formatLetterPairs(letters) {
     return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
 }
+export const PHRASE_PAGE = 20;
+export function phraseSummary(p) {
+    if (p.total === 0)
+        return 'הביטוי אינו כתוב בתנ״ך.';
+    const found = `${formatNumber(p.occurrences)} מופעים, ${formatNumber(p.total)} פסוקים.`;
+    if (p.verses.length === 0 || p.verses.length === p.total)
+        return found;
+    return `${found} מוצגים ${formatNumber(p.offset + 1)}–${formatNumber(p.offset + p.verses.length)}.`;
+}
 export const TODAY_FIND_TERM = 'המציאה של היום';
 export function findLine(find) {
     const half = (label, p) => `${label}: ${p.text} (${p.where})`;
@@ -287,6 +296,42 @@ function renderLookup(lookup, breakdown) {
     }
     result.hidden = false;
 }
+function renderPhrase(phrase, turn) {
+    const result = byId('phrase-result');
+    result.replaceChildren();
+    const list = node('ol', { class: 'matches' });
+    for (const verse of phrase.verses) {
+        const item = node('li', { class: 'match' });
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, verse.text));
+        if (verse.english)
+            item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, verse.english));
+        const meta = node('p', { class: 'match-meta' });
+        meta.append(node('bdi', { dir: 'rtl', lang: 'he' }, verse.source.he), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, verse.source.en));
+        if (verse.times > 1)
+            meta.append(document.createTextNode(` · ${formatNumber(verse.times)} פעמים`));
+        if (verse.reading === 'kri')
+            meta.append(document.createTextNode(' · קרי'));
+        item.append(meta);
+        list.append(item);
+    }
+    result.append(list);
+    for (const note of phrase.notes) {
+        const attrs = noteAttrs(note);
+        result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
+    const pages = [
+        ['הקודם', Math.max(0, phrase.offset - phrase.limit), phrase.offset > 0],
+        ['הבא', phrase.offset + phrase.limit, phrase.offset + phrase.limit < phrase.total],
+    ];
+    for (const [label, offset, shown] of pages) {
+        if (!shown)
+            continue;
+        const button = node('button', { type: 'button', class: 'retry' }, label);
+        button.addEventListener('click', () => turn(offset));
+        result.append(button);
+    }
+    result.hidden = false;
+}
 function renderToday(today) {
     const dl = byId('today-result');
     dl.replaceChildren();
@@ -396,6 +441,32 @@ function boot() {
         renderLookup(lookup, breakdown);
         renderCard(cardFromLookup(lookup, q));
     }
+    async function runPhrase(raw, offset) {
+        const phraseStatus = byId('phrase-status');
+        const phraseResult = byId('phrase-result');
+        const q = raw.trim();
+        phraseResult.hidden = true;
+        if (q === '') {
+            phraseStatus.textContent = 'הזינו מילה או ביטוי.';
+            return;
+        }
+        if (!key) {
+            phraseStatus.textContent = NO_KEY_LINE;
+            return;
+        }
+        phraseStatus.textContent = 'מחפש…';
+        const response = await requestJson('/v1/phrase', { q, limit: PHRASE_PAGE, offset }, key);
+        if (!response.ok) {
+            renderProblem(phraseStatus, response.problem, () => void runPhrase(q, offset));
+            return;
+        }
+        phraseStatus.textContent = phraseSummary(response.data);
+        renderPhrase(response.data, (next) => void runPhrase(q, next));
+    }
+    byId('phrase-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        void runPhrase(byId('phrase-q').value, 0);
+    });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();

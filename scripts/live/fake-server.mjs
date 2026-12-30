@@ -27,6 +27,7 @@ const ENGLISH_TOOLS = new Set([
   'name_pasuk',
   'simcha_vort',
   'find_acrostic',
+  'find_phrase',
   'explore_verse',
   'match_daf_yomi',
   'gematria_today',
@@ -199,6 +200,7 @@ const ALLOWED = {
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],
+  '/v1/phrase': ['q', 'limit', 'offset'],
   '/v1/skips': ['word', 'book', 'max_skip'],
   '/v1/verse': ['ref'],
   '/v1/baal-haturim': ['ref', 'q'],
@@ -404,6 +406,21 @@ function startApi(port, lies, tls, key) {
       }, 'genesis', 1, i + 1, lies));
       return sendJson(res, 200, { letters, end, verses, notes: [] });
     }
+    if (path === '/v1/phrase') {
+      const q = params.get('q');
+      if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send a Hebrew word or phrase.');
+      if (!isHebrewText(q)) return fail(400, 'not_hebrew', 'q must be Hebrew.', 'Send Hebrew letters.');
+      if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('offset') && !isInt(params.get('offset'), 0, Number.MAX_SAFE_INTEGER)) return fail(400, 'bad_parameter', 'offset must be 0 or more.', 'Use a whole number.');
+      const phrase = stripNikud(q).trim();
+      const limit = Number(params.get('limit') ?? 20);
+      const offset = Number(params.get('offset') ?? 0);
+      const verses = [addEnglish({ text: `${phrase} א`, times: 1, source: source('genesis', 1, 1) }, 'genesis', 1, 1, lies)];
+      return sendJson(res, 200, {
+        phrase, words: phrase.split(/\s+/).length, total: 1, occurrences: 1, limit, offset,
+        verses: verses.slice(offset, offset + limit), notes: [],
+      });
+    }
     if (path === '/v1/skips') {
       const word = params.get('word');
       const book = params.get('book');
@@ -546,6 +563,7 @@ function startMcp(port, lies, tls, key) {
     ['name_pasuk', ['name'], []],
     ['simcha_vort', ['names'], ['date']],
     ['find_acrostic', ['letters'], ['end']],
+    ['find_phrase', ['q'], ['limit']],
     ['find_letter_skips', ['word', 'book'], ['max_skip']],
     ['explore_verse', ['ref'], []],
     ['match_daf_yomi', [], ['date']],

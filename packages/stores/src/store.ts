@@ -6,6 +6,7 @@ import type {
   LookupFilter,
   MethodId,
   MethodRow,
+  PhrasePlace,
   ValueStats,
   VerseRow,
 } from '@parperaos/core';
@@ -16,7 +17,6 @@ import {
   bookLettersQuery,
   chapterQuery,
   dafQuery,
-  ENGLISH_CHUNK,
   englishQuery,
   findTextQuery,
   lookupMethodQuery,
@@ -24,10 +24,13 @@ import {
   metaQuery,
   metaValueQuery,
   parshaQuery,
+  phrasePlacesQuery,
+  REF_CHUNK,
   textCountQuery,
   valueStatsManyQuery,
   valueStatsQuery,
   verseQuery,
+  versesAtQuery,
   versesByEndsQuery,
 } from './queries';
 
@@ -188,6 +191,23 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
       return row ? toVerse(row) : null;
     },
 
+    async phrasePlaces(value: number, text: string): Promise<PhrasePlace[]> {
+      return (await rows(phrasePlacesQuery(value, text))).map((r) => ({
+        book: str(r.book),
+        chapter: num(r.chapter),
+        verse: num(r.verse),
+        reading: r.reading === 'kri' ? 'kri' : 'ksiv',
+      }));
+    },
+
+    async versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]> {
+      const out: VerseRow[] = [];
+      for (let i = 0; i < refs.length; i += REF_CHUNK) {
+        out.push(...(await rows(versesAtQuery(refs.slice(i, i + REF_CHUNK)))).map(toVerse));
+      }
+      return out;
+    },
+
     async versesInParsha(slug: string): Promise<VerseRow[]> {
       return (await rows(parshaQuery(slug))).map(toVerse);
     },
@@ -234,8 +254,8 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
     async english(refs: { book: string; chapter: number; verse: number }[]): Promise<(string | null)[]> {
       if (refs.length === 0) return [];
       const found = new Map<string, string>();
-      for (let i = 0; i < refs.length; i += ENGLISH_CHUNK) {
-        for (const r of await rows(englishQuery(refs.slice(i, i + ENGLISH_CHUNK)))) {
+      for (let i = 0; i < refs.length; i += REF_CHUNK) {
+        for (const r of await rows(englishQuery(refs.slice(i, i + REF_CHUNK)))) {
           found.set(refKey(str(r.book), num(r.chapter), num(r.verse)), str(r.text));
         }
       }

@@ -176,6 +176,18 @@ export const OPENAPI = {
         responses: { '200': jsonResponse('The verses and the phrase that spells the letters.', 'Acrostic'), ...COMMON_RESPONSES },
       },
     },
+    '/v1/phrase': {
+      get: {
+        summary: 'Every pasuk where a Hebrew word or phrase stands, with its English.',
+        operationId: 'phrase',
+        parameters: [
+          param('q', 'A Hebrew word or phrase. Whole words only; nikud and teamim are ignored.', { type: 'string' }, true),
+          param('limit', 'How many pesukim to return, default 20.', { type: 'integer', minimum: 1, maximum: 100 }),
+          param('offset', 'How many pesukim to skip, default 0.', { type: 'integer', minimum: 0 }),
+        ],
+        responses: { '200': jsonResponse('The total counts and one page of pesukim in Tanach order.', 'Phrase'), ...COMMON_RESPONSES },
+      },
+    },
     '/v1/skips': {
       get: {
         summary: 'Equidistant letter skips in one book, with the number expected by chance.',

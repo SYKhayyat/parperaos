@@ -26,6 +26,7 @@ const CONTRACT_PARAMS: Record<string, string[]> = {
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],
+  '/v1/phrase': ['q', 'limit', 'offset'],
   '/v1/skips': ['word', 'book', 'max_skip'],
   '/v1/verse': ['ref'],
   '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
@@ -110,6 +111,7 @@ describe('tools/list', () => {
         'explore_verse',
         'find_acrostic',
         'find_letter_skips',
+        'find_phrase',
         'gematria_breakdown',
         'gematria_lookup',
         'gematria_today',
@@ -182,7 +184,7 @@ describe('tools/list', () => {
         expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
       }
     }
-    expect(seen).toBe(12);
+    expect(seen).toBe(13);
   });
 
   it('gematria_lookup takes the core method ids as an enum and says to leave method out unless asked', async () => {
@@ -204,6 +206,7 @@ describe('tools/list', () => {
       'name_pasuk',
       'simcha_vort',
       'find_acrostic',
+      'find_phrase',
       'explore_verse',
       'match_daf_yomi',
       'gematria_today',

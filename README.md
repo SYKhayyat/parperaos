@@ -108,6 +108,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/connect?names=` | what links two to five names |
 | `/v1/name-pasuk?name=` | pesukim for a name |
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
+| `/v1/phrase?q=` | every pasuk where a word or phrase stands (whole words, nikud and te'amim ignored), with the total. Optional: `limit`, `offset` |
 | `/v1/acrostic?letters=` | roshei teivos, or sofei teivos with `end=last` |
 | `/v1/skips?word=&book=` | letter skips. Optional: `max_skip` |
 | `/v1/verse?ref=` | one pasuk in depth |
@@ -116,7 +117,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/baal-haturim` | by `ref` or `q` |
 | `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
 
-Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Every match, verse, verse-explore result, acrostic verse, phrase result, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
 
 Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request. `q=Moshe` gets a 400 which asks for the name in Hebrew letters.
 
@@ -131,6 +132,7 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 | `connect_names` | What links two to five names: shared values, phrases worth their sum, words that bridge the gap |
 | `name_pasuk` | Pesukim that begin and end with the letters of a name, as said after Shemoneh Esrei |
 | `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
+| `find_phrase` | Every pasuk where a word or phrase stands, such as לך לך, with the total; says so when it does not occur |
 | `find_acrostic` | Roshei and sofei teivos, such as אלול in אני לדודי ודודי לי |
 | `find_letter_skips` | Letter skips in one book, with the number to expect from chance alone |
 | `explore_verse` | One pasuk: its value word by word, its matches, and the Kitzur Baal HaTurim on it |
@@ -152,6 +154,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
 - **Filters** on the lookup: book, section, parsha and number of words.
+- **Finding a phrase** (`find_phrase`). "Where does it say that?" comes up before any gematria does. It needs no new table: it looks up the rows of the words' value and keeps those with the same letters. A phrase of four words or more is found by its rarest three words and checked against the pasuk, as written (ksiv).
 - **A playground** for people without Claude.
 
 Known limits: Kinnim and Middos have no daf marks in this text, so those seven dapim answer with a whole perek and `approximate: true`. Dates follow the civil day; the Hebrew date changes at nightfall. For methods other than standard, the index keeps the first 40 phrases for each value.

@@ -154,6 +154,25 @@ export const acrosticOutput = z.object({
   notes: z.array(z.string()),
 });
 
+export const phraseOutput = z.object({
+  phrase: z.string(),
+  words: z.number(),
+  total: z.number(),
+  occurrences: z.number(),
+  limit: z.number(),
+  offset: z.number(),
+  verses: z.array(
+    z.object({
+      text: z.string(),
+      times: z.number(),
+      reading: z.literal('kri').optional(),
+      source: sourceSchema,
+      english: z.string().optional(),
+    }),
+  ),
+  notes: z.array(z.string()),
+});
+
 export const skipsOutput = z.object({
   word: z.string(),
   book: z.string(),

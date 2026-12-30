@@ -11,6 +11,7 @@ export const ROUTE_PARAMS = {
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],
+  '/v1/phrase': ['q', 'limit', 'offset'],
   '/v1/skips': ['word', 'book', 'max_skip'],
   '/v1/verse': ['ref'],
   '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],

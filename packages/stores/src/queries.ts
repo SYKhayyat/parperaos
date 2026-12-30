@@ -163,19 +163,31 @@ export function baalHaturimQuery(f: {
   };
 }
 
-export const ENGLISH_CHUNK = 33;
+export const REF_CHUNK = 33;
 
-export function englishQuery(refs: { book: string; chapter: number; verse: number }[]): Query | null {
+type Ref = { book: string; chapter: number; verse: number };
+
+function byRefsQuery(select: string, refs: Ref[]): Query | null {
   if (refs.length === 0) return null;
-  const tuples: string[] = [];
-  const params: SqlValue[] = [];
-  for (const ref of refs) {
-    tuples.push('(?,?,?)');
-    params.push(ref.book, ref.chapter, ref.verse);
-  }
+  const tuples = refs.map(() => '(?,?,?)').join(',');
   return {
-    sql: `SELECT book, chapter, verse, text FROM english WHERE (book, chapter, verse) IN (VALUES ${tuples.join(',')})`,
-    params,
+    sql: `${select} WHERE (book, chapter, verse) IN (VALUES ${tuples})`,
+    params: refs.flatMap((r) => [r.book, r.chapter, r.verse]),
+  };
+}
+
+export function englishQuery(refs: Ref[]): Query | null {
+  return byRefsQuery('SELECT book, chapter, verse, text FROM english', refs);
+}
+
+export function versesAtQuery(refs: Ref[]): Query | null {
+  return byRefsQuery(`SELECT ${VERSE_COLS} FROM verses`, refs);
+}
+
+export function phrasePlacesQuery(value: number, text: string): Query {
+  return {
+    sql: 'SELECT book, chapter, verse, reading FROM entries WHERE value = ? AND text = ?',
+    params: [value, text],
   };
 }
 

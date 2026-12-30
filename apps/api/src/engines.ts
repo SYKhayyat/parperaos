@@ -8,6 +8,7 @@ export {
   namePasuk,
   simcha,
   acrostic,
+  phrase,
   skips,
   exploreVerse,
   baalHaturim,
