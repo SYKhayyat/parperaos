@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputError } from '@parperaos/core';
+import { InputError, PARSHIYOS } from '@parperaos/core';
 import { readPlace } from './place';
 
 const at = (date: string) => ({ now: new Date(`${date}T15:00:00Z`) });
@@ -52,6 +52,10 @@ describe('a parsha by name', () => {
   it('reads both halves of a double parsha', () => {
     for (const typed of ['Matot-Masei', 'matos masei', 'מטות-מסעי']) expect(parsha(typed).slugs, typed).toEqual(['matot', 'masei']);
     expect(parsha('Vayakhel-Pekudei')).toMatchObject({ slugs: ['vayakhel', 'pekudei'], en: 'Vayakhel-Pekudei' });
+  });
+
+  it('reads back every name it gives, since a share link carries that name', () => {
+    for (const { slug, en } of PARSHIYOS) expect(parsha(en), en).toMatchObject({ slugs: [slug], en });
   });
 
   it('refuses two parshiyos that are never read together, and unknown names', () => {

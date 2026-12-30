@@ -126,6 +126,7 @@ by every tool that takes a name or word (except solve, letter skips and the Baal
 Tool text puts the assumed spelling and the other spellings with their values first, then the answer, and prints
 the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
 Those tools take an optional boolean `english` (default true). The playground has a single "Show English" switch, stored in localStorage, applied to its searches.
+Its share links are the page's own address with `search=lookup|verse|phrase|combine` and that search's fields (`apps/site/src/share.ts` lists them); nothing outside the list, such as the key, can enter a link.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

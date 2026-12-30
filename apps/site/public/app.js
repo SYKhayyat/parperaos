@@ -1,3 +1,4 @@
+import { readShared, shareUrl, vortText } from './share.js';
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
 export const ENGLISH_STORAGE = 'parperaos.english';
@@ -158,6 +159,35 @@ export function viewMatch(m) {
         english: m.english ?? null,
     };
 }
+export function vortFromMatch(lookup, m) {
+    const view = viewMatch(m);
+    const searched = lookup.expression?.text ?? lookup.text;
+    const remarks = m.difference ? [differenceLabel(m.difference)] : [];
+    if (view.reading === 'kri')
+        remarks.push('קרי');
+    return vortText({
+        ...view,
+        searched: searched ? { text: searched, value: formatNumber(lookup.value) } : null,
+        value: view.valueText,
+        remarks,
+    });
+}
+export function vortFromCombine(found) {
+    const value = formatNumber(found.value);
+    return vortText({
+        searched: { text: found.expression, value },
+        phrase: found.text,
+        value,
+        remarks: [],
+        sourceHe: found.source.he,
+        sourceEn: found.source.en,
+        english: found.english ?? null,
+    });
+}
+/** "This week" would open another parsha next week, so a link names the parsha that was found. */
+export function combineToShare(params, place) {
+    return place.kind === 'parsha' ? { ...params, parsha: place.en } : params;
+}
 export function formatLetterPairs(letters) {
     return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
 }
@@ -272,7 +302,38 @@ function byId(id) {
         throw new Error(`missing #${id}`);
     return el;
 }
-function renderMatch(m) {
+function copyButton(label, text) {
+    const wrap = node('span', { class: 'copy' });
+    const button = node('button', { type: 'button', class: 'small' }, label);
+    const said = node('span', { class: 'copy-said', role: 'status' });
+    wrap.append(button, said);
+    button.addEventListener('click', () => {
+        void (async () => {
+            try {
+                await navigator.clipboard.writeText(text);
+                said.textContent = 'הועתק';
+                setTimeout(() => (said.textContent = ''), 2000);
+            }
+            catch {
+                // The browser can refuse the clipboard; the text is then shown, selected, to copy by hand.
+                said.textContent = 'הדפדפן לא אפשר להעתיק. אפשר להעתיק מכאן:';
+                const box = node('textarea', { readonly: '', rows: '4', dir: 'auto', 'aria-label': label });
+                box.value = text;
+                wrap.querySelector('textarea')?.remove();
+                wrap.append(box);
+                box.select();
+            }
+        })();
+    });
+    return wrap;
+}
+function shareButton(kind, params) {
+    const wrap = node('p', { class: 'share' });
+    wrap.append(copyButton('העתקת קישור לחיפוש', shareUrl(location.href, kind, params)));
+    return wrap;
+}
+const vortButton = (text) => copyButton('העתקה כווארט', text);
+function renderMatch(m, vort) {
     const view = viewMatch(m);
     const item = node('li', { class: 'match' });
     item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, view.phrase));
@@ -283,6 +344,8 @@ function renderMatch(m) {
     if (view.reading === 'kri')
         meta.append(document.createTextNode(' · קרי'));
     item.append(meta);
+    if (vort)
+        item.append(vortButton(vort));
     return item;
 }
 function renderBreakdown(b) {
@@ -345,7 +408,7 @@ function renderLookup(lookup, breakdown, onSpelling) {
     const matchList = (matches) => {
         const list = node('ol', { class: 'matches' });
         for (const match of matches)
-            list.append(renderMatch(match));
+            list.append(renderMatch(match, vortFromMatch(lookup, match)));
         return list;
     };
     if (lookup.matches.length === 0) {
@@ -448,7 +511,7 @@ function renderCombine(data, onSpelling) {
             item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, found.english));
         const meta = node('p', { class: 'match-meta' });
         meta.append(node('bdi', { dir: 'rtl', lang: 'he' }, found.source.he), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en));
-        item.append(meta);
+        item.append(meta, vortButton(vortFromCombine(found)));
         list.append(item);
     }
     box.append(list);
@@ -503,6 +566,7 @@ function boot() {
     let shownRef = '';
     let shownPhrase = null;
     let shownCombine = null;
+    let shared = readShared(location.search);
     try {
         englishInput.checked = readShowEnglish(localStorage);
     }
@@ -524,7 +588,7 @@ function boot() {
         if (next === key)
             return;
         key = next;
-        if (key && status.textContent === NO_KEY_LINE)
+        if (key && (shared || status.textContent === NO_KEY_LINE))
             status.textContent = '';
         try {
             writeStoredKey(sessionStorage, key);
@@ -563,8 +627,9 @@ function boot() {
         submit.disabled = true;
         status.textContent = 'מחשב…';
         result.hidden = true;
+        const within = withinInput.value === '0' ? undefined : withinInput.value;
         const [lookupResponse, breakdownResponse] = await Promise.all([
-            requestJson('/v1/lookup', { q, within: withinInput.value === '0' ? undefined : withinInput.value, ...englishParams(englishInput.checked) }, key),
+            requestJson('/v1/lookup', { q, within, ...englishParams(englishInput.checked) }, key),
             requestJson('/v1/breakdown', { q }, key),
         ]);
         submit.disabled = false;
@@ -583,6 +648,7 @@ function boot() {
             qInput.value = next;
             void runLookup(next);
         });
+        result.append(shareButton('lookup', { q, within }));
         renderCard(cardFromLookup(lookup, q));
     }
     async function runPassage(raw) {
@@ -609,6 +675,7 @@ function boot() {
         shownRef = ref;
         passageStatus.textContent = '';
         renderExplored(response.data);
+        byId('passage-result').append(shareButton('verse', { ref }));
     }
     byId('passage-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -640,6 +707,7 @@ function boot() {
             byId('phrase-q').value = hebrew;
             void runPhrase(hebrew, 0);
         });
+        phraseResult.append(shareButton('phrase', { q, offset }));
     }
     byId('phrase-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -671,12 +739,51 @@ function boot() {
             byId('combine-names').value = names;
             void runCombine({ ...params, names });
         });
+        box.append(shareButton('combine', combineToShare(params, response.data.place)));
     }
     byId('combine-form').addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();
         void runCombine(combineFromForm());
     });
+    /** Fills in the search from the page's link and runs it, once there is a key to run it with. */
+    function openShared() {
+        if (!shared)
+            return;
+        const { kind, params } = shared;
+        const fill = (id, value) => {
+            byId(id).value = value ?? '';
+        };
+        if (kind === 'lookup') {
+            fill('q', params.q);
+            if ([...withinInput.options].some((o) => o.value === params.within))
+                withinInput.value = params.within;
+        }
+        else if (kind === 'verse') {
+            fill('ref', params.ref);
+        }
+        else if (kind === 'phrase') {
+            fill('phrase-q', params.q);
+        }
+        else {
+            for (const name of ['names', 'parsha', 'book', 'chapter'])
+                fill(`combine-${name}`, params[name]);
+        }
+        if (!key) {
+            status.textContent = 'הקישור פותח חיפוש. הזינו את מפתח ה-API בתיבת המפתח שלמעלה, והתוצאה תופיע.';
+            return;
+        }
+        shared = null;
+        if (kind === 'lookup')
+            void runLookup(params.q);
+        else if (kind === 'verse')
+            void runPassage(params.ref);
+        else if (kind === 'phrase')
+            void runPhrase(params.q, /^\d+$/.test(params.offset ?? '') ? Number(params.offset) : 0);
+        else
+            void runCombine(combineFromForm());
+        byId({ lookup: 'lookup-status', verse: 'passage', phrase: 'phrase', combine: 'combine' }[kind]).scrollIntoView();
+    }
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();
@@ -700,8 +807,17 @@ function boot() {
             void runCombine(shownCombine);
     });
     keyInput.addEventListener('input', rememberKey);
+    keyInput.addEventListener('keydown', (event) => {
+        // Enter would submit the empty lookup form; leaving the box runs the link's search instead.
+        if (event.key !== 'Enter' || !shared)
+            return;
+        event.preventDefault();
+        keyInput.blur();
+    });
     keyInput.addEventListener('change', () => {
         rememberKey();
+        if (key)
+            openShared();
         void loadToday();
     });
     byId('card-download').addEventListener('click', () => {
@@ -717,6 +833,7 @@ function boot() {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }, 'image/png');
     });
+    openShared();
     void loadToday();
 }
 if (typeof document !== 'undefined') {

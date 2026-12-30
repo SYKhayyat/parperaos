@@ -1,4 +1,5 @@
-import type { ApiError, Breakdown, Combine, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Phrase, Today } from '@parperaos/engines';
+import type { ApiError, Breakdown, Combine, CombineResult, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Phrase, Today } from '@parperaos/engines';
+import { readShared, shareUrl, vortText, type SearchKind, type SharedSearch } from './share.js';
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
@@ -209,6 +210,37 @@ export function viewMatch(m: Match): MatchView {
   };
 }
 
+export function vortFromMatch(lookup: Pick<Lookup, 'text' | 'value' | 'expression'>, m: Match): string {
+  const view = viewMatch(m);
+  const searched = lookup.expression?.text ?? lookup.text;
+  const remarks = m.difference ? [differenceLabel(m.difference)] : [];
+  if (view.reading === 'kri') remarks.push('קרי');
+  return vortText({
+    ...view,
+    searched: searched ? { text: searched, value: formatNumber(lookup.value) } : null,
+    value: view.valueText,
+    remarks,
+  });
+}
+
+export function vortFromCombine(found: CombineResult): string {
+  const value = formatNumber(found.value);
+  return vortText({
+    searched: { text: found.expression, value },
+    phrase: found.text,
+    value,
+    remarks: [],
+    sourceHe: found.source.he,
+    sourceEn: found.source.en,
+    english: found.english ?? null,
+  });
+}
+
+/** "This week" would open another parsha next week, so a link names the parsha that was found. */
+export function combineToShare(params: Record<string, string>, place: Combine['place']): Record<string, string> {
+  return place.kind === 'parsha' ? { ...params, parsha: place.en } : params;
+}
+
 export function formatLetterPairs(letters: { letter: string; value: number }[]): string {
   return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
 }
@@ -357,7 +389,40 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function renderMatch(m: Match): HTMLLIElement {
+function copyButton(label: string, text: string): HTMLElement {
+  const wrap = node('span', { class: 'copy' });
+  const button = node('button', { type: 'button', class: 'small' }, label);
+  const said = node('span', { class: 'copy-said', role: 'status' });
+  wrap.append(button, said);
+  button.addEventListener('click', () => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        said.textContent = 'הועתק';
+        setTimeout(() => (said.textContent = ''), 2000);
+      } catch {
+        // The browser can refuse the clipboard; the text is then shown, selected, to copy by hand.
+        said.textContent = 'הדפדפן לא אפשר להעתיק. אפשר להעתיק מכאן:';
+        const box = node('textarea', { readonly: '', rows: '4', dir: 'auto', 'aria-label': label });
+        box.value = text;
+        wrap.querySelector('textarea')?.remove();
+        wrap.append(box);
+        box.select();
+      }
+    })();
+  });
+  return wrap;
+}
+
+function shareButton(kind: SearchKind, params: Record<string, string | number | undefined>): HTMLElement {
+  const wrap = node('p', { class: 'share' });
+  wrap.append(copyButton('העתקת קישור לחיפוש', shareUrl(location.href, kind, params)));
+  return wrap;
+}
+
+const vortButton = (text: string): HTMLElement => copyButton('העתקה כווארט', text);
+
+function renderMatch(m: Match, vort?: string): HTMLLIElement {
   const view = viewMatch(m);
   const item = node('li', { class: 'match' });
   item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, view.phrase));
@@ -373,6 +438,7 @@ function renderMatch(m: Match): HTMLLIElement {
   );
   if (view.reading === 'kri') meta.append(document.createTextNode(' · קרי'));
   item.append(meta);
+  if (vort) item.append(vortButton(vort));
   return item;
 }
 
@@ -449,7 +515,7 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (
   if (breakdown) result.append(renderBreakdown(breakdown));
   const matchList = (matches: Match[]): HTMLOListElement => {
     const list = node('ol', { class: 'matches' });
-    for (const match of matches) list.append(renderMatch(match));
+    for (const match of matches) list.append(renderMatch(match, vortFromMatch(lookup, match)));
     return list;
   };
   if (lookup.matches.length === 0) {
@@ -563,7 +629,7 @@ function renderCombine(data: Combine, onSpelling: (typed: string, hebrew: string
       document.createTextNode(' · '),
       node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en),
     );
-    item.append(meta);
+    item.append(meta, vortButton(vortFromCombine(found)));
     list.append(item);
   }
   box.append(list);
@@ -633,6 +699,7 @@ function boot(): void {
   let shownRef = '';
   let shownPhrase: { q: string; offset: number } | null = null;
   let shownCombine: Record<string, string> | null = null;
+  let shared: SharedSearch | null = readShared(location.search);
   try {
     englishInput.checked = readShowEnglish(localStorage);
   } catch {
@@ -652,7 +719,7 @@ function boot(): void {
     const next = keyInput.value.trim();
     if (next === key) return;
     key = next;
-    if (key && status.textContent === NO_KEY_LINE) status.textContent = '';
+    if (key && (shared || status.textContent === NO_KEY_LINE)) status.textContent = '';
     try {
       writeStoredKey(sessionStorage, key);
     } catch {
@@ -691,8 +758,9 @@ function boot(): void {
     submit.disabled = true;
     status.textContent = 'מחשב…';
     result.hidden = true;
+    const within = withinInput.value === '0' ? undefined : withinInput.value;
     const [lookupResponse, breakdownResponse] = await Promise.all([
-      requestJson<Lookup>('/v1/lookup', { q, within: withinInput.value === '0' ? undefined : withinInput.value, ...englishParams(englishInput.checked) }, key),
+      requestJson<Lookup>('/v1/lookup', { q, within, ...englishParams(englishInput.checked) }, key),
       requestJson<Breakdown>('/v1/breakdown', { q }, key),
     ]);
     submit.disabled = false;
@@ -711,6 +779,7 @@ function boot(): void {
       qInput.value = next;
       void runLookup(next);
     });
+    result.append(shareButton('lookup', { q, within }));
     renderCard(cardFromLookup(lookup, q));
   }
 
@@ -738,6 +807,7 @@ function boot(): void {
     shownRef = ref;
     passageStatus.textContent = '';
     renderExplored(response.data);
+    byId('passage-result').append(shareButton('verse', { ref }));
   }
 
   byId<HTMLFormElement>('passage-form').addEventListener('submit', (event) => {
@@ -775,6 +845,7 @@ function boot(): void {
         void runPhrase(hebrew, 0);
       },
     );
+    phraseResult.append(shareButton('phrase', { q, offset }));
   }
 
   byId<HTMLFormElement>('phrase-form').addEventListener('submit', (event) => {
@@ -809,6 +880,7 @@ function boot(): void {
       byId<HTMLInputElement>('combine-names').value = names;
       void runCombine({ ...params, names });
     });
+    box.append(shareButton('combine', combineToShare(params, response.data.place)));
   }
 
   byId<HTMLFormElement>('combine-form').addEventListener('submit', (event) => {
@@ -816,6 +888,35 @@ function boot(): void {
     rememberKey();
     void runCombine(combineFromForm());
   });
+
+  /** Fills in the search from the page's link and runs it, once there is a key to run it with. */
+  function openShared(): void {
+    if (!shared) return;
+    const { kind, params } = shared;
+    const fill = (id: string, value: string | undefined): void => {
+      byId<HTMLInputElement>(id).value = value ?? '';
+    };
+    if (kind === 'lookup') {
+      fill('q', params.q);
+      if ([...withinInput.options].some((o) => o.value === params.within)) withinInput.value = params.within;
+    } else if (kind === 'verse') {
+      fill('ref', params.ref);
+    } else if (kind === 'phrase') {
+      fill('phrase-q', params.q);
+    } else {
+      for (const name of ['names', 'parsha', 'book', 'chapter']) fill(`combine-${name}`, params[name]);
+    }
+    if (!key) {
+      status.textContent = 'הקישור פותח חיפוש. הזינו את מפתח ה-API בתיבת המפתח שלמעלה, והתוצאה תופיע.';
+      return;
+    }
+    shared = null;
+    if (kind === 'lookup') void runLookup(params.q);
+    else if (kind === 'verse') void runPassage(params.ref);
+    else if (kind === 'phrase') void runPhrase(params.q, /^\d+$/.test(params.offset ?? '') ? Number(params.offset) : 0);
+    else void runCombine(combineFromForm());
+    byId({ lookup: 'lookup-status', verse: 'passage', phrase: 'phrase', combine: 'combine' }[kind]).scrollIntoView();
+  }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -837,8 +938,15 @@ function boot(): void {
   });
 
   keyInput.addEventListener('input', rememberKey);
+  keyInput.addEventListener('keydown', (event) => {
+    // Enter would submit the empty lookup form; leaving the box runs the link's search instead.
+    if (event.key !== 'Enter' || !shared) return;
+    event.preventDefault();
+    keyInput.blur();
+  });
   keyInput.addEventListener('change', () => {
     rememberKey();
+    if (key) openShared();
     void loadToday();
   });
 
@@ -855,6 +963,7 @@ function boot(): void {
     }, 'image/png');
   });
 
+  openShared();
   void loadToday();
 }
 
