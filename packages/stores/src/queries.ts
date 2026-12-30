@@ -12,7 +12,7 @@ function placeholders(n: number): string {
 
 // Shared by lookup and lookupMethod so both honour every filter in SQL.
 // Returns null when a filter names something that cannot exist.
-function filterWhere(f: LookupFilter, p: string, params: SqlValue[]): string[] | null {
+function filterWhere(f: Omit<LookupFilter, 'limit' | 'offset'>, p: string, params: SqlValue[]): string[] | null {
   const where: string[] = [];
   if (!f.includeRepeats) where.push(`${p}is_repeat = 0`);
   if (f.words !== undefined) {
@@ -51,9 +51,9 @@ export function lookupQuery(value: number, f: LookupFilter): Query | null {
   const filters = filterWhere(f, 'e.', params);
   if (!filters) return null;
   const where = ['e.value = ?', ...filters];
-  params.push(f.limit);
+  params.push(f.limit, f.offset ?? 0);
   return {
-    sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')} FROM entries e WHERE ${where.join(' AND ')} ORDER BY e.rank LIMIT ?`,
+    sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')} FROM entries e WHERE ${where.join(' AND ')} ORDER BY e.rank LIMIT ? OFFSET ?`,
     params,
   };
 }
@@ -63,7 +63,7 @@ export function lookupMethodQuery(method: string, value: number, f: LookupFilter
   const filters = filterWhere(f, 'e.', params);
   if (!filters) return null;
   const where = ['mv.method = ?', 'mv.value = ?', ...filters];
-  params.push(f.limit);
+  params.push(f.limit, f.offset ?? 0);
   return {
     sql: `SELECT mv.method, mv.value, mv.rank, mv.text, mv.kind, mv.words, mv.book, mv.chapter, mv.verse,
                  e.is_unit, e.occurrences
@@ -71,9 +71,22 @@ export function lookupMethodQuery(method: string, value: number, f: LookupFilter
           JOIN texts t ON t.text = mv.text
           JOIN entries e ON e.value = t.value AND e.rank = t.rank
           WHERE ${where.join(' AND ')}
-          ORDER BY mv.rank LIMIT ?`,
+          ORDER BY mv.rank LIMIT ? OFFSET ?`,
     params,
   };
+}
+
+export function countByValueQuery(method: string, values: number[], f: Omit<LookupFilter, 'limit' | 'offset'>): Query | null {
+  const standard = method === 'standard';
+  const params: SqlValue[] = standard ? [...values] : [method, ...values];
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const from = standard
+    ? 'entries e'
+    : 'method_values mv JOIN texts t ON t.text = mv.text JOIN entries e ON e.value = t.value AND e.rank = t.rank';
+  const column = standard ? 'e.value' : 'mv.value';
+  const where = [...(standard ? [] : ['mv.method = ?']), `${column} IN (${placeholders(values.length)})`, ...filters];
+  return { sql: `SELECT ${column} AS value, COUNT(*) AS n FROM ${from} WHERE ${where.join(' AND ')} GROUP BY ${column}`, params };
 }
 
 // Bounds the rows read when a filter matches little or nothing near the value.

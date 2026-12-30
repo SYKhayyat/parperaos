@@ -3,7 +3,7 @@ import { createClient } from '@libsql/client';
 import { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCHEMA_SQL } from '@parperaos/core';
-import type { IndexStore } from '@parperaos/core';
+import type { IndexStore, LookupFilter } from '@parperaos/core';
 import type { Query, SqlDriver, SqlRow, SqlValue } from './driver';
 import { createSqlStore } from './store';
 import { queries } from './index';
@@ -157,6 +157,23 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
   it('lookup treats LIKE wildcards in a filter as plain text', async () => {
     expect(await store.lookup(358, { limit: 10, book: '%' })).toEqual([]);
     expect(await store.lookup(358, { limit: 10, book: '_' })).toEqual([]);
+  });
+
+  it('skips to an offset and counts every row of a value, with the same filters', async () => {
+    expect((await store.lookup(358, { limit: 1, offset: 1 })).map((e) => e.text)).toEqual(['נחש']);
+    expect(await store.lookup(358, { limit: 10, offset: 2 })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 1, offset: 1 })).map((r) => r.text)).toEqual(['נחש']);
+    expect(await store.countByValue('kolel', [914, 1117, 5], {})).toEqual([1, (await store.lookupMethod('kolel', 1117, { limit: 100 })).length, 0]);
+
+    const filters: Omit<LookupFilter, 'limit' | 'offset'>[] = [
+      {}, { includeRepeats: true }, { book: 'genesis' }, { section: 'neviim' }, { parshiyos: ['shemot'] }, { parshiyos: [] }, { words: 1 },
+    ];
+    for (const f of filters) {
+      const values = [913, 999, 358];
+      const lengths = async (read: (value: number) => Promise<unknown[]>) => (await Promise.all(values.map(read))).map((r) => r.length);
+      expect(await store.countByValue('standard', values, f)).toEqual(await lengths((v) => store.lookup(v, { ...f, limit: 1000 })));
+      expect(await store.countByValue('kolel', values, f)).toEqual(await lengths((v) => store.lookupMethod('kolel', v, { ...f, limit: 1000 })));
+    }
   });
 
   it('lookupMethod reads the requested method and value', async () => {

@@ -17,6 +17,7 @@ import {
   bookLettersQuery,
   bookQuery,
   chapterQuery,
+  countByValueQuery,
   dafQuery,
   englishQuery,
   findTextQuery,
@@ -149,6 +150,14 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
 
     async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
       return (await rows(lookupMethodQuery(method, value, f))).map(toMethodRow);
+    },
+
+    async countByValue(method, values, f) {
+      const narrowed = f.includeRepeats || [f.book, f.section, f.parshiyos, f.words].some((x) => x !== undefined);
+      // The index already holds this count, which saves reading every row of a common value.
+      if (method === 'standard' && !narrowed) return (await this.valueStatsMany(values)).map((s) => s.distinctTexts);
+      const found = new Map((await rows(countByValueQuery(method, values, f))).map((r) => [num(r.value), num(r.n)]));
+      return values.map((value) => found.get(value) ?? 0);
     },
 
     async nearestValues(method, value, f) {

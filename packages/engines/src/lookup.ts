@@ -6,6 +6,7 @@ import {
   applyEnglish,
   applyEnglishAll,
   checkLimit,
+  checkOffset,
   checkWithin,
   checkMethodId,
   entryMatch,
@@ -21,6 +22,7 @@ export interface LookupInput extends Omit<PlaceInput, 'chapter'> {
   words?: number;
   method?: string;
   limit?: number;
+  offset?: number;
   within?: number;
   english?: boolean;
 }
@@ -55,6 +57,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   const parsed = reading?.parsed ?? { kind: 'number' as const, value: worked!.expression.result };
   const assumed = worked?.assumed ?? assumedList([reading?.assumed]);
   const limit = checkLimit(input.limit);
+  const offset = checkOffset(input.offset);
   const { book, section, parsha } = readPlace({ book: input.book, section: input.section, parsha: input.parsha, il: input.il }, ctx);
   const words = checkWords(input.words);
   const within = checkWithin(input.within);
@@ -74,9 +77,10 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     value = valueOf(parsed.text, method);
   }
 
-  const filter: LookupFilter = { ...placeFilter({ book, section, parsha }), words, limit };
-  const matches = await matchesWithin(store, method, value, within, filter);
-  const nearest = matches.length === 0 ? await nearestMatches(store, method, value, filter) : [];
+  const filter: LookupFilter = { ...placeFilter({ book, section, parsha }), words, limit, offset };
+  const found = await matchesWithin(store, method, value, within, filter);
+  const { matches, total } = found;
+  const nearest = total === 0 ? await nearestMatches(store, method, value, filter) : [];
   if (method === 'standard') {
     rarity = await rarityOf(store, value);
   } else {
@@ -85,8 +89,8 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   }
 
   if (parsed.kind === 'text') {
-    const found = await store.findText(parsed.text);
-    appearsInTanach = found ? entryMatch(found) : null;
+    const entry = await store.findText(parsed.text);
+    appearsInTanach = entry ? entryMatch(entry) : null;
   }
 
   const englishBatch = new EnglishBatch(input.english);
@@ -96,10 +100,11 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   applyEnglishAll([...matches, ...nearest], english);
   if (appearsInTanach) applyEnglish(appearsInTanach, english);
 
-  if (matches.length === 0) {
-    notes.push(`No phrase in Tanach has the value ${value}${text ? ` (${text})` : ''}.`);
+  if (total === 0) {
+    const narrowed = book || section || parsha || words !== undefined;
+    notes.push(`No phrase in ${narrowed ? 'the part of Tanach searched' : 'Tanach'} has the value ${value}${text ? ` (${text})` : ''}.`);
   }
-  notes.push(...nearNotes(value, matches, nearest));
+  notes.push(...nearNotes(value, found, nearest, offset));
   if ([...matches, ...nearest].some((m) => m.reading === 'kri')) {
     notes.push('Matches marked kri give the read tradition; the written text is ksiv.');
   }
@@ -118,6 +123,9 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     value,
     method,
     count: matches.length,
+    total,
+    limit,
+    offset,
     matches,
     rarity,
     appearsInTanach,

@@ -249,7 +249,7 @@ export function memoryStore(): IndexStore {
         entries = entries.filter((e) => parshiyos.includes(verseByKey.get(`${e.book}:${e.chapter}:${e.verse}`)?.parsha ?? ''));
       }
       if (f.words !== undefined) entries = entries.filter((e) => e.words === f.words);
-      return entries.slice(0, f.limit).map((e) => ({ ...e }));
+      return entries.slice(f.offset ?? 0, (f.offset ?? 0) + f.limit).map((e) => ({ ...e }));
     },
 
     async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
@@ -273,9 +273,16 @@ export function memoryStore(): IndexStore {
           isUnit: entry.isUnit,
           occurrences: entry.occurrences,
         });
-        if (out.length >= f.limit) break;
       }
-      return out;
+      return out.slice(f.offset ?? 0, (f.offset ?? 0) + f.limit);
+    },
+
+    async countByValue(method, values, f) {
+      const all = { ...f, limit: Infinity };
+      const found = await Promise.all(
+        values.map((value) => (method === 'standard' ? this.lookup(value, all) : this.lookupMethod(method, value, all))),
+      );
+      return found.map((rows) => rows.length);
     },
 
     async nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]> {

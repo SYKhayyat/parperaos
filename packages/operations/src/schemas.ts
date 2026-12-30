@@ -110,6 +110,12 @@ const DAF_INFO = {
   },
 };
 
+const PAGE = {
+  total: { type: 'integer', description: 'How many matches there are in all; offset reaches the rest.' },
+  limit: { type: 'integer' },
+  offset: { type: 'integer' },
+} as const;
+
 const NAME_PASUK = {
   type: 'object',
   required: ['name', 'first', 'last', 'count', 'verses', 'notes'],
@@ -153,14 +159,15 @@ export const COMPONENT_SCHEMAS = {
   Rarity: RARITY,
   Lookup: {
     type: 'object',
-    required: ['query', 'kind', 'text', 'value', 'method', 'count', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
+    required: ['query', 'kind', 'text', 'value', 'method', 'count', 'total', 'limit', 'offset', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
     properties: {
       query: { type: 'string' },
       kind: { type: 'string', enum: ['number', 'text'] },
       text: { type: ['string', 'null'] },
       value: { type: 'integer' },
       method: { type: 'string' },
-      count: { type: 'integer' },
+      count: { type: 'integer', description: 'How many matches are in this answer.' },
+      ...PAGE,
       matches: arrayOf(ref('Match')),
       nearest: arrayOf(ref('Match')),
       rarity: nullable(ref('Rarity')),
@@ -258,10 +265,11 @@ export const COMPONENT_SCHEMAS = {
   },
   Solve: {
     type: 'object',
-    required: ['equation', 'unknownValue', 'matches', 'notes'],
+    required: ['equation', 'unknownValue', 'total', 'limit', 'offset', 'matches', 'notes'],
     properties: {
       equation: { type: 'string' },
       unknownValue: { type: 'integer' },
+      ...PAGE,
       matches: arrayOf(ref('Match')),
       nearest: arrayOf(ref('Match')),
       notes: NOTES,

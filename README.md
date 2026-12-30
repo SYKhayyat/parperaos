@@ -30,12 +30,13 @@ A name may be typed in English letters too (`Moshe`, `Sarah`). It is read as Heb
 A real answer from the live MCP server: `gematria_lookup` with `q` = משה and `limit` = 3.
 
 ```
-משה → 345 (משה) · method standard · top 3 of 392 matches
+משה → 345 (משה) · method standard · 392 matches
 Rarity: uncommon — 392 of 540,571 different phrases in Tanach have this value, so a match is uncommon.
 Appears in Tanach: • משה = 345 — Exodus 2:10 (שמות ב:י) [1 word; 729 times]
 • ענני יהוה כי טוב חסדך = 345 — Psalms 69:17 (תהילים סט:יז) [5 words]
 • והנה דבר יהוה אליו = 345 — Genesis 15:4 (בראשית טו:ד) [4 words; 2 times]
 • ויאמר לו אליהו = 345 — II Kings 2:4 (מלכים ב ב:ד) [3 words; 2 times]
+Showing 1-3 of 392; raise offset for more.
 ```
 
 In Claude: Settings → Connectors → Add custom connector, give it the MCP address above, choose the API key sign-in, and enter the class key (the value of `CLASS_KEY`) as the bearer key. Then ask:
@@ -98,6 +99,10 @@ A value can have hundreds of matches, and the API returns the top 20. They are c
 
 The rank is worked out when the index is built, so a lookup is a short read from the start of the list.
 
+## Paging
+
+`limit` (1 to 100, default 20) and `offset` (default 0) give one part of a lookup or an equation, and `total` says how many matches there are in all under the same filters. The order is fixed, so `offset=20` starts right after the first 20. An `offset` past the last match gives an empty `matches` and a note that says so. For a method other than standard, the total counts the phrases indexed for it.
+
 ## Near values
 
 `within` (0 to 10, default 0) on a lookup or an equation also lists values that far from the exact one. Exact matches come first, then those 1 away, then 2, the lower value before the higher, and the ranking rule inside each value. Each match says its `difference` (its value minus the value asked), and `limit` covers the whole list.
@@ -110,10 +115,10 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 | Path | Answers |
 |---|---|
-| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha` (a name, or `this week`, `next week`, `last week`), `il`, `words`, `method`, `limit`, `within` |
+| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha` (a name, or `this week`, `next week`, `last week`), `il`, `words`, `method`, `limit`, `offset`, `within` |
 | `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
 | `/v1/check?claim=` | is `משיח = נחש` true? |
-| `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `within` |
+| `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `offset`, `within` |
 | `/v1/connect?names=` | what links two to five names |
 | `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `il`, `limit` (default 10), `use_all` |
 | `/v1/name-pasuk?name=` | pesukim for a name |

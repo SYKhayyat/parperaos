@@ -1,6 +1,6 @@
 import { BOOKS, InputError, valueOf, type IndexStore, type PhrasePlace } from '@parperaos/core';
 import type { Phrase, PhraseVerse } from './types';
-import { applyEnglishAll, checkLimit, loadEnglishFor, refKey, sourceOf, type Ctx, type EnglishRef } from './shared';
+import { applyEnglishAll, checkLimit, checkOffset, loadEnglishFor, refKey, sourceOf, type Ctx, type EnglishRef } from './shared';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface PhraseInput {
@@ -63,10 +63,7 @@ async function longPhraseHits(store: IndexStore, words: string[]): Promise<Hit[]
 export async function phrase(store: IndexStore, input: PhraseInput, ctx: Ctx): Promise<Phrase> {
   void ctx;
   const limit = checkLimit(input.limit);
-  const offset = input.offset ?? 0;
-  if (!Number.isInteger(offset) || offset < 0) {
-    throw new InputError('bad_parameter', 'offset must be a whole number of at least 0.', 'Send offset=0 for the first page.');
-  }
+  const offset = checkOffset(input.offset);
   const { parsed, assumed } = readQuery(input.q);
   const read = assumedList([assumed]);
   if (parsed.kind !== 'text') {

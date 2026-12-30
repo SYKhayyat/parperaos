@@ -148,6 +148,9 @@ describe('formatting', () => {
       value: 345,
       method: 'standard',
       count: 1,
+      total: 1,
+      limit: 20,
+      offset: 0,
       matches: [
         {
           text: 'אל שדי',
@@ -178,6 +181,9 @@ describe('formatting', () => {
       text: null,
       value: 913,
       count: 0,
+      total: 0,
+      limit: 20,
+      offset: 0,
       matches: [],
     };
     expect(cardFromLookup(numberLookup, ' 913 ')).toEqual({ name: '913', value: 913, phrase: '', source: '' });

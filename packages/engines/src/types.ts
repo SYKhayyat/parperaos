@@ -43,7 +43,11 @@ export interface Lookup {
   text: string | null;
   value: number;
   method: string;
+  /** How many are in this answer; total is how many there are. */
   count: number;
+  total: number;
+  limit: number;
+  offset: number;
   matches: Match[];
   rarity: Rarity | null;
   appearsInTanach: Match | null;
@@ -86,6 +90,9 @@ export interface Check {
 export interface Solve {
   equation: string;
   unknownValue: number;
+  total: number;
+  limit: number;
+  offset: number;
   matches: Match[];
   /** Closest values with matches, given only when `matches` is empty. */
   nearest?: Match[];

@@ -45,6 +45,40 @@ describe('within', () => {
     expect(result.count).toBe(2);
   });
 
+  it.each([0, 10])('pages through the same list with within=%s', async (within) => {
+    const all = await lookup(store, { q: '345', within, limit: 100 }, ctx);
+    expect(all.total).toBe(all.count);
+    const pages = [];
+    for (let offset = 0; offset < all.total; offset += 2) {
+      const page = await lookup(store, { q: '345', within, limit: 2, offset }, ctx);
+      const solved = await solve(store, { equation: '? = 345', within, limit: 2, offset }, ctx);
+      expect(page).toMatchObject({ total: all.total, limit: 2, offset, notes: all.notes });
+      expect(solved).toMatchObject({ total: all.total, limit: 2, offset });
+      expect(solved.matches.map((m) => m.text)).toEqual(page.matches.map((m) => m.text));
+      pages.push(...page.matches);
+    }
+    expect(pages).toEqual(all.matches);
+  });
+
+  it('says a page is past the end instead of saying there is no match', async () => {
+    const { total } = await lookup(store, { q: '345' }, ctx);
+    for (const past of [
+      await lookup(store, { q: '345', offset: total }, ctx),
+      await solve(store, { equation: '? = 345', offset: total }, ctx),
+    ]) {
+      expect(past.matches).toEqual([]);
+      expect(past.total).toBe(total);
+      expect(past).not.toHaveProperty('nearest');
+      expect(past.notes.join(' ')).toContain(`offset ${total} is past the last of the ${total} matches.`);
+      expect(past.notes.join(' ')).not.toContain('No phrase');
+    }
+  });
+
+  it.each([-1, 1.5])('rejects offset=%s', async (offset) => {
+    await expect(lookup(store, { q: '345', offset }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
+    await expect(solve(store, { equation: '? = 345', offset }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
+  });
+
   it('works on solve', async () => {
     const result = await solve(store, { equation: '? = 345', within: 3 }, ctx);
     expect(result.matches[0]?.difference).toBe(0);

@@ -116,20 +116,17 @@ function lookupFilters(filters: Record<string, string | number>): string | null 
   return parts.length ? `Filters: ${parts.join(', ')}` : null;
 }
 
-function lookupCount(l: Lookup): string {
-  const limit = typeof l.filters.limit === 'number' ? l.filters.limit : null;
-  const narrowed = Object.keys(l.filters).some((name) => name !== 'method' && name !== 'limit');
-  const cut = limit !== null && l.count >= limit;
-  const total = l.method === 'standard' && !narrowed && l.rarity ? l.rarity.distinctTexts : null;
-  if (!cut || (total !== null && total <= l.count)) return count(l.count, 'match', 'matches');
-  if (total !== null) return `top ${l.count} of ${total} matches`;
-  return `top ${l.count} matches`;
+/** Says which part of a longer list this is; nothing when the whole list is shown. */
+function pageLine(page: { total: number; offset: number }, shown: number): string[] {
+  if (shown === 0 || shown >= page.total) return [];
+  const last = page.offset + shown;
+  return [`Showing ${page.offset + 1}-${last} of ${page.total}${last < page.total ? '; raise offset for more' : ''}.`];
 }
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
   lines.push(...assumedLines(l.assumed));
-  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
+  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${count(l.total, 'match', 'matches')}`);
   if (l.expression) {
     const terms = l.expression.terms.map((t) => `${t.text} = ${t.value}`).join(', ');
     lines.push(`Arithmetic: ${l.expression.text} = ${l.expression.result} (terms: ${terms})`);
@@ -142,6 +139,7 @@ export function renderLookup(l: Lookup): string {
     lines.push(`Appears in Tanach${note}: ${matchLine(l.appearsInTanach)}`);
   }
   lines.push(...matchesBlock(l.matches));
+  lines.push(...pageLine(l, l.matches.length));
   lines.push(...nearestBlock(l.nearest));
   lines.push(...noteLines(l.notes));
   return lines.join('\n');
@@ -187,6 +185,7 @@ export function renderSolve(s: Solve): string {
   const lines: string[] = [];
   lines.push(`${s.equation} → the gap is worth ${s.unknownValue}`);
   lines.push(...matchesBlock(s.matches));
+  lines.push(...pageLine(s, s.matches.length));
   lines.push(...nearestBlock(s.nearest));
   lines.push(...noteLines(s.notes));
   return lines.join('\n');
@@ -251,9 +250,7 @@ export function renderPhrase(p: Phrase): string {
     lines.push(`• ${v.text} — ${source(v.source)}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
     lines.push(...englishLine(v.english));
   }
-  if (p.verses.length > 0 && p.verses.length < p.total) {
-    lines.push(`Showing ${p.offset + 1}-${p.offset + p.verses.length} of ${p.total}; raise offset for more.`);
-  }
+  lines.push(...pageLine(p, p.verses.length));
   lines.push(...noteLines(p.notes));
   return lines.join('\n');
 }

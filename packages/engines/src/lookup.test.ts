@@ -54,8 +54,13 @@ describe('lookup', () => {
   it('passes every filter to the method lookup and takes occurrences and isUnit from the row', async () => {
     let seen: unknown = null;
     const base = memoryStore();
+    let counted: unknown = null;
     const synthetic: IndexStore = {
       ...base,
+      async countByValue(method, values, f) {
+        counted = { method, values, f };
+        return [7];
+      },
       async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
         seen = { method, value, f };
         return [{
@@ -64,12 +69,14 @@ describe('lookup', () => {
         }];
       },
     };
-    const result = await lookup(synthetic, { q: '345', method: 'atbash', book: 'Genesis', parsha: 'Bereishis', words: 1, limit: 3 }, ctx);
+    const result = await lookup(synthetic, { q: '345', method: 'atbash', book: 'Genesis', parsha: 'Bereishis', words: 1, limit: 3, offset: 2 }, ctx);
     expect(seen).toEqual({
       method: 'atbash',
       value: 345,
-      f: { limit: 3, book: 'genesis', parshiyos: ['bereshit'], words: 1 },
+      f: { limit: 3, offset: 2, book: 'genesis', parshiyos: ['bereshit'], words: 1 },
     });
+    expect(counted).toEqual({ method: 'atbash', values: [345], f: { book: 'genesis', parshiyos: ['bereshit'], words: 1 } });
+    expect(result).toMatchObject({ total: 7, limit: 3, offset: 2 });
     expect(result.matches[0].occurrences).toBe(7);
     expect(result.matches[0].isUnit).toBe(false);
     expect(result.rarity).toBeNull();

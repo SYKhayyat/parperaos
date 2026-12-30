@@ -68,6 +68,8 @@ export interface LookupFilter {
   parshiyos?: string[];
   words?: number;
   limit: number;
+  /** How many to skip, in the order of the answer. */
+  offset?: number;
   includeRepeats?: boolean;
 }
 
@@ -88,6 +90,8 @@ export interface PhrasePlace {
 export interface IndexStore {
   lookup(value: number, f: LookupFilter): Promise<Entry[]>;
   lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]>;
+  /** How many rows a lookup of each value has in all, whatever the limit and offset. */
+  countByValue(method: MethodId, values: number[], f: Omit<LookupFilter, 'limit' | 'offset'>): Promise<number[]>;
   /** The closest value below and above `value` that has a phrase passing the filter. */
   nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]>;
   valueStats(value: number): Promise<ValueStats>;

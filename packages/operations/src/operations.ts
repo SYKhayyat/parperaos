@@ -14,6 +14,12 @@ const ENGLISH = {
   tool: 'False leaves out the JPS 1917 English translation, e.g. false (default true)',
 } as const satisfies Param;
 
+const MATCH_OFFSET = {
+  type: 'integer', min: 0,
+  description: 'How many matches to skip, default 0; total in the answer says how many there are.',
+  tool: 'How many matches to skip, for the next page, e.g. 20 (default 0)',
+} as const;
+
 const WEEK_IL = {
   type: 'boolean',
   description: 'true for the Eretz Yisrael calendar when parsha is a week such as "this week", default false.',
@@ -63,6 +69,7 @@ export const OPERATIONS = {
         description: 'How many matches to return, default 20.',
         tool: 'How many matches to return, 1 to 100, e.g. 10 (default 20)',
       },
+      offset: MATCH_OFFSET,
       within: {
         type: 'integer', min: 0, max: 10,
         description: 'Also return values up to this far from the exact one, exact matches first, default 0.',
@@ -135,6 +142,7 @@ export const OPERATIONS = {
         description: 'How many matches to return.',
         tool: 'How many matches to return, 1 to 100, e.g. 10 (default 20)',
       },
+      offset: MATCH_OFFSET,
       within: {
         type: 'integer', min: 0, max: 10,
         description: 'Also return values up to this far from the exact one, exact matches first, default 0.',
@@ -146,7 +154,7 @@ export const OPERATIONS = {
       name: 'solve_gematria_equation',
       title: 'Fill the gap in a gematria equation',
       description:
-        `Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and each pasuk's English (JPS 1917; english=false omits it). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ? and + - * / or parentheses; within adds nearby values, and with no exact match the nearest are given. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word use gematria_breakdown; to have operations chosen for names use combine_names.`,
+        `Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, notes, the total and each pasuk's English (JPS 1917; english=false omits it). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ? and + - * / or parentheses; within adds nearby values, and with no exact match the nearest are given. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word use gematria_breakdown; to have operations chosen for names use combine_names.`,
     },
   },
   connect: {

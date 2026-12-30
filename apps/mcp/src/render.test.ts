@@ -15,6 +15,7 @@ import {
   renderNamePasuk,
   renderSimcha,
   renderSkips,
+  renderSolve,
   renderToday,
 } from './render.js';
 import {
@@ -30,6 +31,7 @@ import {
   namePasukFixture,
   simchaFixture,
   skipsFixture,
+  solveFixture,
   todayFixture,
   verseFixture,
 } from './fixtures.js';
@@ -116,36 +118,23 @@ describe('lookup echoes the filters applied', () => {
   });
 });
 
-describe('lookup count says when the list may be cut', () => {
-  const full: Lookup = { ...lookupFixture, count: 20, filters: { method: 'standard', limit: 20 } };
+describe('a list that is cut says which part it is', () => {
+  const page: Lookup = { ...lookupFixture, total: 41 };
 
-  it('says top N of M when the standard list is cut with no filters', () => {
-    const text = renderLookup(full);
-    expect(text).toContain('top 20 of 1204 matches');
+  it('gives the total and how to reach the rest', () => {
+    const text = renderLookup({ ...page, offset: 20 });
+    expect(text).toContain('41 matches');
+    expect(text).toContain('Showing 21-21 of 41; raise offset for more.');
+    expect(renderSolve({ ...solveFixture, matches: lookupFixture.matches, total: 41 })).toContain('Showing 1-1 of 41; raise offset for more.');
   });
 
-  it('says top N without M when a filter narrows the list', () => {
-    const text = renderLookup({ ...full, filters: { ...full.filters, book: 'genesis' } });
-    expect(text).toContain('top 20 matches');
-    expect(text).not.toContain('top 20 of');
+  it('does not offer more on the last page', () => {
+    expect(renderLookup({ ...page, offset: 40 })).toContain('Showing 41-41 of 41.');
   });
 
-  it('says top N without M for a non-standard method', () => {
-    const text = renderLookup({ ...full, method: 'gadol' });
-    expect(text).toContain('top 20 matches');
-    expect(text).not.toContain('top 20 of');
-  });
-
-  it('never says top when the list is complete', () => {
-    const text = renderLookup({ ...lookupFixture, filters: { method: 'standard', limit: 20 } });
-    expect(text).toContain('1 match');
-    expect(text).not.toContain('top');
-  });
-
-  it('says the plain count when the distinct total is no more than shown', () => {
-    const text = renderLookup({ ...full, rarity: { ...lookupFixture.rarity!, distinctTexts: 20 } });
-    expect(text).toContain('20 matches');
-    expect(text).not.toContain('top');
+  it('says nothing when the list is complete or the page is empty', () => {
+    expect(renderLookup(lookupFixture)).not.toContain('Showing');
+    expect(renderLookup({ ...page, count: 0, matches: [], offset: 50 })).not.toContain('Showing');
   });
 });
 

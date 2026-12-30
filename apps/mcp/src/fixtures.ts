@@ -36,6 +36,9 @@ export const lookupFixture: Lookup = {
   value: 345,
   method: 'standard',
   count: 1,
+  total: 1,
+  limit: 20,
+  offset: 0,
   matches: [
     {
       text: 'אל שדי',
@@ -109,6 +112,9 @@ export const checkFixture: Check = {
 export const solveFixture: Solve = {
   equation: 'משה + ? = תורה',
   unknownValue: 266,
+  total: 0,
+  limit: 20,
+  offset: 0,
   matches: [],
   notes: ['No phrases of that value were found.'],
 };

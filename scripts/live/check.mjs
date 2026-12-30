@@ -187,7 +187,7 @@ const VALIDATORS = {
     if (body.text !== null) needStr(body.text, `${p}.text`, e);
     needNum(body.value, `${p}.value`, e);
     needStr(body.method, `${p}.method`, e);
-    needNum(body.count, `${p}.count`, e);
+    for (const key of ['count', 'total', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
     if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     if (body.method === 'standard') vRarity(body.rarity, `${p}.rarity`, e);
@@ -266,7 +266,7 @@ const VALIDATORS = {
   solve(body, p, e) {
     if (!needObj(body, p, e)) return;
     needStr(body.equation, `${p}.equation`, e);
-    needNum(body.unknownValue, `${p}.unknownValue`, e);
+    for (const key of ['unknownValue', 'total', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
     if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     needStrArr(body.notes, `${p}.notes`, e);
@@ -821,10 +821,10 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   // ---------- Hostile input ----------
   const ROUTES = [
-    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'within'] },
+    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'offset', 'within'] },
     { name: 'breakdown', path: '/v1/breakdown', base: { q: 'משה' }, params: ['q'] },
     { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
-    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit', 'within'] },
+    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit', 'offset', 'within'] },
     { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
     { name: 'combine', path: '/v1/combine', base: { names: 'אברהם,שרה', parsha: 'bereshit' }, params: ['names', 'parsha', 'il', 'book', 'chapter', 'limit', 'use_all'] },
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
@@ -931,6 +931,15 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const said = week.notes.some((n) => /^This week\b.*Shabbos \d{4}-\d\d-\d\d/.test(n));
     if (isStr(week.filters.parsha) && week.filters.parsha !== 'this week' && said) ok("contract: this week's parsha is named in the answer");
     else fail("contract: this week's parsha is named in the answer", 'GET /v1/lookup?q=345&parsha=this week', 'filters.parsha is a parsha and a note gives its name and Shabbos', trunc(JSON.stringify({ filters: week.filters, notes: week.notes })));
+  }
+  const [firstTwo, second] = await Promise.all([
+    shapeCheck('contract: /v1/lookup first page shape', '/v1/lookup?q=345&limit=2', 'lookup'),
+    shapeCheck('contract: /v1/lookup second page shape', '/v1/lookup?q=345&limit=1&offset=1', 'lookup'),
+  ]);
+  if (firstTwo && second) {
+    const same = second.matches.length === 1 && second.matches[0].text === firstTwo.matches[1]?.text;
+    if (same && second.total === firstTwo.total && second.total >= 2) ok('contract: offset gives the next page of a lookup');
+    else fail('contract: offset gives the next page of a lookup', 'GET /v1/lookup?q=345&limit=1&offset=1', 'the second match of limit=2, with the same total', trunc(JSON.stringify({ total: second.total, matches: second.matches.map((m) => m.text) })));
   }
   const breakdown = await shapeCheck('contract: /v1/breakdown shape', `/v1/breakdown?q=${enc('משה')}`, 'breakdown');
   if (breakdown) {

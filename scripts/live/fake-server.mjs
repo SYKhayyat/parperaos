@@ -363,11 +363,18 @@ function readQ(v) {
   return read === null ? null : { kind: 'text', hebrew: read.hebrew, assumed: read.assumed };
 }
 
+function pageOf(matches, params, lies) {
+  const limit = Number(params.get('limit') ?? 20);
+  const offset = Number(params.get('offset') ?? 0);
+  const from = lies.offsetIgnored ? 0 : offset;
+  return { matches: matches.slice(from, from + limit), limit, offset };
+}
+
 const ALLOWED = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'within', 'english'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'offset', 'within', 'english'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit', 'within', 'english'],
+  '/v1/solve': ['equation', 'limit', 'offset', 'within', 'english'],
   '/v1/connect': ['names', 'english'],
   '/v1/combine': ['names', 'parsha', 'il', 'book', 'chapter', 'limit', 'use_all', 'english'],
   '/v1/name-pasuk': ['name', 'english'],
@@ -449,6 +456,7 @@ function startApi(port, baseLies, tls, key) {
       if (params.has('words') && !isInt(params.get('words'), 1, 5)) return fail(400, 'bad_parameter', 'words must be 1..5.', 'Use a whole number from 1 to 5.');
       if (params.has('method') && !METHODS.includes(params.get('method'))) return fail(400, 'unknown_method', 'Unknown method.', `Use one of: ${METHODS.join(', ')}.`);
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('offset') && !isInt(params.get('offset'), 0, Number.MAX_SAFE_INTEGER)) return fail(400, 'bad_parameter', 'offset must be 0 or more.', 'Use a whole number.');
       if (params.has('within') && !isInt(params.get('within'), 0, 10)) return fail(400, 'bad_parameter', 'within must be 0..10.', 'Use a whole number from 0 to 10.');
       const isNumber = read.kind === 'number';
       const hebrew = isNumber ? '' : read.hebrew;
@@ -464,9 +472,10 @@ function startApi(port, baseLies, tls, key) {
       if (Number(params.get('within') ?? 0) > 0) {
         for (const m of matches) m.difference = m.value - value + (lies.wrongDifference ? 1 : 0);
       }
+      const { matches: page, limit, offset } = pageOf(matches, params, lies);
       return sendJson(res, 200, withAssumed({
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value, expression,
-        method, count: matches.length, matches,
+        method, count: page.length, total: matches.length, limit, offset, matches: page,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
         appearsInTanach: matches[0] ?? null,
         filters: thisWeek ? { parsha: 'vayechi' } : {},
@@ -529,12 +538,13 @@ function startApi(port, baseLies, tls, key) {
         return fail(400, 'bad_parameter', 'The equation must be in Hebrew letters.', 'Send the words in Hebrew, e.g. משה + ? = תורה.');
       }
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('offset') && !isInt(params.get('offset'), 0, Number.MAX_SAFE_INTEGER)) return fail(400, 'bad_parameter', 'offset must be 0 or more.', 'Use a whole number.');
       if (params.has('within') && !isInt(params.get('within'), 0, 10)) return fail(400, 'bad_parameter', 'within must be 0..10.', 'Use a whole number from 0 to 10.');
       const [left, right] = equation.split('=').map((s) => s.trim());
       const inLeft = left.includes('?');
       const unknownValue = evalExpression(inLeft ? right : left) - evalExpression((inLeft ? left : right).replace('?', '0'));
       const matches = matchesFor(unknownValue, [], lies);
-      return sendJson(res, 200, { equation, unknownValue, matches, notes: [] });
+      return sendJson(res, 200, { equation, unknownValue, total: matches.length, ...pageOf(matches, params, lies), notes: [] });
     }
     if (path === '/v1/connect') {
       const namesRaw = params.get('names');
@@ -803,10 +813,10 @@ function namePasuk(name, lies = {}) {
 
 function startMcp(port, lies, tls, key) {
   const TOOLS = [
-    ['gematria_lookup', ['q'], ['limit', 'within']],
+    ['gematria_lookup', ['q'], ['limit', 'offset', 'within']],
     ['gematria_breakdown', ['q'], []],
     ['check_gematria_claim', ['claim'], []],
-    ['solve_gematria_equation', ['equation'], ['limit', 'within']],
+    ['solve_gematria_equation', ['equation'], ['limit', 'offset', 'within']],
     ['connect_names', ['names'], []],
     ['combine_names', ['names'], ['parsha', 'il', 'book', 'chapter', 'limit', 'use_all']],
     ['name_pasuk', ['name'], []],

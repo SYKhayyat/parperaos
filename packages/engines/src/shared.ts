@@ -97,6 +97,14 @@ export function checkLimit(limit: number | undefined, fallback = DEFAULT_LIMIT):
   return value;
 }
 
+export function checkOffset(offset: number | undefined): number {
+  const value = offset ?? 0;
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InputError('bad_parameter', 'offset must be a whole number of at least 0.', 'Send offset=0 for the first page.');
+  }
+  return value;
+}
+
 export function checkWithin(within: number | undefined): number {
   if (within === undefined) return 0;
   if (!Number.isInteger(within) || within < 0 || within > MAX_WITHIN) {

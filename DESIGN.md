@@ -80,7 +80,7 @@ Default is always standard. Others run only when asked for, and the answer names
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, il, words, method, limit, within
+    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, il, words, method, limit, offset, within
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
@@ -88,7 +88,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/combine?names=&parsha=|book=&chapter=&il=&limit=&use_all=   2..6 names, arithmetic chosen for them; subset DP, max 500,000 pair operations, values <= 1,000,000
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
-    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, within)
+    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, offset, within)
     /v1/health
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
 Arithmetic (lookup, check, solve) is one small parser in packages/engines/src/expression.ts, with exact fractions and no eval. A lookup treats input as arithmetic only when an operator has a word or number on both sides, so plain input answers as before. An English name may stand in for a word in a lookup or claim; a hyphen between two English letters belongs to the name.

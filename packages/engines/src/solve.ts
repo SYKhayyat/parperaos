@@ -2,12 +2,13 @@ import { InputError, type IndexStore } from '@parperaos/core';
 import type { Solve } from './types';
 import { parseSide, splitEquation } from './equation';
 import { divide, evaluate, leaves, linear, subtract, toNumber } from './expression';
-import { applyEnglishAll, checkLimit, checkWithin, loadEnglishFor, type Ctx } from './shared';
+import { applyEnglishAll, checkLimit, checkOffset, checkWithin, loadEnglishFor, type Ctx } from './shared';
 import { matchesWithin, nearNotes, nearestMatches } from './near';
 
 export interface SolveInput {
   equation: string;
   limit?: number;
+  offset?: number;
   within?: number;
   english?: boolean;
 }
@@ -15,6 +16,7 @@ export interface SolveInput {
 export async function solve(store: IndexStore, input: SolveInput, ctx: Ctx): Promise<Solve> {
   void ctx;
   const limit = checkLimit(input.limit);
+  const offset = checkOffset(input.offset);
   const within = checkWithin(input.within);
   const [leftExpr, rightExpr] = splitEquation(input.equation, 'bad_claim');
   const left = parseSide(leftExpr, true, 'bad_claim');
@@ -48,18 +50,22 @@ export async function solve(store: IndexStore, input: SolveInput, ctx: Ctx): Pro
   evaluate(left, 'standard', 'bad_claim', value);
   evaluate(right, 'standard', 'bad_claim', value);
 
-  const matches = await matchesWithin(store, 'standard', value, within, { limit });
-  const nearest = matches.length === 0 ? await nearestMatches(store, 'standard', value, { limit }) : [];
+  const found = await matchesWithin(store, 'standard', value, within, { limit, offset });
+  const { matches, total } = found;
+  const nearest = total === 0 ? await nearestMatches(store, 'standard', value, { limit }) : [];
   const all = [...matches, ...nearest];
   const english = await loadEnglishFor(store, all.map((m) => m.source), input.english);
   applyEnglishAll(all, english);
   const notes: string[] = [];
-  if (matches.length === 0) notes.push(`No phrase in Tanach has the value ${value}.`);
-  notes.push(...nearNotes(value, matches, nearest));
+  if (total === 0) notes.push(`No phrase in Tanach has the value ${value}.`);
+  notes.push(...nearNotes(value, found, nearest, offset));
 
   return {
     equation: input.equation,
     unknownValue: value,
+    total,
+    limit,
+    offset,
     matches,
     ...(nearest.length > 0 ? { nearest } : {}),
     notes,
