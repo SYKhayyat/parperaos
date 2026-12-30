@@ -34,9 +34,13 @@ A real answer from the live MCP server: `gematria_lookup` with `q` = משה and 
 Number: שמ״ה · as a year 5345 (1584-1585) · 3 × 115, 5 × 69, 15 × 23
 Rarity: uncommon — 392 of 540,571 different phrases in Tanach have this value, so a match is uncommon.
 Appears in Tanach: • משה = 345 — Exodus 2:10 (שמות ב:י) [1 word; 729 times]
+  And the child grew, and she brought him unto Pharaoh’s daughter, and he became her son. And she called his name Moses, and said: ‘Because I drew him out of the water.’
 • ענני יהוה כי טוב חסדך = 345 — Psalms 69:17 (תהילים סט:יז) [5 words]
+  Answer me, O LORD, for Thy mercy is good; According to the multitude of Thy compassions turn Thou unto me.
 • והנה דבר יהוה אליו = 345 — Genesis 15:4 (בראשית טו:ד) [4 words; 2 times]
+  And, behold, the word of the LORD came unto him, saying: ‘This man shall not be thine heir; but he that shall come forth out of thine own bowels shall be thine heir.’
 • ויאמר לו אליהו = 345 — II Kings 2:4 (מלכים ב ב:ד) [3 words; 2 times]
+  And Elijah said unto him: ‘Elisha, tarry here, I pray thee; for the LORD hath sent me to Jericho.’ And he said: ‘As the LORD liveth, and as thy soul liveth, I will not leave thee.’ So they came to Jericho.—
 Showing 1-3 of 392; raise offset for more.
 ```
 

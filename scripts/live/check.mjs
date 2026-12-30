@@ -1244,7 +1244,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   {
     const failures = [];
-    for (const [ref, status] of [['Psalms 119', 400], ['Genesis 1:30-40', 404]]) {
+    for (const [ref, status] of [['Psalms 119', 400], ['Genesis 1:30-40', 400]]) {
       const path = `/v1/verse?ref=${enc(ref)}`;
       const res = await get(path);
       if (res.status !== status || !isStr(res.json?.error?.message) || !isStr(res.json?.error?.hint)) {

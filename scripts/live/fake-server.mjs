@@ -69,11 +69,11 @@ function sendPassage(res, [, name, chapterText, fromText, toText], lies) {
   const book = name.toLowerCase();
   const chapter = Number(chapterText);
   const error = (status, code, message, hint) => sendJson(res, status, { error: { code, message, hint } });
-  if (!BOOKS[book] || chapter < 1 || chapter > BOOKS[book]) return error(404, 'not_found', 'No such chapter.', 'Check the book and chapter.');
+  if (!BOOKS[book] || chapter < 1 || chapter > BOOKS[book]) return error(400, 'not_found', 'No such chapter.', 'Check the book and chapter.');
   const length = CHAPTER_LENGTHS[`${book} ${chapter}`] ?? 20;
   const from = fromText === undefined ? 1 : Number(fromText);
   const to = toText === undefined ? length : Number(toText);
-  if (to > length) return error(404, 'not_found', `The chapter ends at verse ${length}.`, 'Ask for a shorter range.');
+  if (to > length) return error(400, 'not_found', `The chapter ends at verse ${length}.`, 'Ask for a shorter range.');
   if (to - from + 1 > 90) return error(400, 'bad_reference', 'At most 90 verses can be read at once.', 'Ask for part of it.');
   const text = 'בראשית ברא אלהים';
   const verses = [];
@@ -711,7 +711,7 @@ function startApi(port, baseLies, tls, key) {
       if (!/^[\x20-\x7e]+$/.test(ref)) return fail(400, 'bad_parameter', 'ref contains bad characters.', 'Send a ref like Genesis 1:1.');
       const passage = /^([A-Za-z]+) (\d+)(?::(\d+)-(\d+))?$/.exec(ref);
       if (passage) return sendPassage(res, passage, lies);
-      if (!validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
+      if (!validRef(ref)) return fail(400, 'not_found', 'No such verse.', 'Check the book, chapter and verse.');
       const text = 'בראשית ברא אלהים';
       const words = text.split(' ');
       const m = /^([A-Za-z]+) (\d+):(\d+)$/.exec(ref);
@@ -731,7 +731,7 @@ function startApi(port, baseLies, tls, key) {
       const ref = params.get('ref');
       const q = params.get('q');
       if (ref === undefined && q === undefined) return fail(400, 'missing_parameter', 'ref or q is required.', 'Send ref=Genesis 1:1 or q= a word.');
-      if (ref !== undefined && !validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
+      if (ref !== undefined && !validRef(ref)) return fail(400, 'not_found', 'No such verse.', 'Check the book, chapter and verse.');
       if (q !== undefined && /[A-Za-z]/.test(q)) return fail(400, 'bad_parameter', 'q must be a Hebrew word or a number.', 'Send a number or Hebrew letters.');
       const read = q === undefined ? null : readQ(q);
       if (q !== undefined && read === null) return fail(400, 'bad_parameter', 'q must be a word or a number.', 'Send a number or Hebrew letters.');
@@ -746,7 +746,7 @@ function startApi(port, baseLies, tls, key) {
     if (path === '/v1/daf') {
       let date = params.get('date');
       if (refOrQInvalid(params)) return fail(400, 'bad_parameter', 'q or ref is not valid.', 'Send a Hebrew word, a number, or a ref.');
-      if (params.has('ref') && !validRef(params.get('ref'))) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
+      if (params.has('ref') && !validRef(params.get('ref'))) return fail(400, 'not_found', 'No such verse.', 'Check the book, chapter and verse.');
       const read = params.has('q') ? readQ(params.get('q')) : null;
       if (params.has('q') && read === null) return fail(400, 'bad_parameter', 'q must be a word or a number.', 'Send a number, Hebrew letters or an English spelling.');
       if (date === undefined) date = '2026-12-24';

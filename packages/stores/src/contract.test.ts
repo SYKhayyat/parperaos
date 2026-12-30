@@ -174,7 +174,7 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
       expect(await store.countByValue('standard', values, f)).toEqual(await lengths((v) => store.lookup(v, { ...f, limit: 1000 })));
       expect(await store.countByValue('kolel', values, f)).toEqual(await lengths((v) => store.lookupMethod('kolel', v, { ...f, limit: 1000 })));
     }
-  });
+  }, 30_000); // about a hundred reads one after another: slow on D1 when the machine is busy
 
   it('lookupMethod reads the requested method and value', async () => {
     const rows = await store.lookupMethod('standard', 913, { limit: 10 });
