@@ -40,6 +40,7 @@ const GOOD: [string, string][] = [
   ['daf English q', '/v1/daf?q=Moshe&date=2026-12-24'],
   ['today English q', '/v1/today?q=Sarah&date=2026-12-24'],
   ['lookup by number', '/v1/lookup?q=345'],
+  ['lookup in this week\'s parsha', '/v1/lookup?q=345&parsha=this%20week&il=true'],
   ['lookup with filters', '/v1/lookup?q=משה&section=torah&words=1&limit=5'],
   ['lookup with a book name and a parsha alias', '/v1/lookup?q=358&book=Genesis&parsha=Bereishis'],
   ['lookup with a method', '/v1/lookup?q=משה&method=standard'],

@@ -87,6 +87,14 @@ describe('lookup', () => {
     expect(byParshaHebrew.filters.parsha).toBe('bereshit');
   });
 
+  it('searches the parsha of a week and says which one that was', async () => {
+    const inBereshitWeek = { now: new Date('2026-10-07T12:00:00Z') };
+    const result = await lookup(store, { q: 'בראשית', parsha: 'this week' }, inBereshitWeek);
+    expect(result.filters.parsha).toBe('bereshit');
+    expect(result.count).toBeGreaterThan(0);
+    expect(result.notes[0]).toBe("This week's parsha is Bereshit, read on Shabbos 2026-10-10.");
+  });
+
   it('rejects an unknown book or parsha with a hint that is true', async () => {
     await expect(lookup(store, { q: '345', book: 'nowhere' }, ctx)).rejects.toMatchObject({ code: 'bad_reference' });
     try {

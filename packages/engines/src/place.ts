@@ -1,5 +1,6 @@
 import {
   BOOKS,
+  DOUBLE_PARSHIYOS,
   InputError,
   PARSHIYOS,
   normalize,
@@ -9,13 +10,17 @@ import {
   type LookupFilter,
   type VerseRow,
 } from '@parperaos/core';
+import { checkTimezone, civilDateAt, type Ctx } from './shared';
 
 /** Where to look, as the caller typed it. Every search that takes a place takes some of these. */
 export interface PlaceInput {
   book?: string;
   chapter?: number;
   section?: BookSection;
+  /** A parsha, a double one such as Matot-Masei, or this, next or last week. */
   parsha?: string;
+  /** Which reading "this week" follows: Eretz Yisrael or, by default, the rest of the world. */
+  il?: boolean;
 }
 
 /** One parsha, or the two of a double one. */
@@ -23,6 +28,8 @@ export interface ParshaPlace {
   slugs: string[];
   en: string;
   he: string;
+  /** Set when it was asked for as a week: which parsha that turned out to be. */
+  note?: string;
 }
 
 /** The same place after its names are read. */
@@ -106,25 +113,69 @@ const PARSHA_ALIASES: Record<string, string[]> = {
   'vzot-haberachah': ['vzos habracha', 'vzot habracha', "v'zot haberachah", 'vzot haberachah'],
 };
 
-function resolveParsha(input: string): ParshaPlace {
-  const raw = input.trim();
-  const folded = foldName(raw);
-  const parsha = PARSHIYOS.find(
-    (p) =>
-      p.slug === raw.toLowerCase() ||
-      foldName(p.slug) === folded ||
-      foldName(p.en) === folded ||
-      foldName(p.he) === folded ||
-      foldName(normalize(raw)) === foldName(p.he) ||
-      (PARSHA_ALIASES[p.slug] ?? []).some((a) => foldName(a) === folded),
-  );
-  if (!parsha) {
-    throw new InputError('bad_parameter', `There is no parsha called ${input}.`, 'Send a parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.');
-  }
-  return { slugs: [parsha.slug], en: parsha.en, he: parsha.he };
+// Days from today, by the folded name of the week.
+const WEEKS: Record<string, number> = {
+  thisweek: 0, thisparsha: 0, thisweeksparsha: 0, השבוע: 0, פרשתהשבוע: 0,
+  nextweek: 7, nextparsha: 7, nextweeksparsha: 7, השבועהבא: 7, שבועהבא: 7,
+  lastweek: -7, lastparsha: -7, lastweeksparsha: -7, השבועשעבר: -7, שבועשעבר: -7,
+};
+
+const WEEK_NAMES: Record<number, string> = { 0: 'This week', 7: 'Next week', [-7]: 'Last week' };
+
+const PARSHA_NAMES: readonly ReadonlySet<string>[] = PARSHIYOS.map(
+  (p) => new Set([p.slug, p.en, p.he, normalize(p.he), ...(PARSHA_ALIASES[p.slug] ?? [])].map(foldName)),
+);
+
+function joined(parshiyos: readonly { slug: string; en: string; he: string }[]): ParshaPlace {
+  return {
+    slugs: parshiyos.map((p) => p.slug),
+    en: parshiyos.map((p) => p.en).join('-'),
+    he: parshiyos.map((p) => p.he).join('-'),
+  };
 }
 
-export function readPlace(input: PlaceInput): Place {
+function namedParsha(typed: string): ParshaPlace | null {
+  for (const folded of new Set([foldName(typed), foldName(normalize(typed))])) {
+    if (folded === '') continue;
+    const one = PARSHA_NAMES.findIndex((names) => names.has(folded));
+    if (one >= 0) return joined([PARSHIYOS[one]]);
+    for (const [first, second] of DOUBLE_PARSHIYOS) {
+      const isDouble = [...PARSHA_NAMES[first]].some(
+        (name) => folded.startsWith(name) && PARSHA_NAMES[second].has(folded.slice(name.length)),
+      );
+      if (isDouble) return joined([PARSHIYOS[first], PARSHIYOS[second]]);
+    }
+  }
+  return null;
+}
+
+function addDays(civil: string, days: number): string {
+  return new Date(Date.parse(`${civil}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function parshaOfNamedWeek(days: number, today: string, il: boolean): ParshaPlace | null {
+  const date = addDays(today, days);
+  const parsha = parshaOfWeek(date, il);
+  if (!parsha) return null;
+  const week = parshaFor(date, { il });
+  const where = il ? ' in Eretz Yisrael' : '';
+  const note = week.special
+    ? `${WEEK_NAMES[days]}, Shabbos ${week.shabbos}, is ${week.special}${where}, so the next parsha read was used: ${parsha.en}, Shabbos ${week.next!.shabbos}.`
+    : `${WEEK_NAMES[days]}'s parsha${where} is ${parsha.en}, read on Shabbos ${week.shabbos}.`;
+  return { ...parsha, note };
+}
+
+function resolveParsha(input: string, today: () => string, il: boolean): ParshaPlace {
+  const folded = foldName(input);
+  const parsha = Object.hasOwn(WEEKS, folded) ? parshaOfNamedWeek(WEEKS[folded], today(), il) : namedParsha(input);
+  if (!parsha) {
+    throw new InputError('bad_parameter', `There is no parsha called ${input}.`, 'Send a parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית, or this week, next week or last week.');
+  }
+  return parsha;
+}
+
+/** Weeks are counted from `date`, or from today when there is none. */
+export function readPlace(input: PlaceInput, ctx: Ctx, date?: string): Place {
   const place: Place = {};
   if (input.book !== undefined) place.book = resolveBook(input.book);
   if (input.chapter !== undefined) {
@@ -139,7 +190,9 @@ export function readPlace(input: PlaceInput): Place {
     }
     place.section = input.section;
   }
-  if (input.parsha !== undefined) place.parsha = resolveParsha(input.parsha);
+  if (input.parsha !== undefined) {
+    place.parsha = resolveParsha(input.parsha, () => date ?? civilDateAt(ctx.now, checkTimezone(undefined)), !!input.il);
+  }
   return place;
 }
 

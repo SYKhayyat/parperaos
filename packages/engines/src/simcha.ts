@@ -102,7 +102,9 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   }
 
   if (input.parsha === undefined && !date) notes.push("No date was given, so this week's parsha was used.");
-  const parsha = readPlace({ parsha: input.parsha }).parsha ?? parshaOfWeek(date ?? civilDateAt(ctx.now, zone), il);
+  const day = date ?? civilDateAt(ctx.now, zone);
+  const parsha = readPlace({ parsha: input.parsha, il }, ctx, day).parsha ?? parshaOfWeek(day, il);
+  if (parsha?.note) notes.push(parsha.note);
   const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
   const tanachMatches = (await store.lookup(sum, { limit: 5 })).map(entryMatch);
 

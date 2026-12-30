@@ -74,17 +74,18 @@ Default is always standard. Others run only when asked for, and the answer names
   Kinnim and Midos have no daf marks in the source, so those seven dapim serve a perek each and answer `approximate: true`.
 - On a daf, punctuation plays the part trop plays in Tanach: a phrase between two stops is a unit.
 - The week's parsha is matched the same way, from `verses`.
+- Any `parsha` parameter also takes this, next or last week (New York's date; in simcha, the date given). engines/place.ts turns it into a parsha and a note saying which one. A Yom Tov Shabbos gives the next parsha read. `il` picks the Eretz Yisrael reading.
 - daf <-> parsha bridge: a phrase on today's daf equal to a phrase in this week's parsha, rarest value first.
 - Dates: `date` is a civil date; default is today in `tz` (default America/New_York). Answers say the Hebrew date changes at nightfall.
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, words, method, limit, within
+    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value + top 20. Optional: book, section, parsha, il, words, method, limit, within
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
     /v1/phrase?q=&limit=&offset=   whole words, nikud/te'amim ignored; limit 1..100, default 20
-    /v1/combine?names=&parsha=|book=&chapter=&limit=&use_all=   2..6 names, arithmetic chosen for them; subset DP, max 500,000 pair operations, values <= 1,000,000
+    /v1/combine?names=&parsha=|book=&chapter=&il=&limit=&use_all=   2..6 names, arithmetic chosen for them; subset DP, max 500,000 pair operations, values <= 1,000,000
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, within)

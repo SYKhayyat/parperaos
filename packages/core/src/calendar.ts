@@ -427,7 +427,8 @@ function specialDay(hy: number, hm: number, hd: number, il: boolean): string | n
   return null;
 }
 
-const COMBINABLE = new Map<number, number>([
+/** Parshiyos read together in some years, as positions in PARSHIYOS. */
+export const DOUBLE_PARSHIYOS: ReadonlyMap<number, number> = new Map<number, number>([
   [21, 22], [26, 27], [28, 29], [31, 32], [38, 39], [41, 42], [50, 51],
 ]);
 

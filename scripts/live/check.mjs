@@ -821,12 +821,12 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   // ---------- Hostile input ----------
   const ROUTES = [
-    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'within'] },
+    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'within'] },
     { name: 'breakdown', path: '/v1/breakdown', base: { q: 'משה' }, params: ['q'] },
     { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
     { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit', 'within'] },
     { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
-    { name: 'combine', path: '/v1/combine', base: { names: 'אברהם,שרה', parsha: 'bereshit' }, params: ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all'] },
+    { name: 'combine', path: '/v1/combine', base: { names: 'אברהם,שרה', parsha: 'bereshit' }, params: ['names', 'parsha', 'il', 'book', 'chapter', 'limit', 'use_all'] },
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
     { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
     { name: 'acrostic', path: '/v1/acrostic', base: { letters: 'אלול' }, params: ['letters', 'end'] },
@@ -925,6 +925,12 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const honest = near.matches.every((m, i) => m.difference === m.value - 345 && distances[i] <= 2 && (i === 0 || distances[i - 1] <= distances[i]));
     if (honest) ok('contract: near matches are exact first and state their difference');
     else fail('contract: near matches are exact first and state their difference', 'GET /v1/lookup?q=345&within=2', 'difference = value - 345, closest first', trunc(JSON.stringify(near.matches)));
+  }
+  const week = await shapeCheck('contract: /v1/lookup in a week shape', '/v1/lookup?q=345&parsha=this%20week', 'lookup');
+  if (week) {
+    const said = week.notes.some((n) => /^This week\b.*Shabbos \d{4}-\d\d-\d\d/.test(n));
+    if (isStr(week.filters.parsha) && week.filters.parsha !== 'this week' && said) ok("contract: this week's parsha is named in the answer");
+    else fail("contract: this week's parsha is named in the answer", 'GET /v1/lookup?q=345&parsha=this week', 'filters.parsha is a parsha and a note gives its name and Shabbos', trunc(JSON.stringify({ filters: week.filters, notes: week.notes })));
   }
   const breakdown = await shapeCheck('contract: /v1/breakdown shape', `/v1/breakdown?q=${enc('משה')}`, 'breakdown');
   if (breakdown) {

@@ -48,7 +48,6 @@ function workOut(q: string, method: MethodId): { expression: ExpressionReport; a
 }
 
 export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): Promise<Lookup> {
-  void ctx;
   const method = input.method === undefined ? 'standard' : checkMethodId(input.method);
   const worked = workOut(input.q, method);
   const expression = worked?.expression;
@@ -56,7 +55,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   const parsed = reading?.parsed ?? { kind: 'number' as const, value: worked!.expression.result };
   const assumed = worked?.assumed ?? assumedList([reading?.assumed]);
   const limit = checkLimit(input.limit);
-  const { book, section, parsha } = readPlace({ book: input.book, section: input.section, parsha: input.parsha });
+  const { book, section, parsha } = readPlace({ book: input.book, section: input.section, parsha: input.parsha, il: input.il }, ctx);
   const words = checkWords(input.words);
   const within = checkWithin(input.within);
 
@@ -65,6 +64,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   let appearsInTanach: Match | null = null;
   let rarity: Lookup['rarity'] = null;
   const notes: string[] = assumed.map(assumedNote);
+  if (parsha?.note) notes.push(parsha.note);
 
   if (parsed.kind === 'number') {
     text = null;

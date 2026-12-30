@@ -364,12 +364,12 @@ function readQ(v) {
 }
 
 const ALLOWED = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'within', 'english'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'within', 'english'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
   '/v1/solve': ['equation', 'limit', 'within', 'english'],
   '/v1/connect': ['names', 'english'],
-  '/v1/combine': ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all', 'english'],
+  '/v1/combine': ['names', 'parsha', 'il', 'book', 'chapter', 'limit', 'use_all', 'english'],
   '/v1/name-pasuk': ['name', 'english'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il', 'english'],
   '/v1/acrostic': ['letters', 'end', 'english'],
@@ -443,7 +443,9 @@ function startApi(port, baseLies, tls, key) {
       if (read === null) return fail(400, 'bad_parameter', 'q is not a number, Hebrew text or an English name.', 'Send a number, Hebrew letters or an English spelling such as Moshe.');
       if (params.has('book') && !BOOKS[params.get('book')]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
       if (params.has('section') && !['torah', 'neviim', 'ksuvim'].includes(params.get('section'))) return fail(400, 'bad_parameter', 'Unknown section.', 'Use torah, neviim or ktsuvim.');
-      if (params.has('parsha') && !/^[a-z-]{2,30}$/.test(params.get('parsha'))) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
+      const thisWeek = params.get('parsha') === 'this week';
+      if (params.has('parsha') && !thisWeek && !/^[a-z-]{2,30}$/.test(params.get('parsha'))) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
+      if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
       if (params.has('words') && !isInt(params.get('words'), 1, 5)) return fail(400, 'bad_parameter', 'words must be 1..5.', 'Use a whole number from 1 to 5.');
       if (params.has('method') && !METHODS.includes(params.get('method'))) return fail(400, 'unknown_method', 'Unknown method.', `Use one of: ${METHODS.join(', ')}.`);
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
@@ -466,7 +468,9 @@ function startApi(port, baseLies, tls, key) {
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value, expression,
         method, count: matches.length, matches,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
-        appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
+        appearsInTanach: matches[0] ?? null,
+        filters: thisWeek ? { parsha: 'vayechi' } : {},
+        notes: thisWeek && !lies.weekUnsaid ? ["This week's parsha is Vayechi, read on Shabbos 2026-12-26."] : [],
       }, read.assumed, lies));
     }
     if (path === '/v1/breakdown') {
@@ -562,6 +566,7 @@ function startApi(port, baseLies, tls, key) {
       const assumed = reads.map((r) => r.assumed).filter(Boolean);
       const parsha = params.get('parsha');
       const book = params.get('book');
+      if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
       if ((parsha === undefined) === (book === undefined)) return fail(400, 'bad_parameter', 'Give one of parsha or book.', 'Send parsha= or book=, not both.');
       if (parsha !== undefined && !/^[a-z-]{2,30}$/.test(parsha)) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
       if (book !== undefined && !BOOKS[book]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
@@ -803,7 +808,7 @@ function startMcp(port, lies, tls, key) {
     ['check_gematria_claim', ['claim'], []],
     ['solve_gematria_equation', ['equation'], ['limit', 'within']],
     ['connect_names', ['names'], []],
-    ['combine_names', ['names'], ['parsha', 'book', 'chapter', 'limit', 'use_all']],
+    ['combine_names', ['names'], ['parsha', 'il', 'book', 'chapter', 'limit', 'use_all']],
     ['name_pasuk', ['name'], []],
     ['simcha_vort', ['names'], ['date']],
     ['find_acrostic', ['letters'], ['end']],

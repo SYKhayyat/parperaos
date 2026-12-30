@@ -32,7 +32,7 @@ export async function skips(store: IndexStore, input: SkipsInput, ctx: Ctx): Pro
   if (input.book === undefined || input.book.trim() === '') {
     throw new InputError('missing_parameter', 'skips needs a book.', 'Send book=genesis, or another Tanach book.');
   }
-  const book = readPlace({ book: input.book }).book!;
+  const book = readPlace({ book: input.book }, ctx).book!;
 
   const raw = normalize(input.word);
   if (raw === '') {

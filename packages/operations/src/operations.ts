@@ -14,6 +14,12 @@ const ENGLISH = {
   tool: 'False leaves out the JPS 1917 English translation, e.g. false (default true)',
 } as const satisfies Param;
 
+const WEEK_IL = {
+  type: 'boolean',
+  description: 'true for the Eretz Yisrael calendar when parsha is a week such as "this week", default false.',
+  tool: 'True for the Eretz Yisrael calendar when parsha is a week, e.g. true',
+} as const satisfies Param;
+
 export const OPERATIONS = {
   lookup: {
     path: '/v1/lookup',
@@ -39,8 +45,8 @@ export const OPERATIONS = {
       },
       parsha: {
         type: 'string',
-        description: 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.',
-        tool: 'Limit to one parsha: English name, common spelling, slug or a Hebrew name in Hebrew letters (Bereishit, bereshit, בראשית), e.g. bereshit or בראשית',
+        description: 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית. A double parsha (Matot-Masei) and "this week", "next week" or "last week" work too; the answer says which parsha was used.',
+        tool: 'Limit to one parsha: English name, common spelling, slug or a Hebrew name in Hebrew letters (Bereishit, bereshit, בראשית), e.g. bereshit or בראשית. Also a double parsha (Matot-Masei), or this week, next week, last week for that week\'s parsha',
       },
       words: {
         type: 'integer', min: 1, max: 5,
@@ -62,6 +68,7 @@ export const OPERATIONS = {
         description: 'Also return values up to this far from the exact one, exact matches first, default 0.',
         tool: 'Also list values up to this far from the exact one, 0 to 10, e.g. 2 (default 0)',
       },
+      il: WEEK_IL,
       english: ENGLISH,
     },
     tool: {
@@ -177,8 +184,8 @@ export const OPERATIONS = {
       },
       parsha: {
         type: 'string',
-        description: 'Parsha name, slug or Hebrew name; send this or book.',
-        tool: 'Parsha to search, instead of book: English name, common spelling, slug or a Hebrew name in Hebrew letters (Beshalach, beshalach, בשלח), e.g. beshalach or בשלח',
+        description: 'Parsha name, slug or Hebrew name; send this or book. A double parsha (Matot-Masei) and "this week", "next week" or "last week" work too; the answer says which parsha was used.',
+        tool: 'Parsha to search, instead of book: English name, common spelling, slug or a Hebrew name in Hebrew letters (Beshalach, beshalach, בשלח), e.g. beshalach or בשלח. Also a double parsha (Matot-Masei), or this week, next week, last week for that week\'s parsha',
       },
       book: {
         type: 'string',
@@ -200,6 +207,7 @@ export const OPERATIONS = {
         description: 'false to let some names go unused, default true.',
         tool: 'False lets some names go unused, e.g. false (default true: each name exactly once)',
       },
+      il: WEEK_IL,
       english: ENGLISH,
     },
     tool: {
@@ -249,8 +257,8 @@ export const OPERATIONS = {
       },
       parsha: {
         type: 'string',
-        description: 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.',
-        tool: 'Parsha to build the vort from: English name, common spelling, slug or a Hebrew name in Hebrew letters (Ki Tavo, ki-tavo, כי תבוא), e.g. ki-tavo or כי תבוא',
+        description: 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis. A double parsha (Matot-Masei) and "this week", "next week" or "last week" work too; the answer says which parsha was used. With a date, the week is counted from it.',
+        tool: 'Parsha to build the vort from: English name, common spelling, slug or a Hebrew name in Hebrew letters (Ki Tavo, ki-tavo, כי תבוא), e.g. ki-tavo or כי תבוא. Also a double parsha (Matot-Masei), or this week, next week, last week for that week\'s parsha',
       },
       occasion: {
         type: 'string', values: ['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'],

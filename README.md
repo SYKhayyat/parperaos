@@ -110,12 +110,12 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 | Path | Answers |
 |---|---|
-| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit`, `within` |
+| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha` (a name, or `this week`, `next week`, `last week`), `il`, `words`, `method`, `limit`, `within` |
 | `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
 | `/v1/check?claim=` | is `משיח = נחש` true? |
 | `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `within` |
 | `/v1/connect?names=` | what links two to five names |
-| `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `limit` (default 10), `use_all` |
+| `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `il`, `limit` (default 10), `use_all` |
 | `/v1/name-pasuk?name=` | pesukim for a name |
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
 | `/v1/phrase?q=` | every pasuk where a word or phrase stands (whole words, nikud and te'amim ignored), with the total. Optional: `limit`, `offset` |
@@ -184,6 +184,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
 - **English spellings** (`assumed`). A name can be typed as it is spelled in English; the answer says which Hebrew spelling it read, offers the other likely spellings with their values, and marks a rule-based guess as one to check.
 - **Filters** on the lookup: book, section, parsha and number of words.
+- **The week's parsha by name** (`parsha=this week`, also next and last week, in English or Hebrew). A vort is usually wanted for a coming Shabbos, and a model should not have to work out the calendar. The answer states which parsha and Shabbos it used; on a Yom Tov week it takes the next parsha read, and says so. `il=true` follows Eretz Yisrael, which can be a parsha ahead.
 - **Near values** (`within`, and `nearest` when a number has no match). Gematria is often read with a difference of one or two, and an empty answer helps nobody; the difference is always stated.
 - **Finding a phrase** (`find_phrase`). "Where does it say that?" comes up before any gematria does. It needs no new table: it looks up the rows of the words' value and keeps those with the same letters. A phrase of four words or more is found by its rarest three words and checked against the pasuk, as written (ksiv).
 - **A playground** for people without Claude.

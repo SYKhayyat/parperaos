@@ -62,7 +62,7 @@ function expectMatchesHaveEnglish(matches: { source: Ref; english?: string }[]):
 function refFromWhere(where: string): Ref {
   const m = /^(.+) (\d+):(\d+)$/.exec(where);
   expect(m).not.toBeNull();
-  return { book: readPlace({ book: m![1] }).book!.slug, chapter: Number(m![2]), verse: Number(m![3]) };
+  return { book: readPlace({ book: m![1] }, { now: new Date(0) }).book!.slug, chapter: Number(m![2]), verse: Number(m![3]) };
 }
 
 function expectPageMatchEnglish(match: { where: string; english?: string }): void {

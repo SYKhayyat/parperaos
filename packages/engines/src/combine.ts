@@ -38,13 +38,17 @@ function readNames(input: CombineInput): { names: Combine['names']; read: Assume
   return { names, read: assumedList(readings.map((r) => r.assumed)) };
 }
 
-async function placeToSearch(store: IndexStore, input: CombineInput): Promise<{ place: Combine['place']; verses: VerseRow[] }> {
+async function placeToSearch(
+  store: IndexStore,
+  input: CombineInput,
+  ctx: Ctx,
+): Promise<{ place: Combine['place']; verses: VerseRow[]; note?: string }> {
   const typedParsha = input.parsha?.trim() || undefined;
   const typedBook = input.book?.trim() || undefined;
   if (!typedParsha === !typedBook || (input.chapter !== undefined && !typedBook)) {
     throw new InputError('bad_parameter', 'Combine needs one place: a parsha, or a book with an optional chapter.', 'Send parsha=bereshit, or book=psalms, or book=psalms with chapter=23.');
   }
-  const { book, chapter, parsha } = readPlace({ parsha: typedParsha, book: typedBook, chapter: input.chapter });
+  const { book, chapter, parsha } = readPlace({ parsha: typedParsha, book: typedBook, chapter: input.chapter, il: input.il }, ctx);
   let place: Combine['place'];
   let verses: VerseRow[];
   if (parsha) {
@@ -60,7 +64,7 @@ async function placeToSearch(store: IndexStore, input: CombineInput): Promise<{ 
   if (verses.length === 0) {
     throw new InputError('bad_reference', `There are no pesukim for ${place.en}.`, 'Check the chapter number, or name a parsha or a whole book.');
   }
-  return { place, verses };
+  return { place, verses, note: parsha?.note };
 }
 
 /** Calls back for every word, every phrase of up to five words and every whole pasuk. */
@@ -88,11 +92,10 @@ function longer(a: Span, b: Span): number {
 }
 
 export async function combine(store: IndexStore, input: CombineInput, ctx: Ctx): Promise<Combine> {
-  void ctx;
   const { names, read } = readNames(input);
   const limit = checkLimit(input.limit, 10);
   const useAll = input.useAll ?? true;
-  const { place, verses } = await placeToSearch(store, input);
+  const { place, verses, note } = await placeToSearch(store, input, ctx);
 
   const texts = new Map<number, Span>();
   eachSpan(verses, (span) => {
@@ -147,6 +150,7 @@ export async function combine(store: IndexStore, input: CombineInput, ctx: Ctx):
 
   const notes = [
     ...read.map(assumedNote),
+    ...(note ? [note] : []),
     `With addition, subtraction, multiplication and division to choose from, almost any names can be matched to something: ${thousands(matched.length)} different values in ${place.en} can be made from these names. Treat a match as a curiosity for a vort, not as a proof; the plainer the arithmetic, the more it is worth.`,
   ];
   if (results.length === 0) notes.push(`No word, phrase or pasuk in ${place.en} has a value these names can make. Try a larger place${useAll ? ' or use_all=false' : ''}.`);

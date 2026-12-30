@@ -74,6 +74,14 @@ describe('combine', () => {
     expect(out.notes[0]).toContain('almost any');
   });
 
+  it('combines in the parsha of a week and says which one that was', async () => {
+    const names = ['בראשית ברא אלהים', 'את השמים ואת הארץ'];
+    const out = await combine(store, { names, parsha: 'this week' }, { now: new Date('2026-10-07T12:00:00Z') });
+    expect(out.place).toEqual({ kind: 'parsha', en: 'Bereshit' });
+    expect(out.results[0].source.en).toBe('Genesis 1:1');
+    expect(out.notes).toContain("This week's parsha is Bereshit, read on Shabbos 2026-10-10.");
+  });
+
   it('gives results whose arithmetic equals the text value, simplest first', async () => {
     const out = await run({ names: ['משה', 'אהרן', 'מרים'], book: 'genesis', useAll: false, limit: 30 });
     expect(out.results.length).toBeGreaterThan(0);
