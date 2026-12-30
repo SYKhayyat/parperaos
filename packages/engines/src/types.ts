@@ -7,6 +7,7 @@ export interface Match {
   source: { book: string; chapter: number; verse: number; en: string; he: string };
   isUnit: boolean;
   reading?: 'kri';
+  english?: string;
 }
 
 export interface Rarity {
@@ -85,6 +86,7 @@ export interface NamePasuk {
     textMarked: string;
     source: Match['source'];
     containsName: boolean;
+    english?: string;
   }[];
   notes: string[];
 }
@@ -92,7 +94,7 @@ export interface NamePasuk {
 export interface Acrostic {
   letters: string;
   end: 'first' | 'last';
-  verses: { text: string; phrase: string; source: Match['source'] }[];
+  verses: { text: string; phrase: string; source: Match['source']; english?: string }[];
   notes: string[];
 }
 
@@ -110,6 +112,7 @@ export interface ExploreVerse {
   parsha: string | null;
   text: string;
   textMarked: string;
+  english?: string;
   value: number;
   letterCount: number;
   wordCount: number;
@@ -120,7 +123,7 @@ export interface ExploreVerse {
 }
 
 export interface BaalHaturim {
-  items: { source: Match['source']; text: string; mentionsGematria: boolean }[];
+  items: { source: Match['source']; text: string; mentionsGematria: boolean; english?: string }[];
   notes: string[];
 }
 
@@ -130,6 +133,7 @@ export interface PageMatch {
   words: number;
   isUnit: boolean;
   where: string;
+  english?: string;
 }
 
 export interface Daf {
@@ -183,7 +187,7 @@ export interface Simcha {
   pesukim: NamePasuk[];
   daf: Daf['daf'] | null;
   dafMatches: PageMatch[];
-  tehillim: { kapitel: number; firstVerse: string } | null;
+  tehillim: { kapitel: number; firstVerse: string; firstVerseEnglish?: string } | null;
   notes: string[];
 }
 

@@ -1,6 +1,6 @@
 import { BOOKS, InputError, letters, parseQuery, words as splitWords, type IndexStore, type VerseRow } from '@parperaos/core';
 import type { NamePasuk } from './types';
-import { sourceOf, type Ctx } from './shared';
+import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
 
 export interface NamePasukInput {
   name: string;
@@ -32,8 +32,7 @@ function bookOrder(book: string): number {
   return i < 0 ? BOOKS.length : i;
 }
 
-export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: Ctx): Promise<NamePasuk> {
-  void ctx;
+export async function namePasukVerses(store: IndexStore, input: NamePasukInput): Promise<NamePasuk> {
   const parsed = parseQuery(input.name);
   if (parsed.kind !== 'text') {
     throw new InputError('not_hebrew', 'A name-pasuk needs a name, not a number.', 'Send the name in Hebrew letters, for example משה for Moshe.');
@@ -96,4 +95,12 @@ export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: C
     verses,
     notes,
   };
+}
+
+export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: Ctx): Promise<NamePasuk> {
+  void ctx;
+  const result = await namePasukVerses(store, input);
+  const english = await loadEnglishFor(store, result.verses.map((v) => v.source));
+  applyEnglishAll(result.verses, english);
+  return result;
 }

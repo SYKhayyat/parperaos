@@ -220,3 +220,57 @@ export function civilDateAt(now: Date, zone: string): string {
   const get = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
+
+export interface EnglishRef {
+  book: string;
+  chapter: number;
+  verse: number;
+}
+
+export function refKey(ref: EnglishRef): string {
+  return `${ref.book}:${ref.chapter}:${ref.verse}`;
+}
+
+export class EnglishBatch {
+  private readonly refs = new Map<string, EnglishRef>();
+
+  add(ref: EnglishRef): void {
+    const key = refKey(ref);
+    if (!this.refs.has(key)) this.refs.set(key, { book: ref.book, chapter: ref.chapter, verse: ref.verse });
+  }
+
+  async load(store: IndexStore): Promise<Map<string, string>> {
+    const list = [...this.refs.values()];
+    const map = new Map<string, string>();
+    if (list.length === 0) return map;
+    let texts: (string | null)[];
+    try {
+      texts = await store.english(list);
+    } catch {
+      return map;
+    }
+    list.forEach((ref, i) => {
+      const text = texts[i];
+      if (typeof text === 'string' && text !== '') map.set(refKey(ref), text);
+    });
+    return map;
+  }
+}
+
+type WithSource = { source: { book: string; chapter: number; verse: number }; english?: string };
+
+export function applyEnglish<T extends WithSource>(item: T, english: Map<string, string>): T {
+  const text = english.get(refKey(item.source));
+  if (text !== undefined) item.english = text;
+  return item;
+}
+
+export function applyEnglishAll<T extends WithSource>(items: T[], english: Map<string, string>): void {
+  for (const item of items) applyEnglish(item, english);
+}
+
+export async function loadEnglishFor(store: IndexStore, refs: EnglishRef[]): Promise<Map<string, string>> {
+  const batch = new EnglishBatch();
+  for (const ref of refs) batch.add(ref);
+  return batch.load(store);
+}

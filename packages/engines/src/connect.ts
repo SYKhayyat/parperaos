@@ -1,6 +1,6 @@
 import { InputError, METHODS, parseQuery, valueOf, type IndexStore } from '@parperaos/core';
 import type { Connect } from './types';
-import { entryMatch, type Ctx } from './shared';
+import { EnglishBatch, applyEnglishAll, entryMatch, type Ctx } from './shared';
 
 export interface ConnectInput {
   names: string[];
@@ -41,6 +41,13 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
     const matches = gap >= 1 ? (await store.lookup(gap, { limit: 5 })).map(entryMatch) : [];
     bridges.push({ from: a.text, to: b.text, gap, matches });
   }
+
+  const englishBatch = new EnglishBatch();
+  for (const match of sumMatches) englishBatch.add(match.source);
+  for (const bridge of bridges) for (const match of bridge.matches) englishBatch.add(match.source);
+  const english = await englishBatch.load(store);
+  applyEnglishAll(sumMatches, english);
+  for (const bridge of bridges) applyEnglishAll(bridge.matches, english);
 
   const sharedByMethod: Connect['sharedByMethod'] = [];
   for (const method of Object.values(METHODS)) {

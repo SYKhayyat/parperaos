@@ -1,7 +1,7 @@
 import { InputError, type IndexStore } from '@parperaos/core';
 import type { Solve } from './types';
 import { parseSide, splitEquation, termValue, type Term } from './equation';
-import { checkLimit, entryMatch, type Ctx } from './shared';
+import { applyEnglishAll, checkLimit, entryMatch, loadEnglishFor, type Ctx } from './shared';
 
 export interface SolveInput {
   equation: string;
@@ -53,6 +53,8 @@ export async function solve(store: IndexStore, input: SolveInput, ctx: Ctx): Pro
 
   const rows = await store.lookup(value, { limit });
   const matches = rows.map(entryMatch);
+  const english = await loadEnglishFor(store, matches.map((m) => m.source));
+  applyEnglishAll(matches, english);
   const notes: string[] = [];
   if (matches.length === 0) notes.push(`No phrase in Tanach has the value ${value}.`);
 

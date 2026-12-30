@@ -11,6 +11,8 @@ import {
 } from '@parperaos/core';
 import type { Daf, PageMatch } from './types';
 import {
+  addSeqRefs,
+  applySeqEnglish,
   buildBridges,
   dafPageSeqs,
   dafTextSource,
@@ -18,6 +20,7 @@ import {
   parshaSeqsForSlugs,
 } from './page';
 import {
+  EnglishBatch,
   checkDate,
   checkTimezone,
   civilDateAt,
@@ -148,6 +151,9 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   }
 
   const parshaSeqs = parshaSlugs.length > 0 ? await parshaSeqsForSlugs(store, parshaSlugs) : [];
+  const englishBatch = new EnglishBatch();
+  addSeqRefs(englishBatch, parshaSeqs);
+  applySeqEnglish(parshaSeqs, await englishBatch.load(store));
   const bridges = await buildBridges(store, seqs, parshaSeqs);
   const matches: PageMatch[] = [];
   if (bridges.length === 0) {

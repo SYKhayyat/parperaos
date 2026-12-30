@@ -1,6 +1,6 @@
 import { InputError, letters, parseQuery, parseRef, type IndexStore, type BaalHaturimRow, type Entry } from '@parperaos/core';
 import type { BaalHaturim } from './types';
-import { sourceOf, type Ctx } from './shared';
+import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
 
 export interface BaalHaturimInput {
   ref?: string;
@@ -80,11 +80,13 @@ export async function baalHaturim(store: IndexStore, input: BaalHaturimInput, ct
     }
   }
 
-  const items = rows.slice(0, limit).map((row) => ({
+  const items: BaalHaturim['items'] = rows.slice(0, limit).map((row) => ({
     source: sourceOf(row.book, row.chapter, row.verse),
     text: row.text,
     mentionsGematria: row.mentionsGematria,
   }));
+  const english = await loadEnglishFor(store, items.map((item) => item.source));
+  applyEnglishAll(items, english);
 
   if (items.length === 0) notes.push('No Kitzur Baal HaTurim comment was found.');
 

@@ -1,6 +1,6 @@
 import { InputError, letters, parseRef, valueOf, type IndexStore } from '@parperaos/core';
 import type { ExploreVerse } from './types';
-import { entryMatch, rarityOf, sourceOf, type Ctx } from './shared';
+import { EnglishBatch, applyEnglishAll, entryMatch, rarityOf, refKey, sourceOf, type Ctx } from './shared';
 
 export interface ExploreVerseInput {
   ref: string;
@@ -16,9 +16,16 @@ export async function exploreVerse(store: IndexStore, input: ExploreVerseInput, 
   const verseWords = row.text.split(' ').filter(Boolean);
   const sameValue = (await store.lookup(row.value, { limit: 10 })).map(entryMatch);
   const baal = await store.baalHaturim({ verseId: row.id, limit: 20 });
+  const source = sourceOf(row.book, row.chapter, row.verse);
 
-  return {
-    source: sourceOf(row.book, row.chapter, row.verse),
+  const englishBatch = new EnglishBatch();
+  englishBatch.add(source);
+  for (const match of sameValue) englishBatch.add(match.source);
+  const english = await englishBatch.load(store);
+  applyEnglishAll(sameValue, english);
+
+  const result: ExploreVerse = {
+    source,
     parsha: row.parsha,
     text: row.text,
     textMarked: row.textMarked,
@@ -30,4 +37,7 @@ export async function exploreVerse(store: IndexStore, input: ExploreVerseInput, 
     rarity: await rarityOf(store, row.value),
     baalHaturim: baal.map((b) => b.text),
   };
+  const ownEnglish = english.get(refKey(source));
+  if (ownEnglish !== undefined) result.english = ownEnglish;
+  return result;
 }

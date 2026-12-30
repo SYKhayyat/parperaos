@@ -20,7 +20,7 @@ import {
   type ValueStats,
   type VerseRow,
 } from '@parperaos/core';
-import { TEST_BAAL_HATURIM, TEST_DAF, TEST_VERSES } from './testdata';
+import { TEST_BAAL_HATURIM, TEST_DAF, TEST_ENGLISH, TEST_VERSES } from './testdata';
 
 interface RawRow {
   value: number;
@@ -195,6 +195,7 @@ export function memoryStore(): IndexStore {
     entry.letters += letters(v.text);
   }
 
+  const englishByRef = new Map(Object.entries(TEST_ENGLISH));
   const verseById = new Map(verses.map((v) => [v.id, v]));
   const baalRows: BaalHaturimRow[] = TEST_BAAL_HATURIM.map((b, i) => {
     const v = verseById.get(b.verseId)!;
@@ -286,6 +287,10 @@ export function memoryStore(): IndexStore {
     async findText(text: string): Promise<Entry | null> {
       const found = textFirst.get(normalize(text));
       return found ? { ...found } : null;
+    },
+
+    async english(refs: { book: string; chapter: number; verse: number }[]): Promise<(string | null)[]> {
+      return refs.map((ref) => englishByRef.get(`${ref.book}:${ref.chapter}:${ref.verse}`) ?? null);
     },
 
     async verse(book: string, chapter: number, verse: number): Promise<VerseRow | null> {

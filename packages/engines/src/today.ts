@@ -6,8 +6,10 @@ import {
   valueOf,
   type IndexStore,
 } from '@parperaos/core';
-import type { Today } from './types';
+import type { Match, Today } from './types';
 import {
+  addSeqRefs,
+  applySeqEnglish,
   buildBridges,
   dafPageSeqs,
   dafTextSource,
@@ -15,6 +17,8 @@ import {
   parshaSeqsForSlugs,
 } from './page';
 import {
+  EnglishBatch,
+  applyEnglishAll,
   checkDate,
   checkTimezone,
   civilDateAt,
@@ -56,17 +60,12 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   const dafSeqs = dafPageSeqs(rows, info.en, info.daf);
   const slugs = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
   const parshaSeqs = await parshaSeqsForSlugs(store, slugs);
-  const bridges = await buildBridges(store, dafSeqs, parshaSeqs);
-  const best = bridges.length > 0 ? bridges[0] : null;
 
-  const notes: string[] = [];
-  notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
-  if (info.approximate) {
-    notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
-  }
-  if (!best) notes.push("No phrase of two words or more on the daf shares a value with a phrase in the week's parsha.");
+  const englishBatch = new EnglishBatch();
+  for (const match of yearMatches) englishBatch.add(match.source);
+  addSeqRefs(englishBatch, parshaSeqs);
 
-  let personal: Today['personal'] = null;
+  let query: { text: string; value: number; inTanach: Match[] } | null = null;
   if (input.q !== undefined && input.q !== '') {
     const parsed = parseQuery(input.q);
     let text: string;
@@ -78,12 +77,33 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
       text = input.q.trim();
       value = parsed.value;
     }
-    const inParsha = pageValueMatches(parshaSeqs, value, 5);
-    const onDaf = pageValueMatches(dafSeqs, value, 5);
     const inTanach = (await store.lookup(value, { limit: 5 })).map(entryMatch);
-    personal = { text, value, inParsha, onDaf, inTanach };
-    if (inTanach.length === 0 && onDaf.length === 0 && inParsha.length === 0) {
-      notes.push(`No phrase in Tanach, on the daf or in the parsha has the value ${value}.`);
+    for (const match of inTanach) englishBatch.add(match.source);
+    query = { text, value, inTanach };
+  }
+
+  const english = await englishBatch.load(store);
+  applyEnglishAll(yearMatches, english);
+  applySeqEnglish(parshaSeqs, english);
+  if (query) applyEnglishAll(query.inTanach, english);
+
+  const bridges = await buildBridges(store, dafSeqs, parshaSeqs);
+  const best = bridges.length > 0 ? bridges[0] : null;
+
+  const notes: string[] = [];
+  notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
+  if (info.approximate) {
+    notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
+  }
+  if (!best) notes.push("No phrase of two words or more on the daf shares a value with a phrase in the week's parsha.");
+
+  let personal: Today['personal'] = null;
+  if (query) {
+    const inParsha = pageValueMatches(parshaSeqs, query.value, 5);
+    const onDaf = pageValueMatches(dafSeqs, query.value, 5);
+    personal = { text: query.text, value: query.value, inParsha, onDaf, inTanach: query.inTanach };
+    if (query.inTanach.length === 0 && onDaf.length === 0 && inParsha.length === 0) {
+      notes.push(`No phrase in Tanach, on the daf or in the parsha has the value ${query.value}.`);
     }
   }
 

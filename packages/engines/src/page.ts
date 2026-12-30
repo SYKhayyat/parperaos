@@ -10,6 +10,7 @@ import {
   type VerseRow,
 } from '@parperaos/core';
 import type { PageMatch } from './types';
+import { refKey, type EnglishBatch, type EnglishRef } from './shared';
 
 export interface PageSeq {
   text: string;
@@ -18,6 +19,8 @@ export interface PageSeq {
   isUnit: boolean;
   where: string;
   order: number;
+  source?: EnglishRef;
+  english?: string;
 }
 
 export async function dafTextSource(store: IndexStore): Promise<string> {
@@ -52,7 +55,9 @@ export function pickOnPage(seqs: PageSeq[], limit: number, onlyUnits: boolean, m
     if (seen.has(text)) continue;
     seen.add(text);
     const s = byText.get(text)!;
-    out.push({ text: s.text, value: s.value, words: s.words, isUnit: s.isUnit, where: s.where });
+    const match: PageMatch = { text: s.text, value: s.value, words: s.words, isUnit: s.isUnit, where: s.where };
+    if (s.english !== undefined) match.english = s.english;
+    out.push(match);
     if (out.length >= limit) break;
   }
   return out;
@@ -76,7 +81,9 @@ export function unitsByValue(seqs: PageSeq[], minWords = 2): Map<number, PageMat
   }
   const out = new Map<number, PageMatch>();
   for (const [value, s] of map) {
-    out.set(value, { text: s.text, value, words: s.words, isUnit: s.isUnit, where: s.where });
+    const match: PageMatch = { text: s.text, value, words: s.words, isUnit: s.isUnit, where: s.where };
+    if (s.english !== undefined) match.english = s.english;
+    out.set(value, match);
   }
   return out;
 }
@@ -118,6 +125,11 @@ export function parshaPageSeqs(rows: VerseRow[]): PageSeq[] {
       });
     }
   }
+  const byWhere = new Map(rows.map((row) => [verseWhere(row.book, row.chapter, row.verse), row]));
+  for (const seq of seqs) {
+    const row = byWhere.get(seq.where)!;
+    seq.source = { book: row.book, chapter: row.chapter, verse: row.verse };
+  }
   return seqs;
 }
 
@@ -150,4 +162,16 @@ export async function buildBridges(store: IndexStore, dafInfos: PageSeq[], parsh
     onDaf: dafMap.get(value)!,
     inParsha: parshaMap.get(value)!,
   }));
+}
+
+export function addSeqRefs(batch: EnglishBatch, seqs: PageSeq[]): void {
+  for (const seq of seqs) if (seq.source) batch.add(seq.source);
+}
+
+export function applySeqEnglish(seqs: PageSeq[], english: Map<string, string>): void {
+  for (const seq of seqs) {
+    if (!seq.source) continue;
+    const text = english.get(refKey(seq.source));
+    if (text !== undefined) seq.english = text;
+  }
 }

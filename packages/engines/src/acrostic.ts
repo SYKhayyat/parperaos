@@ -1,6 +1,6 @@
 import { InputError, letters, normalize, type IndexStore, type VerseRow } from '@parperaos/core';
 import type { Acrostic } from './types';
-import { sourceOf, type Ctx } from './shared';
+import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
 
 export interface AcrosticInput {
   letters: string;
@@ -51,6 +51,8 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
       source: sourceOf(row.book, row.chapter, row.verse),
     }))
     .filter((v) => v.phrase !== '');
+  const english = await loadEnglishFor(store, verses.map((v) => v.source));
+  applyEnglishAll(verses, english);
 
   const notes: string[] = [];
   if (verses.length === 0) {

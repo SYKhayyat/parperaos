@@ -9,20 +9,26 @@ import {
 } from '@parperaos/core';
 import type { NamePasuk, Simcha } from './types';
 import {
+  addSeqRefs,
+  applySeqEnglish,
   dafPageSeqs,
   dafTextSource,
   pageValueMatches,
   parshaSeqsForSlugs,
   pickOnPage,
 } from './page';
-import { namePasuk } from './namePasuk';
+import { namePasukVerses } from './namePasuk';
 import {
+  EnglishBatch,
+  applyEnglishAll,
   checkDate,
   checkTimezone,
   civilDateAt,
   entryMatch,
+  refKey,
   resolveParsha,
   type Ctx,
+  type EnglishRef,
 } from './shared';
 
 export interface SimchaInput {
@@ -123,15 +129,10 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   }
 
   const parshaSeqs = slugs.length > 0 ? await parshaSeqsForSlugs(store, slugs) : [];
-
-  const parshaMatches = names.map((n) => ({
-    for: n.text,
-    matches: pageValueMatches(parshaSeqs, n.value, 5),
-  }));
   const tanachMatches = (await store.lookup(sum, { limit: 5 })).map(entryMatch);
 
   const pesukim: NamePasuk[] = [];
-  for (const n of names) pesukim.push(await namePasuk(store, { name: n.text }, ctx));
+  for (const n of names) pesukim.push(await namePasukVerses(store, { name: n.text }));
 
   let dafOut: Simcha['daf'] = null;
   let dafMatches: Simcha['dafMatches'] = [];
@@ -155,6 +156,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   }
 
   let tehillim: Simcha['tehillim'] = null;
+  let tehillimSource: EnglishRef | null = null;
   const kapitel = tehillimKapitel(occasion, input.age);
   if (kapitel !== null) {
     if (kapitel < 1 || kapitel > 150) {
@@ -162,10 +164,31 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     } else {
       const rows = await store.chapter('psalms', kapitel);
       const first = rows.find((r) => r.verse === 1);
-      if (first) tehillim = { kapitel, firstVerse: first.text };
-      else notes.push(`Kapitel ${kapitel} of Tehillim is not in the index.`);
+      if (first) {
+        tehillim = { kapitel, firstVerse: first.text };
+        tehillimSource = { book: first.book, chapter: first.chapter, verse: first.verse };
+      } else notes.push(`Kapitel ${kapitel} of Tehillim is not in the index.`);
     }
   }
+
+  const englishBatch = new EnglishBatch();
+  addSeqRefs(englishBatch, parshaSeqs);
+  for (const match of tanachMatches) englishBatch.add(match.source);
+  for (const pasuk of pesukim) for (const verse of pasuk.verses) englishBatch.add(verse.source);
+  if (tehillimSource) englishBatch.add(tehillimSource);
+  const english = await englishBatch.load(store);
+  applySeqEnglish(parshaSeqs, english);
+  applyEnglishAll(tanachMatches, english);
+  for (const pasuk of pesukim) applyEnglishAll(pasuk.verses, english);
+  if (tehillim && tehillimSource) {
+    const firstVerseEnglish = english.get(refKey(tehillimSource));
+    if (firstVerseEnglish !== undefined) tehillim.firstVerseEnglish = firstVerseEnglish;
+  }
+
+  const parshaMatches = names.map((n) => ({
+    for: n.text,
+    matches: pageValueMatches(parshaSeqs, n.value, 5),
+  }));
 
   if (tanachMatches.length === 0) notes.push(`No phrase in Tanach has the sum ${sum}.`);
   if (slugs.length > 0) {

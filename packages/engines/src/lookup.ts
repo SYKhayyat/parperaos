@@ -1,6 +1,9 @@
 import { InputError, METHODS, parseQuery, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
 import type { Lookup, Match } from './types';
 import {
+  EnglishBatch,
+  applyEnglish,
+  applyEnglishAll,
   checkLimit,
   checkMethodId,
   entryMatch,
@@ -84,6 +87,13 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     const found = await store.findText(parsed.text);
     appearsInTanach = found ? entryMatch(found) : null;
   }
+
+  const englishBatch = new EnglishBatch();
+  for (const match of matches) englishBatch.add(match.source);
+  if (appearsInTanach) englishBatch.add(appearsInTanach.source);
+  const english = await englishBatch.load(store);
+  applyEnglishAll(matches, english);
+  if (appearsInTanach) applyEnglish(appearsInTanach, english);
 
   if (matches.length === 0) {
     notes.push(`No phrase in Tanach has the value ${value}${text ? ` (${text})` : ''}.`);
