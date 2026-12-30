@@ -68,7 +68,7 @@ describe('lookup', () => {
     expect(seen).toEqual({
       method: 'atbash',
       value: 345,
-      f: { limit: 3, book: 'genesis', parsha: 'bereshit', words: 1 },
+      f: { limit: 3, book: 'genesis', parshiyos: ['bereshit'], words: 1 },
     });
     expect(result.matches[0].occurrences).toBe(7);
     expect(result.matches[0].isUnit).toBe(false);

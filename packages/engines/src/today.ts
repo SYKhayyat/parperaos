@@ -13,7 +13,7 @@ import {
   dafPageSeqs,
   dafTextSource,
   pageValueMatches,
-  parshaSeqsForSlugs,
+  parshaPageSeqs,
 } from './page';
 import {
   EnglishBatch,
@@ -24,6 +24,7 @@ import {
   entryMatch,
   type Ctx,
 } from './shared';
+import { parshaOfWeek, parshaVerses } from './place';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface TodayInput {
@@ -59,8 +60,8 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
 
   const rows = await store.daf(info.tractate, info.daf);
   const dafSeqs = dafPageSeqs(rows, info.en, info.daf);
-  const slugs = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
-  const parshaSeqs = await parshaSeqsForSlugs(store, slugs);
+  const parsha = parshaOfWeek(date, il);
+  const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
 
   const englishBatch = new EnglishBatch(input.english);
   for (const match of yearMatches) englishBatch.add(match.source);

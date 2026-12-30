@@ -64,7 +64,8 @@ export interface DafRow {
 export interface LookupFilter {
   book?: string;
   section?: 'torah' | 'neviim' | 'ksuvim';
-  parsha?: string;
+  /** One parsha, or the parshiyos read together that week. */
+  parshiyos?: string[];
   words?: number;
   limit: number;
   includeRepeats?: boolean;

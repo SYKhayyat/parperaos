@@ -1,14 +1,12 @@
 import { InputError, tokenize, isUnit, valueOf, type IndexStore, type VerseRow } from '@parperaos/core';
 import { compareReached, formatExpr, searchValues, type Reached } from './combineSearch';
 import type { Assumed, Combine, CombineResult } from './types';
-import { applyEnglishAll, checkLimit, loadEnglishFor, resolveBook, resolveParsha, sourceOf, thousands, type Ctx } from './shared';
+import { applyEnglishAll, checkLimit, loadEnglishFor, sourceOf, thousands, type Ctx } from './shared';
+import { parshaVerses, readPlace, type PlaceInput } from './place';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
-export interface CombineInput {
+export interface CombineInput extends Omit<PlaceInput, 'section'> {
   names: string[];
-  parsha?: string;
-  book?: string;
-  chapter?: number;
   limit?: number;
   useAll?: boolean;
   english?: boolean;
@@ -40,31 +38,24 @@ function readNames(input: CombineInput): { names: Combine['names']; read: Assume
   return { names, read: assumedList(readings.map((r) => r.assumed)) };
 }
 
-async function readPlace(store: IndexStore, input: CombineInput): Promise<{ place: Combine['place']; verses: VerseRow[] }> {
-  const parsha = input.parsha?.trim();
-  const book = input.book?.trim();
-  const { chapter } = input;
-  if (!parsha === !book || (chapter !== undefined && !book)) {
+async function placeToSearch(store: IndexStore, input: CombineInput): Promise<{ place: Combine['place']; verses: VerseRow[] }> {
+  const typedParsha = input.parsha?.trim() || undefined;
+  const typedBook = input.book?.trim() || undefined;
+  if (!typedParsha === !typedBook || (input.chapter !== undefined && !typedBook)) {
     throw new InputError('bad_parameter', 'Combine needs one place: a parsha, or a book with an optional chapter.', 'Send parsha=bereshit, or book=psalms, or book=psalms with chapter=23.');
   }
+  const { book, chapter, parsha } = readPlace({ parsha: typedParsha, book: typedBook, chapter: input.chapter });
   let place: Combine['place'];
   let verses: VerseRow[];
   if (parsha) {
-    const found = resolveParsha(parsha);
-    place = { kind: 'parsha', en: found.en };
-    verses = await store.versesInParsha(found.slug);
+    place = { kind: 'parsha', en: parsha.en };
+    verses = await parshaVerses(store, parsha.slugs);
+  } else if (chapter === undefined) {
+    place = { kind: 'book', en: book!.en };
+    verses = await store.versesInBook(book!.slug);
   } else {
-    const found = resolveBook(book!);
-    if (chapter === undefined) {
-      place = { kind: 'book', en: found.en };
-      verses = await store.versesInBook(found.slug);
-    } else {
-      if (!Number.isInteger(chapter) || chapter < 1) {
-        throw new InputError('bad_parameter', 'chapter must be a whole number from 1.', 'Send a chapter number, for example chapter=23.');
-      }
-      place = { kind: 'chapter', en: `${found.en} ${chapter}` };
-      verses = await store.chapter(found.slug, chapter);
-    }
+    place = { kind: 'chapter', en: `${book!.en} ${chapter}` };
+    verses = await store.chapter(book!.slug, chapter);
   }
   if (verses.length === 0) {
     throw new InputError('bad_reference', `There are no pesukim for ${place.en}.`, 'Check the chapter number, or name a parsha or a whole book.');
@@ -101,7 +92,7 @@ export async function combine(store: IndexStore, input: CombineInput, ctx: Ctx):
   const { names, read } = readNames(input);
   const limit = checkLimit(input.limit, 10);
   const useAll = input.useAll ?? true;
-  const { place, verses } = await readPlace(store, input);
+  const { place, verses } = await placeToSearch(store, input);
 
   const texts = new Map<number, Span>();
   eachSpan(verses, (span) => {

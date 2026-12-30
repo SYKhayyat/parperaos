@@ -133,15 +133,6 @@ export function parshaPageSeqs(rows: VerseRow[]): PageSeq[] {
   return seqs;
 }
 
-export async function parshaSeqsForSlugs(store: IndexStore, slugs: string[]): Promise<PageSeq[]> {
-  const rows: VerseRow[] = [];
-  for (const slug of slugs) {
-    const part = await store.versesInParsha(slug);
-    rows.push(...part);
-  }
-  return parshaPageSeqs(rows);
-}
-
 export async function buildBridges(store: IndexStore, dafInfos: PageSeq[], parshaSeqs: PageSeq[]): Promise<{ value: number; onDaf: PageMatch; inParsha: PageMatch }[]> {
   const dafMap = unitsByValue(dafInfos, 2);
   const parshaMap = unitsByValue(parshaSeqs, 2);

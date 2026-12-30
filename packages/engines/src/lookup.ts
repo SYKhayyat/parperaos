@@ -10,18 +10,14 @@ import {
   checkMethodId,
   entryMatch,
   rarityOf,
-  resolveBook,
-  resolveParsha,
   type Ctx,
 } from './shared';
 import { assumedField, assumedList, assumedNote, englishReader, readQuery } from './assumed';
+import { placeFilter, readPlace, type PlaceInput } from './place';
 import { matchesWithin, nearNotes, nearestMatches } from './near';
 
-export interface LookupInput {
+export interface LookupInput extends Omit<PlaceInput, 'chapter'> {
   q: string;
-  book?: string;
-  section?: 'torah' | 'neviim' | 'ksuvim';
-  parsha?: string;
   words?: number;
   method?: string;
   limit?: number;
@@ -29,29 +25,11 @@ export interface LookupInput {
   english?: boolean;
 }
 
-const SECTIONS = ['torah', 'neviim', 'ksuvim'];
-
-function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 'neviim' | 'ksuvim'; parsha?: string; words?: number } {
-  const out: { book?: string; section?: 'torah' | 'neviim' | 'ksuvim'; parsha?: string; words?: number } = {};
-  if (input.book !== undefined) {
-    out.book = resolveBook(input.book).slug;
+function checkWords(words: number | undefined): number | undefined {
+  if (words !== undefined && (!Number.isInteger(words) || words < 1 || words > 5)) {
+    throw new InputError('bad_parameter', 'words must be a whole number from 1 to 5.', 'Send words=1, 2, 3, 4 or 5.');
   }
-  if (input.section !== undefined) {
-    if (!SECTIONS.includes(input.section)) {
-      throw new InputError('bad_parameter', `There is no section called ${input.section}.`, 'Use section=torah, neviim or ksuvim.');
-    }
-    out.section = input.section;
-  }
-  if (input.parsha !== undefined) {
-    out.parsha = resolveParsha(input.parsha).slug;
-  }
-  if (input.words !== undefined) {
-    if (!Number.isInteger(input.words) || input.words < 1 || input.words > 5) {
-      throw new InputError('bad_parameter', 'words must be a whole number from 1 to 5.', 'Send words=1, 2, 3, 4 or 5.');
-    }
-    out.words = input.words;
-  }
-  return out;
+  return words;
 }
 
 function workOut(q: string, method: MethodId): { expression: ExpressionReport; assumed: Assumed[] } | null {
@@ -78,7 +56,8 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   const parsed = reading?.parsed ?? { kind: 'number' as const, value: worked!.expression.result };
   const assumed = worked?.assumed ?? assumedList([reading?.assumed]);
   const limit = checkLimit(input.limit);
-  const filters = checkFilters(input);
+  const { book, section, parsha } = readPlace({ book: input.book, section: input.section, parsha: input.parsha });
+  const words = checkWords(input.words);
   const within = checkWithin(input.within);
 
   let value: number;
@@ -95,7 +74,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     value = valueOf(parsed.text, method);
   }
 
-  const filter: LookupFilter = { ...filters, limit };
+  const filter: LookupFilter = { ...placeFilter({ book, section, parsha }), words, limit };
   const matches = await matchesWithin(store, method, value, within, filter);
   const nearest = matches.length === 0 ? await nearestMatches(store, method, value, filter) : [];
   if (method === 'standard') {
@@ -126,11 +105,10 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   }
 
   const applied: Record<string, string | number> = { method, limit };
-  if (filters.book !== undefined) applied.book = filters.book;
-  if (filters.section !== undefined) applied.section = filters.section;
-  if (filters.parsha !== undefined) applied.parsha = filters.parsha;
-  if (filters.words !== undefined) applied.words = filters.words;
-
+  if (book) applied.book = book.slug;
+  if (section) applied.section = section;
+  if (parsha) applied.parsha = parsha.slugs.join('-');
+  if (words !== undefined) applied.words = words;
   if (within > 0) applied.within = within;
 
   return {

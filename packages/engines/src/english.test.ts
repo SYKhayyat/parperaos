@@ -13,7 +13,7 @@ import { baalHaturim } from './baalHaturim';
 import { daf } from './daf';
 import { today } from './today';
 import { simcha } from './simcha';
-import { resolveBook } from './shared';
+import { readPlace } from './place';
 
 const ctx = { now: new Date('2026-12-24T12:00:00Z') };
 const octCtx = { now: new Date('2026-10-10T12:00:00Z') };
@@ -62,7 +62,7 @@ function expectMatchesHaveEnglish(matches: { source: Ref; english?: string }[]):
 function refFromWhere(where: string): Ref {
   const m = /^(.+) (\d+):(\d+)$/.exec(where);
   expect(m).not.toBeNull();
-  return { book: resolveBook(m![1]).slug, chapter: Number(m![2]), verse: Number(m![3]) };
+  return { book: readPlace({ book: m![1] }).book!.slug, chapter: Number(m![2]), verse: Number(m![3]) };
 }
 
 function expectPageMatchEnglish(match: { where: string; english?: string }): void {

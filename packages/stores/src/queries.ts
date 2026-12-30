@@ -29,15 +29,19 @@ function filterWhere(f: LookupFilter, p: string, params: SqlValue[]): string[] |
     where.push(`${p}book IN (${placeholders(books.length)})`);
     params.push(...books);
   }
-  if (f.parsha !== undefined) {
-    const parsha = PARSHIYOS.find((x) => x.slug === f.parsha);
-    if (!parsha) return null;
-    where.push(`${p}book = ?`);
-    params.push(parsha.book);
-    where.push(`(${p}chapter > ? OR (${p}chapter = ? AND ${p}verse >= ?))`);
-    params.push(parsha.from[0], parsha.from[0], parsha.from[1]);
-    where.push(`(${p}chapter < ? OR (${p}chapter = ? AND ${p}verse <= ?))`);
-    params.push(parsha.to[0], parsha.to[0], parsha.to[1]);
+  if (f.parshiyos !== undefined) {
+    const parshiyos = f.parshiyos.map((slug) => PARSHIYOS.find((x) => x.slug === slug));
+    if (parshiyos.length === 0) return null;
+    const spans: string[] = [];
+    for (const parsha of parshiyos) {
+      if (!parsha) return null;
+      const { book, from, to } = parsha;
+      spans.push(
+        `${p}book = ? AND (${p}chapter > ? OR (${p}chapter = ? AND ${p}verse >= ?)) AND (${p}chapter < ? OR (${p}chapter = ? AND ${p}verse <= ?))`,
+      );
+      params.push(book, from[0], from[0], from[1], to[0], to[0], to[1]);
+    }
+    where.push(spans.length === 1 ? spans[0] : `(${spans.map((span) => `(${span})`).join(' OR ')})`);
   }
   return where;
 }

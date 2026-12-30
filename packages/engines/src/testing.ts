@@ -244,8 +244,9 @@ export function memoryStore(): IndexStore {
         const sections = new Map(BOOKS.map((b) => [b.slug, b.section]));
         entries = entries.filter((e) => sections.get(e.book) === f.section);
       }
-      if (f.parsha !== undefined) {
-        entries = entries.filter((e) => verseByKey.get(`${e.book}:${e.chapter}:${e.verse}`)?.parsha === f.parsha);
+      if (f.parshiyos !== undefined) {
+        const { parshiyos } = f;
+        entries = entries.filter((e) => parshiyos.includes(verseByKey.get(`${e.book}:${e.chapter}:${e.verse}`)?.parsha ?? ''));
       }
       if (f.words !== undefined) entries = entries.filter((e) => e.words === f.words);
       return entries.slice(0, f.limit).map((e) => ({ ...e }));
@@ -258,7 +259,7 @@ export function memoryStore(): IndexStore {
         const entry = textFirst.get(text)!;
         if (f.book !== undefined && entry.book !== f.book) continue;
         if (f.section !== undefined && sections.get(entry.book) !== f.section) continue;
-        if (f.parsha !== undefined && verseByKey.get(`${entry.book}:${entry.chapter}:${entry.verse}`)?.parsha !== f.parsha) continue;
+        if (f.parshiyos !== undefined && !f.parshiyos.includes(verseByKey.get(`${entry.book}:${entry.chapter}:${entry.verse}`)?.parsha ?? '')) continue;
         if (f.words !== undefined && entry.words !== f.words) continue;
         out.push({
           method,

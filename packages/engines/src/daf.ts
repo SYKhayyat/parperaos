@@ -4,7 +4,6 @@ import {
   TRACTATES,
   dafFor,
   parseDaf,
-  parshaFor,
   valueOf,
   type IndexStore,
 } from '@parperaos/core';
@@ -16,7 +15,7 @@ import {
   dafPageSeqs,
   dafTextSource,
   pageValueMatches,
-  parshaSeqsForSlugs,
+  parshaPageSeqs,
 } from './page';
 import {
   EnglishBatch,
@@ -25,6 +24,7 @@ import {
   civilDateAt,
   type Ctx,
 } from './shared';
+import { parshaOfWeek, parshaVerses, type ParshaPlace } from './place';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface DafInput {
@@ -122,20 +122,10 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   }
 
   const wantParsha = queryValue === null || dateUsed !== null;
-  let parshaSlugs: string[] = [];
-  let parshaOut: string | null = null;
+  let parsha: ParshaPlace | null = null;
   const readingDate = dateUsed ?? civilDateAt(ctx.now, zone);
   if (wantParsha) {
-    const reading = parshaFor(readingDate, { il });
-    if (reading.names.length > 0) {
-      parshaSlugs = reading.names;
-      parshaOut = reading.en;
-    } else if (reading.next && reading.next.names.length > 0) {
-      parshaSlugs = reading.next.names;
-      parshaOut = reading.next.en;
-    } else {
-      parshaOut = reading.special ?? null;
-    }
+    parsha = parshaOfWeek(readingDate, il);
   }
 
   if (queryValue !== null) {
@@ -149,13 +139,13 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
       query: queryValue,
       matches,
       bridges: [],
-      parsha: parshaOut,
+      parsha: parsha?.en ?? null,
       notes,
       ...assumedField(read),
     };
   }
 
-  const parshaSeqs = parshaSlugs.length > 0 ? await parshaSeqsForSlugs(store, parshaSlugs) : [];
+  const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
   const englishBatch = new EnglishBatch(input.english);
   addSeqRefs(englishBatch, parshaSeqs);
   applySeqEnglish(parshaSeqs, await englishBatch.load(store));
@@ -171,7 +161,7 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
     query: null,
     matches,
     bridges,
-    parsha: parshaOut,
+    parsha: parsha?.en ?? null,
     notes,
   };
 }

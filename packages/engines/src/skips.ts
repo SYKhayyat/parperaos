@@ -1,6 +1,7 @@
 import { InputError, letters, normalize, type IndexStore } from '@parperaos/core';
 import type { Skips } from './types';
-import { resolveBook, sourceOf, type Ctx } from './shared';
+import { readPlace } from './place';
+import { sourceOf, type Ctx } from './shared';
 
 export interface SkipsInput {
   word: string;
@@ -31,7 +32,7 @@ export async function skips(store: IndexStore, input: SkipsInput, ctx: Ctx): Pro
   if (input.book === undefined || input.book.trim() === '') {
     throw new InputError('missing_parameter', 'skips needs a book.', 'Send book=genesis, or another Tanach book.');
   }
-  const book = resolveBook(input.book);
+  const book = readPlace({ book: input.book }).book!;
 
   const raw = normalize(input.word);
   if (raw === '') {
