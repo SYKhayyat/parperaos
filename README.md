@@ -110,7 +110,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 
 | Path | Answers |
 |---|---|
-| `/v1/lookup?q=` | a number, word or name → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit`, `within` |
+| `/v1/lookup?q=` | a number, word, name or arithmetic on them → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit`, `within` |
 | `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
 | `/v1/check?claim=` | is `משיח = נחש` true? |
 | `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `within` |
@@ -133,11 +133,22 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 
 Every route that takes a name or Hebrew word accepts an English spelling: lookup `q`, breakdown `q`, check `claim`, connect `names`, name-pasuk `name`, simcha `names`, acrostic `letters`, daf `q` and today `q`. The first likely Hebrew spelling is used, and the answer says so in `assumed`: one item per English input, with `typed` (what was sent), `used` (the Hebrew spelling the value was computed from), `value` (its standard gematria), `from` (`name_list` for a common name, `transliteration` for a rule-based guess to check) and `others` (the other likely spellings, each with its value). Where the result has `notes`, it carries a note too: `Read "Moshe" as משה (345).` Hebrew input and numbers carry no `assumed`. `solve`, `skips` and the Baal HaTurim word search stay Hebrew only, and Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate is a 400.
 
+### Arithmetic
+
+`q=ראובן + שמעון - חנה` is worked out (259 + 466 - 63 = 662) and answered as a lookup of 662, with an `expression` field listing each term's value and the result. The same arithmetic works on either side of a claim or an equation.
+
+- `+ - * × /` and parentheses, with ordinary precedence. Words are valued under the chosen `method`; integers are taken as written.
+- In a lookup a hyphen or maqaf joining two words is still part of the phrase; put spaces around `-` to subtract. In a claim or equation a hyphen always subtracts.
+- Nothing is rounded. A division that is not exact, division by zero, or a lookup result outside 1 to 1,000,000 is an error that says so.
+- At most 1000 characters, 50 terms and 20 levels of parentheses.
+- In a URL, encode `+` as `%2B` (`curl --data-urlencode` does it).
+- An English name works as a term too (`Moshe + Sarah`) in a lookup or claim; `assumed` lists how each was read. A hyphen inside an English name (`Bat-Sheva`) is part of the name.
+
 ## MCP tools
 
 | Tool | What it does |
 |---|---|
-| `gematria_lookup` | The value of a word or name and its top matches in Tanach, or the top matches for a number |
+| `gematria_lookup` | The value of a word or name and its top matches in Tanach, or the top matches for a number or a sum like `ראובן + שמעון - חנה` |
 | `gematria_breakdown` | The arithmetic letter by letter, in every method |
 | `check_gematria_claim` | Whether a gematria is right; if not, by how much it is off or which method makes it work; and how rare it is |
 | `solve_gematria_equation` | The Tanach phrases that fill the `?` in an equation |

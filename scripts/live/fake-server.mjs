@@ -1,6 +1,8 @@
 import http from 'node:http';
 import https from 'node:https';
 import {
+  ARITHMETIC,
+  arithmetic,
   gematria, stripNikud, foldFinal, hebrewLetters, dafForDate, METHODS, textForValue,
 } from './gematria.mjs';
 
@@ -295,6 +297,28 @@ function withAssumed(body, assumed, lies = {}) {
   return next;
 }
 
+/** Reads every English name in a text as Hebrew; null when one cannot be read. */
+function hebraize(text) {
+  const assumed = [];
+  let bad = false;
+  const read = text.replace(/[A-Za-z][A-Za-z'’`\-]*/g, (word) => {
+    const r = transliterate(word);
+    if (r === null) {
+      bad = true;
+      return '';
+    }
+    assumed.push({
+      typed: word,
+      used: r.used,
+      value: gematria(r.used),
+      from: r.name_list ? 'name_list' : 'transliteration',
+      others: r.others.map((h) => ({ hebrew: h, value: gematria(h) })),
+    });
+    return r.used;
+  });
+  return bad ? null : { text: read, assumed };
+}
+
 function readQ(v) {
   if (typeof v !== 'string' || v === '') return null;
   if (/^\d+$/.test(v)) {
@@ -376,7 +400,10 @@ function startApi(port, baseLies, tls, key) {
     if (path === '/v1/lookup') {
       const q = params.get('q');
       if (q === undefined || q === '') return fail(400, 'missing_parameter', 'q is required.', 'Send q= a number, a Hebrew word or a name.');
-      const read = readQ(q);
+      const he = ARITHMETIC.test(q) ? hebraize(q) : undefined;
+      const worked = he && arithmetic(he.text);
+      if (he === null || worked === null || worked < 1) return fail(400, 'bad_expression', 'The expression does not come out to a positive whole number.', 'Change the expression.');
+      const read = he ? { kind: 'number', value: worked, assumed: he.assumed } : readQ(q);
       if (read === null) return fail(400, 'bad_parameter', 'q is not a number, Hebrew text or an English name.', 'Send a number, Hebrew letters or an English spelling such as Moshe.');
       if (params.has('book') && !BOOKS[params.get('book')]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
       if (params.has('section') && !['torah', 'neviim', 'ksuvim'].includes(params.get('section'))) return fail(400, 'bad_parameter', 'Unknown section.', 'Use torah, neviim or ktsuvim.');
@@ -390,12 +417,17 @@ function startApi(port, baseLies, tls, key) {
       let value = isNumber ? read.value : gematria(hebrew);
       if (lies.wrongValue) value += 1;
       const matches = matchesFor(value, isNumber ? [] : [hebrew], lies);
+      const expression = he && {
+        text: q,
+        terms: he.text.split(/[+*/×−()-]/).map((t) => t.trim()).filter(Boolean).map((text) => ({ text, value: evalTerm(text) })),
+        result: value,
+      };
       const method = params.get('method') ?? 'standard';
       if (Number(params.get('within') ?? 0) > 0) {
         for (const m of matches) m.difference = m.value - value + (lies.wrongDifference ? 1 : 0);
       }
       return sendJson(res, 200, withAssumed({
-        query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value,
+        query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : hebrew, value, expression,
         method, count: matches.length, matches,
         rarity: method === 'standard' && !lies.rarityNullOnStandard ? rarity() : null,
         appearsInTanach: matches[0] ?? null, filters: {}, notes: [],
@@ -423,31 +455,15 @@ function startApi(port, baseLies, tls, key) {
     if (path === '/v1/check') {
       const claim = params.get('claim');
       if (claim === undefined || claim === '') return fail(400, 'missing_parameter', 'claim is required.', 'Send a claim like משיח = נחש.');
-      const assumed = [];
-      let badWord = false;
-      const claimHe = claim.replace(/[A-Za-z][A-Za-z'’`\-]*/g, (word) => {
-        const r = transliterate(word);
-        if (r === null) {
-          badWord = true;
-          return '';
-        }
-        assumed.push({
-          typed: word,
-          used: r.used,
-          value: gematria(r.used),
-          from: r.name_list ? 'name_list' : 'transliteration',
-          others: r.others.map((h) => ({ hebrew: h, value: gematria(h) })),
-        });
-        return r.used;
-      });
-      if (badWord || !claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=]+$/.test(claimHe)) {
+      const he = hebraize(claim);
+      if (he === null || !claim.includes('=') || !/^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be\d+\-+*.=()/×−]+$/.test(he.text)) {
         return fail(400, 'bad_claim', 'The claim is not a gematria equation.', 'Send A = B, terms joined with + or -.');
       }
-      const parts = claimHe.split('=');
+      const parts = he.text.split('=');
       if (parts.length !== 2) return fail(400, 'bad_claim', 'The claim needs one =.', 'Send A = B.');
       const [left, right] = parts.map((s) => s.trim());
-      const lv = evalExpression(left);
-      const rv = evalExpression(right);
+      const lv = ARITHMETIC.test(left) && /[()/×]/.test(left) ? arithmetic(left) : evalExpression(left);
+      const rv = ARITHMETIC.test(right) && /[()/×]/.test(right) ? arithmetic(right) : evalExpression(right);
       const correct = lv === rv;
       return sendJson(res, 200, withAssumed({
         claim,
@@ -461,7 +477,7 @@ function startApi(port, baseLies, tls, key) {
         methodsTried: 1,
         rarity: rarity(),
         verdict: correct ? 'The sums agree.' : 'The sums do not agree.',
-      }, assumed, lies));
+      }, he.assumed, lies));
     }
     if (path === '/v1/solve') {
       const equation = params.get('equation');

@@ -1,5 +1,6 @@
-import { InputError, METHODS, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
-import type { Lookup, Match } from './types';
+import { InputError, METHODS, valueOf, type IndexStore, type LookupFilter, type MethodId } from '@parperaos/core';
+import type { Assumed, ExpressionReport, Lookup, Match } from './types';
+import { evaluate, leaves, parseArithmetic } from './expression';
 import {
   EnglishBatch,
   applyEnglish,
@@ -13,7 +14,7 @@ import {
   resolveParsha,
   type Ctx,
 } from './shared';
-import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
+import { assumedField, assumedList, assumedNote, englishReader, readQuery } from './assumed';
 import { matchesWithin, nearNotes, nearestMatches } from './near';
 
 export interface LookupInput {
@@ -53,11 +54,29 @@ function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 
   return out;
 }
 
+function workOut(q: string, method: MethodId): { expression: ExpressionReport; assumed: Assumed[] } | null {
+  const { english, assumed } = englishReader();
+  const node = parseArithmetic(q, { code: 'bad_expression', allowUnknown: false, lookup: true, english });
+  if (node === null) return null;
+  const terms = leaves(node).map((leaf) => ({
+    text: leaf.text ?? String(leaf.number),
+    value: leaf.number ?? valueOf(leaf.text!, method),
+  }));
+  const result = evaluate(node, method, 'bad_expression');
+  if (result < 1 || result > 1_000_000) {
+    throw new InputError('number_out_of_range', `The expression works out to ${result}, outside 1 to 1000000.`, 'Gematria values are positive; change the expression so it comes out from 1 to 1000000.');
+  }
+  return { expression: { text: q.trim(), terms, result }, assumed };
+}
+
 export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): Promise<Lookup> {
   void ctx;
-  const { parsed, assumed } = readQuery(input.q);
-  const read = assumedList([assumed]);
   const method = input.method === undefined ? 'standard' : checkMethodId(input.method);
+  const worked = workOut(input.q, method);
+  const expression = worked?.expression;
+  const reading = worked ? null : readQuery(input.q);
+  const parsed = reading?.parsed ?? { kind: 'number' as const, value: worked!.expression.result };
+  const assumed = worked?.assumed ?? assumedList([reading?.assumed]);
   const limit = checkLimit(input.limit);
   const filters = checkFilters(input);
   const within = checkWithin(input.within);
@@ -66,7 +85,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   let text: string | null;
   let appearsInTanach: Match | null = null;
   let rarity: Lookup['rarity'] = null;
-  const notes: string[] = read.map(assumedNote);
+  const notes: string[] = assumed.map(assumedNote);
 
   if (parsed.kind === 'number') {
     text = null;
@@ -127,6 +146,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     filters: applied,
     ...(nearest.length > 0 ? { nearest } : {}),
     notes,
-    ...assumedField(read),
+    ...(expression ? { expression } : {}),
+    ...assumedField(assumed),
   };
 }

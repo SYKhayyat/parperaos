@@ -94,7 +94,7 @@ export const OPENAPI = {
         summary: 'Number, word or name to its value and top matches.',
         operationId: 'lookup',
         parameters: [
-          param('q', 'A number, a Hebrew word or a name. An English spelling such as Moshe or Sarah is accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
+          param('q', 'A number, a Hebrew word or a name, or arithmetic on them with + - * / and parentheses, for example "ראובן + שמעון - חנה". An English spelling such as Moshe or Sarah is accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
           param('book', 'Book name, alias or slug, for example genesis, Genesis or Bereshit.', { type: 'string' }),
           param('section', 'One part of Tanach.', { type: 'string', enum: ['torah', 'neviim', 'ksuvim'] }),
           param('parsha', 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.', { type: 'string' }),
@@ -120,7 +120,7 @@ export const OPENAPI = {
         summary: 'Is this gematria claim right, and how rare is it.',
         operationId: 'check',
         parameters: [
-          param('claim', 'A claim of the form "משיח = נחש", terms joined by + or -. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
+          param('claim', 'A claim of the form "משיח = נחש", each side may use + - * / and parentheses. English spellings are accepted and read as Hebrew; the answer says which spelling was assumed.', { type: 'string' }, true),
         ],
         responses: { '200': jsonResponse('The two sides, the verdict and the methods that work.', 'Check'), ...COMMON_RESPONSES },
       },
@@ -130,7 +130,7 @@ export const OPENAPI = {
         summary: 'Finds the words that fill the gap in an equation.',
         operationId: 'solve',
         parameters: [
-          param('equation', 'An equation with exactly one ?, for example "משה + ? = תורה".', { type: 'string' }, true),
+          param('equation', 'An equation with exactly one ?, for example "משה + ? = תורה"; + - * / and parentheses work.', { type: 'string' }, true),
           param('limit', 'How many matches to return.', { type: 'integer', minimum: 1, maximum: 100 }),
           param('within', 'Also return values up to this far from the exact one, exact matches first, default 0.', { type: 'integer', minimum: 0, maximum: 10 }),
           ENGLISH_PARAM(),

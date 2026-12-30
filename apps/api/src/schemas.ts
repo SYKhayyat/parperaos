@@ -166,6 +166,19 @@ export const COMPONENT_SCHEMAS = {
       filters: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
       assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
+      expression: {
+        type: 'object',
+        required: ['text', 'terms', 'result'],
+        properties: {
+          text: { type: 'string' },
+          terms: arrayOf({
+            type: 'object',
+            required: ['text', 'value'],
+            properties: { text: { type: 'string' }, value: { type: 'integer' } },
+          }),
+          result: { type: 'integer' },
+        },
+      },
     },
   },
   Breakdown: {

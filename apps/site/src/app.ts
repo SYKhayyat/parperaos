@@ -146,12 +146,23 @@ export function assumedView(assumed: readonly AssumedItem[] | undefined): Assume
   if (!assumed) return [];
   return assumed.map((item) => ({
     typed: item.typed,
-    line: `Read as ${item.used} (${formatNumber(item.value)})`,
+    line: `${assumed.length > 1 ? `Read ${item.typed} as ` : 'Read as '}${item.used} (${formatNumber(item.value)})`,
     others: item.others.map((other) => ({
       hebrew: other.hebrew,
       label: `${other.hebrew} (${formatNumber(other.value)})`,
     })),
   }));
+}
+
+/** Swaps one English name in a query for a Hebrew spelling, never touching a longer name that contains it. */
+export function replaceName(query: string, typed: string, hebrew: string): string {
+  for (let at = query.indexOf(typed); at >= 0; at = query.indexOf(typed, at + 1)) {
+    const end = at + typed.length;
+    if (!/[A-Za-z]/.test(query[at - 1] ?? '') && !/[A-Za-z]/.test(query[end] ?? '')) {
+      return query.slice(0, at) + hebrew + query.slice(end);
+    }
+  }
+  return query;
 }
 
 export interface MatchView {
@@ -387,7 +398,7 @@ function renderProblem(target: HTMLElement, problem: Problem, retry?: () => void
   }
 }
 
-function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (hebrew: string) => void): void {
+function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (typed: string, hebrew: string) => void): void {
   const result = byId('lookup-result');
   result.replaceChildren();
   for (const assumed of assumedView(lookup.assumed)) {
@@ -397,7 +408,7 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (
       others.append(node('span', {}, 'צורות נוספות: '));
       for (const other of assumed.others) {
         const button = node('button', { type: 'button', class: 'spelling', 'aria-label': `חיפוש ${other.hebrew}` }, other.label);
-        button.addEventListener('click', () => onSpelling(other.hebrew));
+        button.addEventListener('click', () => onSpelling(assumed.typed, other.hebrew));
         others.append(button);
       }
       result.append(others);
@@ -407,6 +418,13 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (
   head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
   result.append(head);
   if (lookup.text) result.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.text));
+  if (lookup.expression) {
+    const terms = lookup.expression.terms.map((t) => `${t.text} = ${formatNumber(t.value)}`).join(' · ');
+    result.append(
+      node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.expression.text),
+      node('p', { class: 'note', dir: 'rtl', lang: 'he' }, terms),
+    );
+  }
   if (breakdown) result.append(renderBreakdown(breakdown));
   const matchList = (matches: Match[]): HTMLOListElement => {
     const list = node('ol', { class: 'matches' });
@@ -554,12 +572,14 @@ function boot(): void {
     }
     shownQuery = q;
     const lookup = lookupResponse.data;
-    const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
+    // A breakdown of arithmetic would add up every word and ignore the operators.
+    const breakdown = breakdownResponse.ok && !lookup.expression ? breakdownResponse.data : null;
     status.textContent =
       lookup.matches.length === 0 ? 'אין תוצאות להצגה.' : `נמצאו ${formatNumber(lookup.matches.length)} תוצאות.`;
-    renderLookup(lookup, breakdown, (hebrew) => {
-      qInput.value = hebrew;
-      void runLookup(hebrew);
+    renderLookup(lookup, breakdown, (typed, hebrew) => {
+      const next = lookup.expression ? replaceName(q, typed, hebrew) : hebrew;
+      qInput.value = next;
+      void runLookup(next);
     });
     renderCard(cardFromLookup(lookup, q));
   }

@@ -30,6 +30,18 @@ export function readEnglish(raw: string): Assumed | null {
   };
 }
 
+/** A reader for names inside arithmetic; it keeps what it assumed, in order. */
+export function englishReader(): { english: (raw: string) => string | null; assumed: Assumed[] } {
+  const assumed: Assumed[] = [];
+  const english = (raw: string): string | null => {
+    const read = readEnglish(raw);
+    if (!read) return null;
+    assumed.push(read);
+    return read.used;
+  };
+  return { english, assumed };
+}
+
 // Like parseQuery, but English spellings are read as their first Hebrew option.
 export function readQuery(raw: string): Reading {
   const assumed = readEnglish(raw);

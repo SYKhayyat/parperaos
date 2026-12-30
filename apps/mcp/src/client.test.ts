@@ -82,6 +82,11 @@ const errorFetch: HttpFetch = async (url, init) => {
     };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
+  if (q === 'משה + אב') {
+    const expression = { text: q, terms: [{ text: 'משה', value: 345 }, { text: 'אב', value: 3 }], result: 348 };
+    const body = { ...(FIXTURES['/v1/lookup'] as Record<string, unknown>), query: q, kind: 'number', text: null, value: 348, expression };
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   return fakeFetch(url, init);
 };
 
@@ -403,6 +408,13 @@ describe('tools/call', () => {
     expect(result.structuredContent).toMatchObject({
       assumed: [{ typed: 'Moshe', used: 'משה', value: 345, from: 'name_list' }],
     });
+  });
+
+  it('passes arithmetic through and reports the terms and result', async () => {
+    const result = await client.callTool({ name: 'gematria_lookup', arguments: { q: 'משה + אב' } });
+    expect(result.isError).toBeFalsy();
+    expect((result.content as { text: string }[])[0].text).toContain('Arithmetic: משה + אב = 348 (terms: משה = 345, אב = 3)');
+    expect(result.structuredContent).toMatchObject({ value: 348, expression: { result: 348 } });
   });
 
   it('renders a lookup whose rarity is null without a rarity line', async () => {

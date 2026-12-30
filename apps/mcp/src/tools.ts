@@ -97,7 +97,7 @@ async function run<T>(call: () => Promise<T>, render: (data: T) => string): Prom
 }
 
 const lookupInput = {
-  q: z.string().describe(`A word or name, or a number, in Hebrew or English, e.g. משה, Moshe or 345. ${ENGLISH_OK} ${DIGITS_ONLY}`),
+  q: z.string().describe(`A word or name in Hebrew or English, a number, or arithmetic on them with + - * / and parentheses, e.g. משה, Moshe, 345 or ראובן + שמעון - חנה. ${ENGLISH_OK} ${DIGITS_ONLY}`),
   book: z
     .string()
     .optional()
@@ -220,7 +220,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the value of a word or name, or the phrases worth a number. It returns the value, top matches with source, each pasuk\'s English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What equals 345?". Put a word, name (משה) or number (345) in q; English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values with their difference; with no exact match, the nearest are given. For the arithmetic use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation.',
+        'Finds the value of a word or name, or the phrases worth a number. It returns the value, top matches with source, each pasuk\'s English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What equals 345?". Put a word (משה), number or arithmetic with + - * / and parentheses in q; English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values. For letters use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -256,7 +256,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Is this gematria vort true?',
       description:
-        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with +, - and a factor like 2 * word; English spelling is accepted; tell the user which spelling was assumed. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
+        'Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side\'s value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with + - * / and parentheses; English spelling is accepted; tell the user which spelling was assumed. To find what fills a gap use solve_gematria_equation; to see one word\'s arithmetic use gematria_breakdown.',
       inputSchema: checkInput,
       outputSchema: out.checkOutput,
       annotations: readOnly,
@@ -274,7 +274,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Fill the gap in a gematria equation',
       description:
-        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and each pasuk\'s English (JPS 1917; english=false omits it). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word; within adds nearby values, and with no exact match the nearest are given. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
+        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and each pasuk\'s English (JPS 1917; english=false omits it). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ? and + - * / or parentheses; within adds nearby values, and with no exact match the nearest are given. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
       inputSchema: solveInput,
       outputSchema: out.solveOutput,
       annotations: readOnly,

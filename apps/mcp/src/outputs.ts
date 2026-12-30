@@ -90,6 +90,13 @@ export const lookupOutput = z.object({
   filters: z.record(z.union([z.string(), z.number()])),
   assumed: assumedSchema,
   notes: z.array(z.string()),
+  expression: z
+    .object({
+      text: z.string(),
+      terms: z.array(z.object({ text: z.string(), value: z.number() })),
+      result: z.number(),
+    })
+    .optional(),
 });
 
 export const breakdownOutput = z.object({

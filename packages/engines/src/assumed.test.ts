@@ -55,6 +55,22 @@ describe('English spellings', () => {
     expect(result.assumed?.map((a) => a.typed)).toEqual(['Bat-Sheva']);
   });
 
+  it('reads names inside arithmetic, in a lookup and in a claim', async () => {
+    const sarah = valueOf('שרה', 'standard');
+    const sum = await lookup(store, { q: 'Moshe + Sarah - Bat-Sheva' }, ctx);
+    const want = moshe.value + sarah - valueOf('בת שבע', 'standard');
+    expect(sum.value).toBe(want);
+    expect(sum.expression?.terms.map((t) => t.text)).toEqual(['משה', 'שרה', 'בת שבע']);
+    expect(sum.assumed?.map((a) => a.typed)).toEqual(['Moshe', 'Sarah', 'Bat-Sheva']);
+    expect(sum.notes[0]).toBe(note);
+    const claim = await check(store, { claim: `2 * (Moshe + Sarah) = ${2 * (moshe.value + sarah)}` }, ctx);
+    expect(claim.correct).toBe(true);
+    expect(claim.assumed?.map((a) => a.used)).toEqual(['משה', 'שרה']);
+    const hebrew = await lookup(store, { q: 'משה + שרה' }, ctx);
+    expect('assumed' in hebrew).toBe(false);
+    await expect(lookup(store, { q: 'Moshe1 + 2' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
+  });
+
   it('leaves mixed input, digits, empty text and solve as errors', async () => {
     await expect(lookup(store, { q: 'Moshe1' }, ctx)).rejects.toMatchObject({ code: 'mixed_query' });
     await expect(lookup(store, { q: 'משה Moshe' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });

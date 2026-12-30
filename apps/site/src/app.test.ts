@@ -4,6 +4,7 @@ import {
   API_BASE,
   KEY_STORAGE,
   assumedView,
+  replaceName,
   breakdownUrl,
   buildUrl,
   cardFromLookup,
@@ -199,11 +200,23 @@ describe('assumed English spelling', () => {
       },
       { typed: 'Sarah', used: 'שרה', value: 505, from: 'name_list', others: [] },
     ]);
-    expect(view[0].line).toBe('Read as משה (345)');
+    expect(view[0].line).toBe('Read Moshe as משה (345)');
     expect(view[0].others).toEqual([{ hebrew: 'מושה', label: 'מושה (351)' }]);
-    expect(view[1].line).toBe('Read as שרה (505)');
+    expect(view[1].line).toBe('Read Sarah as שרה (505)');
     expect(view[1].others).toEqual([]);
     expect(assumedView(undefined)).toEqual([]);
+  });
+
+  it('leaves out the typed name when there is only one', () => {
+    expect(assumedView([{ typed: 'Moshe', used: 'משה', value: 345, from: 'name_list', others: [] }])[0].line).toBe('Read as משה (345)');
+  });
+
+  it('names each spelling when a sum has several, and swaps only the one chosen', () => {
+    const item = (typed: string, used: string) => ({ typed, used, value: 1, from: 'name_list' as const, others: [] });
+    const view = assumedView([item('Sarah', 'שרה'), item('Sara', 'שרה')]);
+    expect(view.map((v) => v.line)).toEqual(['Read Sarah as שרה (1)', 'Read Sara as שרה (1)']);
+    expect(replaceName('Sarah + Sara', 'Sara', 'סרה')).toBe('Sarah + סרה');
+    expect(replaceName('Sarah + 2', 'Moshe', 'משה')).toBe('Sarah + 2');
   });
 
   it('groups thousands in the assumed value', () => {
@@ -491,7 +504,7 @@ describe('page source', () => {
 
   it('takes an English spelling in the search box and says which Hebrew spelling was read', () => {
     const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-    expect(html).toContain('placeholder="למשל: משה, Moshe, בראשית, 345"');
+    expect(html).toContain('placeholder="למשל: משה, Moshe, 345, ראובן + שמעון - חנה"');
     expect(html).toContain('Moshe, Sarah');
     const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
     expect(js).toContain('Read as ');

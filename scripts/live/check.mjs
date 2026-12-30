@@ -578,6 +578,29 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     if (texts.includes('אל שדי')) ok('spec: משה has אל שדי among the first 20');
     else fail('spec: משה has אל שדי among the first 20', 'GET /v1/lookup?q=משה', 'text "אל שדי" in first 20 matches', `texts ${trunc(texts)}`);
   }
+  const sum = 'ראובן + שמעון - חנה';
+  const worked = await specLookup(sum, 'spec: arithmetic lookup answers');
+  if (worked) {
+    const terms = ['ראובן', 'שמעון', 'חנה'].map(gematria);
+    const want = terms[0] + terms[1] - terms[2];
+    const got = worked.expression;
+    if (worked.value === want && got?.result === want && got.terms.map((t) => t.value).join() === terms.join()) {
+      ok('spec: arithmetic lookup reports each term and the result');
+    } else {
+      fail('spec: arithmetic lookup reports each term and the result', `GET /v1/lookup?q=${sum}`, `value ${want} from terms ${terms}`, trunc({ value: worked.value, expression: got }));
+    }
+  }
+  const named = await get(`/v1/lookup?q=${enc('Moshe + Sarah')}`);
+  if (named.json?.value === 345 + 505 && named.json.assumed?.map((a) => a.used).join() === 'משה,שרה') ok('spec: arithmetic reads English names');
+  else fail('spec: arithmetic reads English names', 'GET /v1/lookup?q=Moshe + Sarah', 'value 850, assumed משה and שרה', `status ${named.status} ${trunc(named.text)}`);
+  const inexact = await get(`/v1/lookup?q=${enc('משה / 2')}`);
+  if (inexact.status === 400) ok('spec: a division that is not exact is refused');
+  else fail('spec: a division that is not exact is refused', 'GET /v1/lookup?q=משה / 2', 'status 400', `status ${inexact.status} ${trunc(inexact.text)}`);
+  const product = '(משה + אב) × 2 = 1392 / 2';
+  const multiplied = await get(`/v1/check?claim=${enc(product)}`);
+  if (multiplied.json?.correct === true) ok('spec: check works out ×, / and parentheses');
+  else fail('spec: check works out ×, / and parentheses', `GET /v1/check?claim=${product}`, 'correct true', `status ${multiplied.status} ${trunc(multiplied.text)}`);
+
   const mashiach = await specLookup('משיח', 'spec: משיח lookup answers');
   if (mashiach) {
     if (mashiach.value === 358) ok('spec: משיח value === 358');

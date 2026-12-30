@@ -29,7 +29,15 @@ export interface Rarity {
   note: string;
 }
 
+export interface ExpressionReport {
+  text: string;
+  terms: { text: string; value: number }[];
+  result: number;
+}
+
 export interface Lookup {
+  /** Present when the query was arithmetic; value is then its result. */
+  expression?: ExpressionReport;
   query: string;
   kind: 'number' | 'text';
   text: string | null;
