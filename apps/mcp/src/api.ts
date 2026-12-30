@@ -1,24 +1,16 @@
 import type { ApiError } from '@parperaos/engines';
+import { OPERATION_LIST, type OPERATIONS, type OperationId } from '@parperaos/operations';
 
 export type HttpFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-export const ROUTE_PARAMS = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
-  '/v1/breakdown': ['q'],
-  '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit'],
-  '/v1/connect': ['names'],
-  '/v1/name-pasuk': ['name'],
-  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
-  '/v1/acrostic': ['letters', 'end'],
-  '/v1/skips': ['word', 'book', 'max_skip'],
-  '/v1/verse': ['ref'],
-  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
-  '/v1/today': ['q', 'date', 'tz', 'il'],
-  '/v1/baal-haturim': ['ref', 'q'],
-} as const;
+type ToolOperation = Extract<(typeof OPERATIONS)[OperationId], { tool: unknown }>;
+export type RoutePath = ToolOperation['path'];
 
-export type RoutePath = keyof typeof ROUTE_PARAMS;
+// The parameters each route behind a tool accepts.
+export const ROUTE_PARAMS = Object.fromEntries(
+  OPERATION_LIST.filter(([, operation]) => operation.tool).map(([, { path, params }]) => [path, Object.keys(params)]),
+) as Record<RoutePath, string[]>;
+
 export type QueryValue = string | number | boolean | undefined;
 export type Query = Record<string, QueryValue>;
 
@@ -53,7 +45,7 @@ export class ApiClient {
   }
 
   getUrl(path: RoutePath, params: Query): string {
-    const allowed: readonly string[] = ROUTE_PARAMS[path];
+    const allowed = ROUTE_PARAMS[path];
     const url = new URL(path, this.options.apiBaseUrl);
     for (const [name, value] of Object.entries(params)) {
       if (!allowed.includes(name)) {

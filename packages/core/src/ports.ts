@@ -64,9 +64,12 @@ export interface DafRow {
 export interface LookupFilter {
   book?: string;
   section?: 'torah' | 'neviim' | 'ksuvim';
-  parsha?: string;
+  /** One parsha, or the parshiyos read together that week. */
+  parshiyos?: string[];
   words?: number;
   limit: number;
+  /** How many to skip, in the order of the answer. */
+  offset?: number;
   includeRepeats?: boolean;
 }
 
@@ -77,15 +80,30 @@ export interface ValueStats {
   allDistinctTexts: number;
 }
 
+export interface PhrasePlace {
+  book: string;
+  chapter: number;
+  verse: number;
+  reading: 'ksiv' | 'kri';
+}
+
 export interface IndexStore {
   lookup(value: number, f: LookupFilter): Promise<Entry[]>;
   lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]>;
+  /** How many rows a lookup of each value has in all, whatever the limit and offset. */
+  countByValue(method: MethodId, values: number[], f: Omit<LookupFilter, 'limit' | 'offset'>): Promise<number[]>;
+  /** The closest value below and above `value` that has a phrase passing the filter. */
+  nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]>;
   valueStats(value: number): Promise<ValueStats>;
   valueStatsMany(values: number[]): Promise<ValueStats[]>;
   findText(text: string): Promise<Entry | null>;
   verse(book: string, chapter: number, verse: number): Promise<VerseRow | null>;
+  /** Every place a phrase of 1 to 3 words stands, one row per time it stands there. */
+  phrasePlaces(value: number, text: string): Promise<PhrasePlace[]>;
+  versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]>;
   versesInParsha(slug: string): Promise<VerseRow[]>;
   chapter(book: string, chapter: number): Promise<VerseRow[]>;
+  versesInBook(book: string): Promise<VerseRow[]>;
   versesByEnds(first: string, last: string, limit: number): Promise<VerseRow[]>;
   acrostic(letters: string, end: 'first' | 'last', limit: number): Promise<VerseRow[]>;
   bookLetters(book: string): Promise<{ letters: string; verseStarts: { chapter: number; verse: number; at: number }[] }>;

@@ -54,8 +54,13 @@ describe('lookup', () => {
   it('passes every filter to the method lookup and takes occurrences and isUnit from the row', async () => {
     let seen: unknown = null;
     const base = memoryStore();
+    let counted: unknown = null;
     const synthetic: IndexStore = {
       ...base,
+      async countByValue(method, values, f) {
+        counted = { method, values, f };
+        return [7];
+      },
       async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
         seen = { method, value, f };
         return [{
@@ -64,12 +69,14 @@ describe('lookup', () => {
         }];
       },
     };
-    const result = await lookup(synthetic, { q: '345', method: 'atbash', book: 'Genesis', parsha: 'Bereishis', words: 1, limit: 3 }, ctx);
+    const result = await lookup(synthetic, { q: '345', method: 'atbash', book: 'Genesis', parsha: 'Bereishis', words: 1, limit: 3, offset: 2 }, ctx);
     expect(seen).toEqual({
       method: 'atbash',
       value: 345,
-      f: { limit: 3, book: 'genesis', parsha: 'bereshit', words: 1 },
+      f: { limit: 3, offset: 2, book: 'genesis', parshiyos: ['bereshit'], words: 1 },
     });
+    expect(counted).toEqual({ method: 'atbash', values: [345], f: { book: 'genesis', parshiyos: ['bereshit'], words: 1 } });
+    expect(result).toMatchObject({ total: 7, limit: 3, offset: 2 });
     expect(result.matches[0].occurrences).toBe(7);
     expect(result.matches[0].isUnit).toBe(false);
     expect(result.rarity).toBeNull();
@@ -85,6 +92,14 @@ describe('lookup', () => {
     expect(byAlias.filters.parsha).toBe('bereshit');
     const byParshaHebrew = await lookup(store, { q: '358', parsha: 'בראשית' }, ctx);
     expect(byParshaHebrew.filters.parsha).toBe('bereshit');
+  });
+
+  it('searches the parsha of a week and says which one that was', async () => {
+    const inBereshitWeek = { now: new Date('2026-10-07T12:00:00Z') };
+    const result = await lookup(store, { q: 'בראשית', parsha: 'this week' }, inBereshitWeek);
+    expect(result.filters.parsha).toBe('bereshit');
+    expect(result.count).toBeGreaterThan(0);
+    expect(result.notes[0]).toBe("This week's parsha is Bereshit, read on Shabbos 2026-10-10.");
   });
 
   it('rejects an unknown book or parsha with a hint that is true', async () => {
@@ -108,7 +123,7 @@ describe('lookup', () => {
 
   it('rejects bad input with a code and a hint', async () => {
     await expect(lookup(store, { q: '' }, ctx)).rejects.toMatchObject({ code: 'empty_query' });
-    await expect(lookup(store, { q: 'Moshe' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
+    await expect(lookup(store, { q: 'משהa' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
     await expect(lookup(store, { q: '345', method: 'nope' }, ctx)).rejects.toMatchObject({ code: 'unknown_method' });
     await expect(lookup(store, { q: '345', limit: 0 }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(lookup(store, { q: '345', section: 'gospels' as 'torah' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });

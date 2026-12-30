@@ -1,3 +1,5 @@
+// The shape of every answer, as JSON Schema. The OpenAPI document serves these as they
+// are, and the MCP server builds its output schemas from them.
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 
 function nullable(schema: Record<string, unknown>) {
@@ -10,6 +12,34 @@ function arrayOf(items: Record<string, unknown>) {
 
 const ENGLISH_DESCRIPTION =
   'The whole pasuk the item stands in, in the JPS 1917 English translation (The Holy Scriptures: A New Translation, public domain, via Sefaria), as plain text.';
+
+const ASSUMED_NOTE =
+  'One item for each English name or word that was read as Hebrew; absent when the input was Hebrew letters or a number. The answer was computed from used, so tell the user which spelling was assumed and offer the other spellings: the spelling changes the number.';
+
+const Assumed = {
+  type: 'object',
+  required: ['typed', 'used', 'value', 'from', 'others'],
+  properties: {
+    typed: { type: 'string', description: 'The English spelling the caller sent.' },
+    used: { type: 'string', description: 'The Hebrew spelling the input was read as; the value was computed from this.' },
+    value: { type: 'integer', description: 'Standard gematria of used.' },
+    from: {
+      type: 'string',
+      enum: ['name_list', 'transliteration'],
+      description: 'name_list when the spelling is a common Hebrew name, transliteration when it was guessed by rule and should be checked.',
+    },
+    others: arrayOf({
+      type: 'object',
+      required: ['hebrew', 'value'],
+      properties: {
+        hebrew: { type: 'string', description: 'Another likely Hebrew spelling, best first.' },
+        value: { type: 'integer', description: 'Standard gematria of hebrew.' },
+      },
+    }),
+  },
+};
+
+const assumedField = () => arrayOf(ref('Assumed'));
 
 const SOURCE = {
   type: 'object',
@@ -34,6 +64,7 @@ const MATCH = {
     occurrences: { type: 'integer' },
     source: ref('Source'),
     isUnit: { type: 'boolean' },
+    difference: { type: 'integer', description: 'value minus the value asked for; only on searches beyond the exact value' },
     reading: { type: 'string', enum: ['kri'] },
     english: { type: 'string', description: ENGLISH_DESCRIPTION },
   },
@@ -79,6 +110,12 @@ const DAF_INFO = {
   },
 };
 
+const PAGE = {
+  total: { type: 'integer', description: 'How many matches there are in all; offset reaches the rest.' },
+  limit: { type: 'integer' },
+  offset: { type: 'integer' },
+} as const;
+
 const NAME_PASUK = {
   type: 'object',
   required: ['name', 'first', 'last', 'count', 'verses', 'notes'],
@@ -98,6 +135,7 @@ const NAME_PASUK = {
         english: { type: 'string', description: ENGLISH_DESCRIPTION },
       },
     }),
+    assumed: { ...assumedField(), description: ASSUMED_NOTE },
     notes: arrayOf({ type: 'string' }),
   },
 };
@@ -114,25 +152,57 @@ const FINDS = {
 };
 
 export const COMPONENT_SCHEMAS = {
+  Assumed,
   Source: SOURCE,
   Match: MATCH,
   PageMatch: PAGE_MATCH,
   Rarity: RARITY,
+  NumberProfile: {
+    type: 'object',
+    required: ['hebrew', 'factors'],
+    properties: {
+      hebrew: { type: 'string', description: 'The number in Hebrew letters.' },
+      year: {
+        type: 'object',
+        description: 'Only when the number reads as a Hebrew year: 5000 to 6000, or 100 to 999 with the 5000 left out.',
+        required: ['hebrew', 'civil'],
+        properties: { hebrew: { type: 'integer' }, civil: { type: 'string', description: 'The civil years it runs over, e.g. 2026-2027.' } },
+      },
+      factors: { ...arrayOf(arrayOf({ type: 'integer' })), description: 'Every pair of whole numbers that multiply to it, without 1; empty for a prime.' },
+    },
+  },
   Lookup: {
     type: 'object',
-    required: ['query', 'kind', 'text', 'value', 'method', 'count', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
+    required: ['query', 'kind', 'text', 'value', 'number', 'method', 'count', 'total', 'limit', 'offset', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
     properties: {
       query: { type: 'string' },
       kind: { type: 'string', enum: ['number', 'text'] },
       text: { type: ['string', 'null'] },
       value: { type: 'integer' },
+      number: ref('NumberProfile'),
       method: { type: 'string' },
-      count: { type: 'integer' },
+      count: { type: 'integer', description: 'How many matches are in this answer.' },
+      ...PAGE,
       matches: arrayOf(ref('Match')),
+      nearest: arrayOf(ref('Match')),
       rarity: nullable(ref('Rarity')),
       appearsInTanach: nullable(ref('Match')),
       filters: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
+      expression: {
+        type: 'object',
+        required: ['text', 'terms', 'result'],
+        properties: {
+          text: { type: 'string' },
+          terms: arrayOf({
+            type: 'object',
+            required: ['text', 'value'],
+            properties: { text: { type: 'string' }, value: { type: 'integer' } },
+          }),
+          result: { type: 'integer' },
+        },
+      },
     },
   },
   Breakdown: {
@@ -140,6 +210,7 @@ export const COMPONENT_SCHEMAS = {
     required: ['text', 'letterCount', 'wordCount', 'standard', 'methods'],
     properties: {
       text: { type: 'string' },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       letterCount: { type: 'integer' },
       wordCount: { type: 'integer' },
       standard: {
@@ -204,15 +275,18 @@ export const COMPONENT_SCHEMAS = {
       methodsTried: { type: 'integer' },
       rarity: ref('Rarity'),
       verdict: { type: 'string' },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
     },
   },
   Solve: {
     type: 'object',
-    required: ['equation', 'unknownValue', 'matches', 'notes'],
+    required: ['equation', 'unknownValue', 'total', 'limit', 'offset', 'matches', 'notes'],
     properties: {
       equation: { type: 'string' },
       unknownValue: { type: 'integer' },
+      ...PAGE,
       matches: arrayOf(ref('Match')),
+      nearest: arrayOf(ref('Match')),
       notes: NOTES,
     },
   },
@@ -244,7 +318,45 @@ export const COMPONENT_SCHEMAS = {
         required: ['method', 'value'],
         properties: { method: { type: 'string' }, value: { type: 'integer' } },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
+    },
+  },
+  Combine: {
+    type: 'object',
+    required: ['names', 'place', 'useAll', 'totalFound', 'results', 'cut', 'notes'],
+    properties: {
+      names: arrayOf({
+        type: 'object',
+        required: ['text', 'value'],
+        properties: { text: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      place: {
+        type: 'object',
+        required: ['kind', 'en'],
+        properties: { kind: { type: 'string', enum: ['parsha', 'book', 'chapter'] }, en: { type: 'string' } },
+      },
+      useAll: { type: 'boolean' },
+      totalFound: { type: 'integer' },
+      results: arrayOf({
+        type: 'object',
+        required: ['expression', 'arithmetic', 'value', 'text', 'kind', 'words', 'isUnit', 'source', 'pasuk'],
+        properties: {
+          expression: { type: 'string' },
+          arithmetic: { type: 'string' },
+          value: { type: 'integer' },
+          text: { type: 'string' },
+          kind: { type: 'string', enum: ['verse', 'sequence'] },
+          words: { type: 'integer' },
+          isUnit: { type: 'boolean' },
+          source: ref('Source'),
+          pasuk: { type: 'string' },
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      cut: { type: 'boolean' },
+      notes: NOTES,
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
     },
   },
   NamePasuk: NAME_PASUK,
@@ -254,6 +366,7 @@ export const COMPONENT_SCHEMAS = {
     properties: {
       letters: { type: 'string' },
       end: { type: 'string', enum: ['first', 'last'] },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       verses: arrayOf({
         type: 'object',
         required: ['text', 'phrase', 'source'],
@@ -265,6 +378,31 @@ export const COMPONENT_SCHEMAS = {
         },
       }),
       notes: NOTES,
+    },
+  },
+  Phrase: {
+    type: 'object',
+    required: ['phrase', 'words', 'total', 'occurrences', 'limit', 'offset', 'verses', 'notes'],
+    properties: {
+      phrase: { type: 'string' },
+      words: { type: 'integer' },
+      total: { type: 'integer', description: 'Pesukim that hold the phrase, before paging.' },
+      occurrences: { type: 'integer', description: 'Times the phrase stands; one pasuk may hold it twice.' },
+      limit: { type: 'integer' },
+      offset: { type: 'integer' },
+      verses: arrayOf({
+        type: 'object',
+        required: ['text', 'times', 'source'],
+        properties: {
+          text: { type: 'string', description: 'The whole pasuk as written.' },
+          times: { type: 'integer' },
+          reading: { type: 'string', enum: ['kri'], description: 'Set when the phrase is only how the pasuk is read.' },
+          source: ref('Source'),
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      notes: NOTES,
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
     },
   },
   Skips: {
@@ -281,6 +419,28 @@ export const COMPONENT_SCHEMAS = {
       totalFound: { type: 'integer' },
       expectedByChance: { type: 'number' },
       note: { type: 'string' },
+    },
+  },
+  VerseOrPassage: { oneOf: [ref('ExploreVerse'), ref('ExplorePassage')] },
+  ExplorePassage: {
+    type: 'object',
+    required: ['source', 'verses', 'verseCount', 'value', 'letterCount', 'wordCount'],
+    properties: {
+      source: ref('Source'),
+      verses: arrayOf({
+        type: 'object',
+        required: ['source', 'text', 'value'],
+        properties: {
+          source: ref('Source'),
+          text: { type: 'string' },
+          value: { type: 'integer' },
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      verseCount: { type: 'integer' },
+      value: { type: 'integer', description: 'The total of all the verse values.' },
+      letterCount: { type: 'integer' },
+      wordCount: { type: 'integer' },
     },
   },
   ExploreVerse: {
@@ -340,6 +500,7 @@ export const COMPONENT_SCHEMAS = {
         properties: { value: { type: 'integer' }, onDaf: ref('PageMatch'), inParsha: ref('PageMatch') },
       }),
       parsha: { type: ['string', 'null'] },
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -382,6 +543,7 @@ export const COMPONENT_SCHEMAS = {
           inTanach: arrayOf(ref('Match')),
         },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -425,6 +587,7 @@ export const COMPONENT_SCHEMAS = {
           firstVerseEnglish: { type: 'string', description: ENGLISH_DESCRIPTION },
         },
       }),
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },
   },
@@ -439,3 +602,5 @@ export const COMPONENT_SCHEMAS = {
     },
   },
 };
+
+export type SchemaName = keyof typeof COMPONENT_SCHEMAS;

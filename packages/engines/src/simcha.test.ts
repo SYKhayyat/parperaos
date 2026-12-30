@@ -61,6 +61,12 @@ describe('simcha', () => {
     expect(given.notes.some((n) => n.includes("this week's parsha"))).toBe(false);
   });
 
+  it('counts a named week from the date of the simcha', async () => {
+    const result = await simcha(store, { names: ['בראשית'], date: '2026-09-30', parsha: 'next week' }, ctx);
+    expect(result.parsha).toEqual({ en: 'Bereshit', he: 'בראשית' });
+    expect(result.notes.some((n) => n.includes('Shabbos 2026-10-10'))).toBe(true);
+  });
+
   it('needs an age for a birthday and rejects bad input', async () => {
     await expect(simcha(store, { names: ['משה'], occasion: 'birthday' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(simcha(store, { names: ['משה'], occasion: 'picnic' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });

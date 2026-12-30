@@ -8,6 +8,7 @@
   "references": [
     { "path": "../../packages/core" },
     { "path": "../../packages/engines" },
+    { "path": "../../packages/operations" },
     { "path": "../../packages/stores" }
   ]
 }

@@ -6,6 +6,7 @@ import type {
   LookupFilter,
   MethodId,
   MethodRow,
+  PhrasePlace,
   ValueStats,
   VerseRow,
 } from '@parperaos/core';
@@ -14,20 +15,25 @@ import {
   acrosticQuery,
   baalHaturimQuery,
   bookLettersQuery,
+  bookQuery,
   chapterQuery,
+  countByValueQuery,
   dafQuery,
-  ENGLISH_CHUNK,
   englishQuery,
   findTextQuery,
   lookupMethodQuery,
   lookupQuery,
   metaQuery,
   metaValueQuery,
+  nearestValueQuery,
   parshaQuery,
+  phrasePlacesQuery,
+  REF_CHUNK,
   textCountQuery,
   valueStatsManyQuery,
   valueStatsQuery,
   verseQuery,
+  versesAtQuery,
   versesByEndsQuery,
 } from './queries';
 
@@ -146,6 +152,23 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
       return (await rows(lookupMethodQuery(method, value, f))).map(toMethodRow);
     },
 
+    async countByValue(method, values, f) {
+      const narrowed = f.includeRepeats || [f.book, f.section, f.parshiyos, f.words].some((x) => x !== undefined);
+      // The index already holds this count, which saves reading every row of a common value.
+      if (method === 'standard' && !narrowed) return (await this.valueStatsMany(values)).map((s) => s.distinctTexts);
+      const found = new Map((await rows(countByValueQuery(method, values, f))).map((r) => [num(r.value), num(r.n)]));
+      return values.map((value) => found.get(value) ?? 0);
+    },
+
+    async nearestValues(method, value, f) {
+      const found: number[] = [];
+      for (const side of ['below', 'above'] as const) {
+        const row = await one(nearestValueQuery(method, value, side, f));
+        if (row) found.push(num(row.value));
+      }
+      return found;
+    },
+
     async valueStats(value: number): Promise<ValueStats> {
       const row = await one(valueStatsQuery(value));
       return {
@@ -188,8 +211,29 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
       return row ? toVerse(row) : null;
     },
 
+    async phrasePlaces(value: number, text: string): Promise<PhrasePlace[]> {
+      return (await rows(phrasePlacesQuery(value, text))).map((r) => ({
+        book: str(r.book),
+        chapter: num(r.chapter),
+        verse: num(r.verse),
+        reading: r.reading === 'kri' ? 'kri' : 'ksiv',
+      }));
+    },
+
+    async versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]> {
+      const out: VerseRow[] = [];
+      for (let i = 0; i < refs.length; i += REF_CHUNK) {
+        out.push(...(await rows(versesAtQuery(refs.slice(i, i + REF_CHUNK)))).map(toVerse));
+      }
+      return out;
+    },
+
     async versesInParsha(slug: string): Promise<VerseRow[]> {
       return (await rows(parshaQuery(slug))).map(toVerse);
+    },
+
+    async versesInBook(book: string): Promise<VerseRow[]> {
+      return (await rows(bookQuery(book))).map(toVerse);
     },
 
     async chapter(book: string, chapter: number): Promise<VerseRow[]> {
@@ -234,8 +278,8 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
     async english(refs: { book: string; chapter: number; verse: number }[]): Promise<(string | null)[]> {
       if (refs.length === 0) return [];
       const found = new Map<string, string>();
-      for (let i = 0; i < refs.length; i += ENGLISH_CHUNK) {
-        for (const r of await rows(englishQuery(refs.slice(i, i + ENGLISH_CHUNK)))) {
+      for (let i = 0; i < refs.length; i += REF_CHUNK) {
+        for (const r of await rows(englishQuery(refs.slice(i, i + REF_CHUNK)))) {
           found.set(refKey(str(r.book), num(r.chapter), num(r.verse)), str(r.text));
         }
       }

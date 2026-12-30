@@ -3,11 +3,13 @@ import type {
   BaalHaturim,
   Breakdown,
   Check,
+  Combine,
   Connect,
   Daf,
   ExploreVerse,
   Lookup,
   NamePasuk,
+  Phrase,
   Simcha,
   Skips,
   Solve,
@@ -32,8 +34,12 @@ export const lookupFixture: Lookup = {
   kind: 'text',
   text: 'משה',
   value: 345,
+  number: { hebrew: 'שמ״ה', year: { hebrew: 5345, civil: '1584-1585' }, factors: [[3, 115], [5, 69], [15, 23]] },
   method: 'standard',
   count: 1,
+  total: 1,
+  limit: 20,
+  offset: 0,
   matches: [
     {
       text: 'אל שדי',
@@ -107,6 +113,9 @@ export const checkFixture: Check = {
 export const solveFixture: Solve = {
   equation: 'משה + ? = תורה',
   unknownValue: 266,
+  total: 0,
+  limit: 20,
+  offset: 0,
   matches: [],
   notes: ['No phrases of that value were found.'],
 };
@@ -122,6 +131,31 @@ export const connectFixture: Connect = {
   sumMatches: [],
   bridges: [{ from: 'חיים', to: 'שרה', gap: 437, matches: [] }],
   sharedByMethod: [],
+  notes: [],
+};
+
+export const combineFixture: Combine = {
+  names: [
+    { text: 'חיים', value: 68 },
+    { text: 'שרה', value: 505 },
+  ],
+  place: { kind: 'parsha', en: 'Beshalach' },
+  useAll: true,
+  totalFound: 1,
+  results: [
+    {
+      expression: 'חיים + שרה',
+      arithmetic: '68 + 505',
+      value: 573,
+      text: 'חיים שרה',
+      kind: 'sequence',
+      words: 2,
+      isUnit: true,
+      source: { book: 'exodus', chapter: 14, verse: 1, en: 'Exodus 14:1', he: 'שמות יד:א' },
+      pasuk: 'חיים שרה',
+    },
+  ],
+  cut: false,
   notes: [],
 };
 
@@ -184,6 +218,24 @@ export const acrosticFixture: Acrostic = {
       phrase: 'אני לדודי ודודי לי',
       source: { book: 'song-of-songs', chapter: 6, verse: 3, en: 'Song of Songs 6:3', he: 'שיר השירים ו:ג' },
       english: 'I am my beloved’s, and my beloved is mine, That feedeth among the lilies.’',
+    },
+  ],
+  notes: [],
+};
+
+export const phraseFixture: Phrase = {
+  phrase: 'לך לך',
+  words: 2,
+  total: 1,
+  occurrences: 1,
+  limit: 20,
+  offset: 0,
+  verses: [
+    {
+      text: 'ויאמר יהוה אל אברם לך לך',
+      times: 1,
+      source: { book: 'genesis', chapter: 12, verse: 1, en: 'Genesis 12:1', he: 'בראשית יב:א' },
+      english: 'Now the LORD said unto Abram: ‘Get thee out of thy country.’',
     },
   ],
   notes: [],
@@ -255,9 +307,11 @@ export const FIXTURES: Record<string, unknown> = {
   '/v1/check': checkFixture,
   '/v1/solve': solveFixture,
   '/v1/connect': connectFixture,
+  '/v1/combine': combineFixture,
   '/v1/name-pasuk': namePasukFixture,
   '/v1/simcha': simchaFixture,
   '/v1/acrostic': acrosticFixture,
+  '/v1/phrase': phraseFixture,
   '/v1/skips': skipsFixture,
   '/v1/verse': verseFixture,
   '/v1/daf': dafFixture,
@@ -291,12 +345,14 @@ export const TOOL_CALLS: { name: string; path: string; args: Record<string, unkn
   { name: 'check_gematria_claim', path: '/v1/check', args: { claim: 'משיח = נחש' } },
   { name: 'solve_gematria_equation', path: '/v1/solve', args: { equation: 'משה + ? = תורה', limit: 5 } },
   { name: 'connect_names', path: '/v1/connect', args: { names: 'חיים, שרה' } },
+  { name: 'combine_names', path: '/v1/combine', args: { names: 'חיים, שרה', parsha: 'beshalach', limit: 5, use_all: true } },
   { name: 'name_pasuk', path: '/v1/name-pasuk', args: { name: 'מיכה' } },
   {
     name: 'simcha_vort',
     path: '/v1/simcha',
     args: { names: 'חיים, שרה', date: '2026-03-15', occasion: 'wedding', il: true },
   },
+  { name: 'find_phrase', path: '/v1/phrase', args: { q: 'לך לך', limit: 20 } },
   { name: 'find_acrostic', path: '/v1/acrostic', args: { letters: 'אלול', end: 'first' } },
   { name: 'find_letter_skips', path: '/v1/skips', args: { word: 'תורה', book: 'Genesis', max_skip: 50 } },
   { name: 'explore_verse', path: '/v1/verse', args: { ref: 'Genesis 1:1' } },

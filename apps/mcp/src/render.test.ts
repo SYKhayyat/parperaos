@@ -3,27 +3,35 @@ import type { BaalHaturim, Breakdown, Daf, Lookup, Match, PageMatch, Today } fro
 import {
   matchLine,
   renderAcrostic,
+  renderPhrase,
   renderBaalHaturim,
   renderBreakdown,
   renderCheck,
+  renderCombine,
+  renderConnect,
   renderDaf,
   renderExploreVerse,
   renderLookup,
   renderNamePasuk,
   renderSimcha,
   renderSkips,
+  renderSolve,
   renderToday,
 } from './render.js';
 import {
   acrosticFixture,
+  phraseFixture,
   baalHaturimFixture,
   breakdownFixture,
   checkFixture,
+  combineFixture,
+  connectFixture,
   dafFixture,
   lookupFixture,
   namePasukFixture,
   simchaFixture,
   skipsFixture,
+  solveFixture,
   todayFixture,
   verseFixture,
 } from './fixtures.js';
@@ -110,36 +118,36 @@ describe('lookup echoes the filters applied', () => {
   });
 });
 
-describe('lookup count says when the list may be cut', () => {
-  const full: Lookup = { ...lookupFixture, count: 20, filters: { method: 'standard', limit: 20 } };
-
-  it('says top N of M when the standard list is cut with no filters', () => {
-    const text = renderLookup(full);
-    expect(text).toContain('top 20 of 1204 matches');
+describe('the number line of a lookup', () => {
+  it('gives the letters, the year and the factors', () => {
+    expect(renderLookup(lookupFixture)).toContain('Number: שמ״ה · as a year 5345 (1584-1585) · 3 × 115, 5 × 69, 15 × 23');
   });
 
-  it('says top N without M when a filter narrows the list', () => {
-    const text = renderLookup({ ...full, filters: { ...full.filters, book: 'genesis' } });
-    expect(text).toContain('top 20 matches');
-    expect(text).not.toContain('top 20 of');
+  it('says prime, but not for 1, and leaves out a year it is not', () => {
+    const line = (value: number, hebrew: string) =>
+      renderLookup({ ...lookupFixture, value, number: { hebrew, factors: [] } }).split('\n').find((l) => l.startsWith('Number:'));
+    expect(line(13, 'י״ג')).toBe('Number: י״ג · prime');
+    expect(line(1, 'א׳')).toBe('Number: א׳');
+  });
+});
+
+describe('a list that is cut says which part it is', () => {
+  const page: Lookup = { ...lookupFixture, total: 41 };
+
+  it('gives the total and how to reach the rest', () => {
+    const text = renderLookup({ ...page, offset: 20 });
+    expect(text).toContain('41 matches');
+    expect(text).toContain('Showing 21-21 of 41; raise offset for more.');
+    expect(renderSolve({ ...solveFixture, matches: lookupFixture.matches, total: 41 })).toContain('Showing 1-1 of 41; raise offset for more.');
   });
 
-  it('says top N without M for a non-standard method', () => {
-    const text = renderLookup({ ...full, method: 'gadol' });
-    expect(text).toContain('top 20 matches');
-    expect(text).not.toContain('top 20 of');
+  it('does not offer more on the last page', () => {
+    expect(renderLookup({ ...page, offset: 40 })).toContain('Showing 41-41 of 41.');
   });
 
-  it('never says top when the list is complete', () => {
-    const text = renderLookup({ ...lookupFixture, filters: { method: 'standard', limit: 20 } });
-    expect(text).toContain('1 match');
-    expect(text).not.toContain('top');
-  });
-
-  it('says the plain count when the distinct total is no more than shown', () => {
-    const text = renderLookup({ ...full, rarity: { ...lookupFixture.rarity!, distinctTexts: 20 } });
-    expect(text).toContain('20 matches');
-    expect(text).not.toContain('top');
+  it('says nothing when the list is complete or the page is empty', () => {
+    expect(renderLookup(lookupFixture)).not.toContain('Showing');
+    expect(renderLookup({ ...page, count: 0, matches: [], offset: 50 })).not.toContain('Showing');
   });
 });
 
@@ -249,6 +257,18 @@ describe('English beside the Hebrew', () => {
     expect(renderAcrostic(acrosticFixture)).toContain(acrosticFixture.verses[0].english!);
   });
 
+  it('prints a phrase result with its counts, English and the page left to read', () => {
+    const [verse] = phraseFixture.verses;
+    const text = renderPhrase(phraseFixture);
+    expect(text).toContain('לך לך: 1 time in 1 pasuk');
+    expect(text).toContain(verse.english!);
+    expect(text).not.toContain('Showing');
+    const more = renderPhrase({ ...phraseFixture, total: 3, occurrences: 4, verses: [{ ...verse, times: 2, reading: 'kri' }] });
+    expect(more).toContain('4 times in 3 pesukim');
+    expect(more).toContain('[2 times; kri]');
+    expect(more).toContain('Showing 1-1 of 3');
+  });
+
   it('prints the English of the verse being explored and of each same-value match', () => {
     const text = renderExploreVerse({ ...verseFixture, sameValue: [lookupFixture.matches[0]] });
     expect(text).toContain(genesis);
@@ -303,5 +323,61 @@ describe('English beside the Hebrew', () => {
       personal: { text: 'משה', value: 345, inParsha: [inParsha], onDaf: [], inTanach: [] },
     });
     expect(text).toContain(`  ${genesis}`);
+  });
+});
+
+describe('assumed English spelling goes first', () => {
+  const moshe = {
+    typed: 'Moshe',
+    used: 'משה',
+    value: 345,
+    from: 'name_list' as const,
+    others: [{ hebrew: 'מושה', value: 40 + 6 + 300 + 5 }],
+  };
+  const sarah = {
+    typed: 'Sarah',
+    used: 'שרה',
+    value: 505,
+    from: 'name_list' as const,
+    others: [],
+  };
+
+  it('prints the assumed spelling and the other spellings with values before the answer', () => {
+    const lines = renderLookup({ ...lookupFixture, assumed: [moshe] }).split('\n');
+    expect(lines[0]).toBe('Read "Moshe" as משה (345).');
+    expect(lines[1]).toBe('Other spellings of "Moshe": מושה (351).');
+    expect(lines[2]).toContain('345');
+  });
+
+  it('leaves out the other spellings line when there are none', () => {
+    const lines = renderNamePasuk({ ...namePasukFixture, assumed: [sarah] }).split('\n');
+    expect(lines[0]).toBe('Read "Sarah" as שרה (505).');
+    expect(lines[1]).not.toContain('Other spelling');
+  });
+
+  it('says a transliteration is a guess to check', () => {
+    const text = renderBreakdown({ ...breakdownFixture, assumed: [{ ...moshe, from: 'transliteration' as const }] });
+    expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345) — guessed by transliteration, check it.');
+  });
+
+  it('starts every answer built from English input with the assumed line', () => {
+    const answers = [
+      renderLookup({ ...lookupFixture, assumed: [moshe] }),
+      renderBreakdown({ ...breakdownFixture, assumed: [moshe] }),
+      renderCheck({ ...checkFixture, assumed: [moshe] }),
+      renderConnect({ ...connectFixture, assumed: [moshe] }),
+      renderCombine({ ...combineFixture, assumed: [moshe] }),
+      renderNamePasuk({ ...namePasukFixture, assumed: [moshe] }),
+      renderAcrostic({ ...acrosticFixture, assumed: [moshe] }),
+      renderPhrase({ ...phraseFixture, assumed: [moshe] }),
+      renderDaf({ ...dafFixture, assumed: [moshe] }),
+      renderToday({ ...todayFixture, assumed: [moshe] }),
+      renderSimcha({ ...simchaFixture, assumed: [moshe] }),
+    ];
+    for (const text of answers) expect(text.split('\n')[0]).toBe('Read "Moshe" as משה (345).');
+  });
+
+  it('prints no assumed line for Hebrew and number input', () => {
+    expect(renderLookup(lookupFixture).split('\n')[0]).not.toContain('Read "');
   });
 });

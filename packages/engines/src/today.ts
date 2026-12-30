@@ -1,12 +1,11 @@
 import {
   dafFor,
-  parseQuery,
   parshaFor,
   toHebrew,
   valueOf,
   type IndexStore,
 } from '@parperaos/core';
-import type { Match, Today } from './types';
+import type { Assumed, Match, Today } from './types';
 import {
   addSeqRefs,
   applySeqEnglish,
@@ -14,7 +13,7 @@ import {
   dafPageSeqs,
   dafTextSource,
   pageValueMatches,
-  parshaSeqsForSlugs,
+  parshaPageSeqs,
 } from './page';
 import {
   EnglishBatch,
@@ -25,12 +24,15 @@ import {
   entryMatch,
   type Ctx,
 } from './shared';
+import { parshaOfWeek, parshaVerses } from './place';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface TodayInput {
   q?: string;
   date?: string;
   tz?: string;
   il?: boolean;
+  english?: boolean;
 }
 
 export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Promise<Today> {
@@ -58,16 +60,18 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
 
   const rows = await store.daf(info.tractate, info.daf);
   const dafSeqs = dafPageSeqs(rows, info.en, info.daf);
-  const slugs = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
-  const parshaSeqs = await parshaSeqsForSlugs(store, slugs);
+  const parsha = parshaOfWeek(date, il);
+  const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   for (const match of yearMatches) englishBatch.add(match.source);
   addSeqRefs(englishBatch, parshaSeqs);
 
   let query: { text: string; value: number; inTanach: Match[] } | null = null;
+  let read: Assumed[] = [];
   if (input.q !== undefined && input.q !== '') {
-    const parsed = parseQuery(input.q);
+    const { parsed, assumed } = readQuery(input.q);
+    read = assumedList([assumed]);
     let text: string;
     let value: number;
     if (parsed.kind === 'text') {
@@ -90,7 +94,7 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   const bridges = await buildBridges(store, dafSeqs, parshaSeqs);
   const best = bridges.length > 0 ? bridges[0] : null;
 
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
   notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
   if (info.approximate) {
     notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
@@ -116,5 +120,6 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
     find: best ? { value: best.value, onDaf: best.onDaf, inParsha: best.inParsha } : null,
     personal,
     notes,
+    ...assumedField(read),
   };
 }

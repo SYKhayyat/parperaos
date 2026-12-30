@@ -6,6 +6,7 @@ interface DocParam {
   name: string;
   in: string;
   required: boolean;
+  description?: string;
   schema: { type?: string; enum?: string[]; minimum?: number; maximum?: number };
 }
 interface DocOperation {
@@ -16,7 +17,9 @@ interface DocOperation {
 }
 
 interface DocSchema {
+  $ref?: string;
   required?: string[];
+  enum?: string[];
   properties?: Record<string, DocSchema & { $ref?: string }>;
   items?: DocSchema;
   oneOf?: DocSchema[];
@@ -45,7 +48,7 @@ describe('the OpenAPI document', () => {
         name: p.name,
         required: p.required === true,
       }));
-      const served = route.params.map((p) => ({ name: p.name, required: p.required === true }));
+      const served = Object.entries(route.params).map(([name, p]) => ({ name, required: p.required === true }));
       expect(documented, route.path).toEqual(served);
     }
   });
@@ -53,16 +56,16 @@ describe('the OpenAPI document', () => {
   it('gives each parameter the same type, values and bounds the app enforces', () => {
     for (const route of ROUTES) {
       const documented = paths[route.path].get.parameters ?? [];
-      for (const spec of route.params) {
-        const p = documented.find((d) => d.name === spec.name);
-        expect(p, `${route.path} ${spec.name}`).toBeDefined();
+      for (const [name, spec] of Object.entries(route.params)) {
+        const p = documented.find((d) => d.name === name);
+        expect(p, `${route.path} ${name}`).toBeDefined();
         if (p === undefined) continue;
         const wantType = spec.type === 'integer' ? 'integer' : spec.type === 'boolean' ? 'boolean' : 'string';
-        expect(p.schema.type, `${route.path} ${spec.name}`).toBe(wantType);
-        if (spec.type === 'date') expect(p.schema.enum, `${route.path} ${spec.name}`).toBeUndefined();
-        if (spec.values) expect(p.schema.enum, `${route.path} ${spec.name}`).toEqual([...spec.values]);
-        if (spec.min !== undefined) expect(p.schema.minimum, `${route.path} ${spec.name}`).toBe(spec.min);
-        if (spec.max !== undefined) expect(p.schema.maximum, `${route.path} ${spec.name}`).toBe(spec.max);
+        expect(p.schema.type, `${route.path} ${name}`).toBe(wantType);
+        if (spec.type === 'date') expect(p.schema.enum, `${route.path} ${name}`).toBeUndefined();
+        if (spec.values) expect(p.schema.enum, `${route.path} ${name}`).toEqual([...spec.values]);
+        if (spec.min !== undefined) expect(p.schema.minimum, `${route.path} ${name}`).toBe(spec.min);
+        if (spec.max !== undefined) expect(p.schema.maximum, `${route.path} ${name}`).toBe(spec.max);
       }
     }
   });
@@ -89,6 +92,7 @@ describe('the OpenAPI document', () => {
   it('declares the english field on the verse, acrostic, verse-explore and Baal HaTurim results', () => {
     expect(englishOfSchema(schemas.NamePasuk.properties!.verses), 'NamePasuk.verses').toBeDefined();
     expect(englishOfSchema(schemas.Acrostic.properties!.verses), 'Acrostic.verses').toBeDefined();
+    expect(englishOfSchema(schemas.Phrase.properties!.verses), 'Phrase.verses').toBeDefined();
     expect(englishOfSchema(schemas.ExploreVerse), 'ExploreVerse').toBeDefined();
     expect(englishOfSchema(schemas.BaalHaturim.properties!.items), 'BaalHaturim.items').toBeDefined();
   });
@@ -99,6 +103,55 @@ describe('the OpenAPI document', () => {
     expect(object?.properties?.firstVerseEnglish).toBeDefined();
   });
 
+  it('declares the Assumed item with typed, used, value, from and others', () => {
+    const assumed = schemas.Assumed;
+    expect(assumed.required).toEqual(['typed', 'used', 'value', 'from', 'others']);
+    expect(assumed.properties?.from?.enum).toEqual(['name_list', 'transliteration']);
+    const other = assumed.properties?.others?.items;
+    expect(other?.required).toEqual(['hebrew', 'value']);
+    expect(other?.properties?.hebrew).toBeDefined();
+    expect(other?.properties?.value).toBeDefined();
+  });
+
+  it('declares the optional assumed list on every result that reads English input', () => {
+    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Phrase', 'Combine', 'Simcha', 'Daf', 'Today'];
+    for (const name of withAssumed) {
+      const schema = schemas[name];
+      expect(schema.properties?.assumed, name).toBeDefined();
+      expect(schema.properties?.assumed?.items?.$ref, name).toBe('#/components/schemas/Assumed');
+      expect(schema.required, name).not.toContain('assumed');
+    }
+    for (const name of ['Solve', 'Skips', 'ExploreVerse', 'Health']) {
+      expect(schemas[name].properties?.assumed, name).toBeUndefined();
+    }
+  });
+
+  it('says in the parameter text where an English spelling is accepted', () => {
+    const accepted: [string, string][] = [
+      ['/v1/lookup', 'q'],
+      ['/v1/breakdown', 'q'],
+      ['/v1/check', 'claim'],
+      ['/v1/connect', 'names'],
+      ['/v1/combine', 'names'],
+      ['/v1/name-pasuk', 'name'],
+      ['/v1/simcha', 'names'],
+      ['/v1/acrostic', 'letters'],
+      ['/v1/phrase', 'q'],
+      ['/v1/daf', 'q'],
+      ['/v1/today', 'q'],
+    ];
+    for (const [path, name] of accepted) {
+      const description = (paths[path].get.parameters ?? []).find((p) => p.name === name)?.description ?? '';
+      expect(description, `${path} ${name}`).toMatch(/English/);
+      expect(description, `${path} ${name}`).toMatch(/assumed/);
+    }
+    for (const [path, name] of [['/v1/solve', 'equation'], ['/v1/skips', 'word']] as [string, string][]) {
+      const description = (paths[path].get.parameters ?? []).find((p) => p.name === name)?.description ?? '';
+      expect(description, `${path} ${name}`).not.toMatch(/English spelling/);
+    }
+    expect(OPENAPI.info.description).toContain('assumed');
+  });
+
   it('points every endpoint response at the schema that declares its fields', () => {
     const expected: Record<string, string> = {
       '/v1/lookup': 'Lookup',
@@ -106,11 +159,13 @@ describe('the OpenAPI document', () => {
       '/v1/check': 'Check',
       '/v1/solve': 'Solve',
       '/v1/connect': 'Connect',
+      '/v1/combine': 'Combine',
       '/v1/name-pasuk': 'NamePasuk',
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',
+      '/v1/phrase': 'Phrase',
       '/v1/skips': 'Skips',
-      '/v1/verse': 'ExploreVerse',
+      '/v1/verse': 'VerseOrPassage',
       '/v1/baal-haturim': 'BaalHaturim',
       '/v1/daf': 'Daf',
       '/v1/today': 'Today',

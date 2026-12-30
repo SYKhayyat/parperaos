@@ -48,7 +48,7 @@ describe('memoryStore', () => {
     expect(rows.map((r) => r.text)).toEqual(['בראשית', 'תליני אלין עמך עמי ואלהיך']);
     expect(rows.every((r) => r.occurrences >= 1 && typeof r.isUnit === 'boolean')).toBe(true);
     expect((await store.lookupMethod('standard', 913, { limit: 10, book: 'genesis' })).map((r) => r.text)).toEqual(['בראשית']);
-    expect((await store.lookupMethod('standard', 913, { limit: 10, parsha: 'bereshit' })).map((r) => r.text)).toEqual(['בראשית']);
+    expect((await store.lookupMethod('standard', 913, { limit: 10, parshiyos: ['bereshit'] })).map((r) => r.text)).toEqual(['בראשית']);
     expect((await store.lookupMethod('standard', 913, { limit: 10, words: 5 })).map((r) => r.text)).toEqual(['תליני אלין עמך עמי ואלהיך']);
     expect(await store.lookupMethod('standard', 913, { limit: 10, section: 'neviim' })).toEqual([]);
     const stats = await store.valueStatsMany([913, 999999, 358]);

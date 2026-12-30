@@ -3,19 +3,45 @@ import type {
   BaalHaturim,
   Breakdown,
   Check,
+  Combine,
   Connect,
   Daf,
+  ExplorePassage,
   ExploreVerse,
   Lookup,
   Match,
   NamePasuk,
+  NumberProfile,
   PageMatch,
+  Phrase,
   Rarity,
   Simcha,
   Skips,
   Solve,
   Today,
 } from '@parperaos/engines';
+
+export interface AssumedItem {
+  typed: string;
+  used: string;
+  value: number;
+  from: 'name_list' | 'transliteration';
+  others: { hebrew: string; value: number }[];
+}
+
+// The assumed spelling and the other spellings go first, before the answer they shape.
+export function assumedLines(assumed?: readonly AssumedItem[]): string[] {
+  if (!assumed || assumed.length === 0) return [];
+  const lines: string[] = [];
+  for (const item of assumed) {
+    const guess = item.from === 'transliteration' ? ' — guessed by transliteration, check it' : '';
+    lines.push(`Read "${item.typed}" as ${item.used} (${item.value})${guess}.`);
+    if (item.others.length > 0) {
+      lines.push(`Other spellings of "${item.typed}": ${item.others.map((o) => `${o.hebrew} (${o.value})`).join(', ')}.`);
+    }
+  }
+  return lines;
+}
 
 function source(source: { en: string; he: string }): string {
   return `${source.en} (${source.he})`;
@@ -31,6 +57,7 @@ function englishLine(english?: string): string[] {
 
 export function matchLine(m: Match): string {
   const notes: string[] = [];
+  if (m.difference !== undefined) notes.push(m.difference === 0 ? 'exact' : `${m.difference > 0 ? '+' : ''}${m.difference} from the value asked`);
   if (m.kind === 'sequence') notes.push(count(m.words, 'word'));
   if (!m.isUnit) notes.push('cut mid-thought');
   if (m.occurrences > 1) notes.push(`${m.occurrences} times`);
@@ -59,6 +86,10 @@ function matchesBlock(matches: Match[], empty = 'No matches.'): string[] {
   return matches.length ? matches.map(matchLine) : [empty];
 }
 
+function nearestBlock(nearest: Match[] | undefined): string[] {
+  return nearest ? ['Nearest values with matches:', ...nearest.map(matchLine)] : [];
+}
+
 function pageMatchesBlock(matches: PageMatch[], empty = 'No matches.'): string[] {
   return matches.length ? matches.map(pageMatchLine) : [empty];
 }
@@ -81,24 +112,35 @@ function pesukimBlock(pesukim: NamePasuk[]): string[] {
 
 function lookupFilters(filters: Record<string, string | number>): string | null {
   const parts = Object.entries(filters)
-    .filter(([name]) => name !== 'method' && name !== 'limit')
+    .filter(([name]) => name !== 'method' && name !== 'limit' && name !== 'within')
     .map(([name, value]) => `${name} ${value}`);
   return parts.length ? `Filters: ${parts.join(', ')}` : null;
 }
 
-function lookupCount(l: Lookup): string {
-  const limit = typeof l.filters.limit === 'number' ? l.filters.limit : null;
-  const narrowed = Object.keys(l.filters).some((name) => name !== 'method' && name !== 'limit');
-  const cut = limit !== null && l.count >= limit;
-  const total = l.method === 'standard' && !narrowed && l.rarity ? l.rarity.distinctTexts : null;
-  if (!cut || (total !== null && total <= l.count)) return count(l.count, 'match', 'matches');
-  if (total !== null) return `top ${l.count} of ${total} matches`;
-  return `top ${l.count} matches`;
+/** Says which part of a longer list this is; nothing when the whole list is shown. */
+function pageLine(page: { total: number; offset: number }, shown: number): string[] {
+  if (shown === 0 || shown >= page.total) return [];
+  const last = page.offset + shown;
+  return [`Showing ${page.offset + 1}-${last} of ${page.total}${last < page.total ? '; raise offset for more' : ''}.`];
+}
+
+function numberLine({ hebrew, year, factors }: NumberProfile, value: number): string {
+  const parts = [hebrew];
+  if (year) parts.push(`as a year ${year.hebrew} (${year.civil})`);
+  if (factors.length > 0) parts.push(factors.map(([a, b]) => `${a} × ${b}`).join(', '));
+  else if (value > 1) parts.push('prime');
+  return `Number: ${parts.join(' · ')}`;
 }
 
 export function renderLookup(l: Lookup): string {
   const lines: string[] = [];
-  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${lookupCount(l)}`);
+  lines.push(...assumedLines(l.assumed));
+  lines.push(`${l.query} → ${l.value}${l.text ? ` (${l.text})` : ''} · method ${l.method} · ${count(l.total, 'match', 'matches')}`);
+  if (l.expression) {
+    const terms = l.expression.terms.map((t) => `${t.text} = ${t.value}`).join(', ');
+    lines.push(`Arithmetic: ${l.expression.text} = ${l.expression.result} (terms: ${terms})`);
+  }
+  lines.push(numberLine(l.number, l.value));
   const filters = lookupFilters(l.filters);
   if (filters) lines.push(filters);
   if (l.rarity) lines.push(rarityLine(l.rarity));
@@ -107,12 +149,15 @@ export function renderLookup(l: Lookup): string {
     lines.push(`Appears in Tanach${note}: ${matchLine(l.appearsInTanach)}`);
   }
   lines.push(...matchesBlock(l.matches));
+  lines.push(...pageLine(l, l.matches.length));
+  lines.push(...nearestBlock(l.nearest));
   lines.push(...noteLines(l.notes));
   return lines.join('\n');
 }
 
 export function renderBreakdown(b: Breakdown): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(b.assumed));
   lines.push(`${b.text} — ${count(b.letterCount, 'letter')}, ${count(b.wordCount, 'word')}`);
   lines.push(`Standard total: ${b.standard.total}`);
   lines.push(`Letters: ${b.standard.letters.map((l) => `${l.letter}(${l.value})`).join(' ')}`);
@@ -126,6 +171,7 @@ export function renderBreakdown(b: Breakdown): string {
 
 export function renderCheck(c: Check): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(c.assumed));
   lines.push(`Claim: ${c.claim}`);
   for (const side of c.sides) {
     const terms = side.terms
@@ -149,12 +195,15 @@ export function renderSolve(s: Solve): string {
   const lines: string[] = [];
   lines.push(`${s.equation} → the gap is worth ${s.unknownValue}`);
   lines.push(...matchesBlock(s.matches));
+  lines.push(...pageLine(s, s.matches.length));
+  lines.push(...nearestBlock(s.nearest));
   lines.push(...noteLines(s.notes));
   return lines.join('\n');
 }
 
 export function renderConnect(c: Connect): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(c.assumed));
   lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')}`);
   lines.push(`Sum: ${c.sum}${c.difference !== null ? ` · difference between the first two: ${c.difference}` : ''} · same value: ${c.sameValue ? 'yes' : 'no'}`);
   if (c.sharedByMethod.length) {
@@ -170,12 +219,27 @@ export function renderConnect(c: Connect): string {
   return lines.join('\n');
 }
 
+export function renderCombine(c: Combine): string {
+  const lines: string[] = [...assumedLines(c.assumed)];
+  lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · in ${c.place.en}`);
+  for (const r of c.results) {
+    lines.push(`• ${r.expression} = ${r.arithmetic} = ${r.value}`);
+    lines.push(`  ${r.kind === 'verse' ? 'the whole pasuk' : r.text} — ${source(r.source)}${r.isUnit ? '' : ' [cut mid-thought]'}`);
+    lines.push(`  ${r.pasuk}`);
+    lines.push(...englishLine(r.english));
+  }
+  if (c.totalFound > c.results.length) lines.push(`Showing ${c.results.length} of ${c.totalFound} values that match.`);
+  lines.push(...noteLines(c.notes));
+  return lines.join('\n');
+}
+
 export function renderNamePasuk(n: NamePasuk): string {
-  return pesukimBlock([n]).join('\n');
+  return [...assumedLines(n.assumed), ...pesukimBlock([n])].join('\n');
 }
 
 export function renderAcrostic(a: Acrostic): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(a.assumed));
   lines.push(`${a.letters} — ${a.end === 'first' ? 'first' : 'last'} letters of each word`);
   if (a.verses.length === 0) {
     lines.push('No pesukim.');
@@ -186,6 +250,18 @@ export function renderAcrostic(a: Acrostic): string {
     }
   }
   lines.push(...noteLines(a.notes));
+  return lines.join('\n');
+}
+
+export function renderPhrase(p: Phrase): string {
+  const lines = [...assumedLines(p.assumed), `${p.phrase}: ${count(p.occurrences, 'time')} in ${count(p.total, 'pasuk', 'pesukim')}`];
+  for (const v of p.verses) {
+    const notes = [v.times > 1 ? `${v.times} times` : '', v.reading ?? ''].filter(Boolean);
+    lines.push(`• ${v.text} — ${source(v.source)}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+    lines.push(...englishLine(v.english));
+  }
+  lines.push(...pageLine(p, p.verses.length));
+  lines.push(...noteLines(p.notes));
   return lines.join('\n');
 }
 
@@ -200,7 +276,20 @@ export function renderSkips(s: Skips): string {
   return lines.join('\n');
 }
 
-export function renderExploreVerse(e: ExploreVerse): string {
+function renderPassage(p: ExplorePassage): string {
+  const lines: string[] = [source(p.source)];
+  for (const v of p.verses) {
+    lines.push(`• ${v.source.verse}. ${v.text} = ${v.value}`);
+    lines.push(...englishLine(v.english));
+  }
+  lines.push(
+    `Total ${p.value} · ${count(p.verseCount, 'pasuk', 'pesukim')} · ${count(p.letterCount, 'letter')} · ${count(p.wordCount, 'word')}`,
+  );
+  return lines.join('\n');
+}
+
+export function renderExploreVerse(e: ExploreVerse | ExplorePassage): string {
+  if ('verses' in e) return renderPassage(e);
   const lines: string[] = [];
   lines.push(`${source(e.source)}${e.parsha ? ` · parsha ${e.parsha}` : ''}`);
   lines.push(e.text);
@@ -233,6 +322,7 @@ export function renderBaalHaturim(b: BaalHaturim): string {
 
 export function renderDaf(d: Daf): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(d.assumed));
   const approx = d.daf.approximate ? ' (approximate)' : '';
   lines.push(`${d.daf.en} ${d.daf.daf}${approx} — ${d.daf.he}${d.date ? ` · ${d.date}` : ''}`);
   if (d.parsha) lines.push(`Parsha: ${d.parsha}`);
@@ -257,6 +347,7 @@ export function renderDaf(d: Daf): string {
 
 export function renderToday(t: Today): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(t.assumed));
   lines.push(`${t.date} (${t.timezone}) — ${t.hebrew.he}`);
   lines.push(`Year ${t.hebrew.year} = ${t.hebrew.yearValue}`);
   lines.push('Year matches:');
@@ -285,6 +376,7 @@ export function renderToday(t: Today): string {
 
 export function renderSimcha(s: Simcha): string {
   const lines: string[] = [];
+  lines.push(...assumedLines(s.assumed));
   lines.push(`Names: ${s.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · sum ${s.sum}`);
   if (s.date) lines.push(`Date: ${s.date}${s.hebrewDate ? ` — ${s.hebrewDate}` : ''}`);
   if (s.parsha) lines.push(`Parsha: ${s.parsha.en} (${s.parsha.he})`);

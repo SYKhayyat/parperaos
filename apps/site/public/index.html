@@ -19,15 +19,95 @@
   <section id="lookup" aria-labelledby="lookup-title">
     <h2 id="lookup-title">בדיקה</h2>
     <form id="lookup-form" class="big-box" novalidate>
-      <label for="q">מילה, שם או מספר</label>
-      <input id="q" name="q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: משה, בראשית, 345">
+      <label for="q">מילה, שם, מספר או תרגיל (אפשר גם באנגלית)</label>
+      <input id="q" name="q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: משה, Moshe, 345, ראובן + שמעון - חנה" aria-describedby="q-note">
+      <p id="q-note" class="note">שם או מילה אפשר להקליד גם באותיות אנגליות (Moshe, Sarah); התוצאה מראה באיזו צורה עברית נקראו, ומציעה צורות נוספות לבדיקה.</p>
+      <label for="lookup-parsha">רק בפרשה (לא חובה)</label>
+      <input id="lookup-parsha" type="text" dir="auto" autocomplete="off" placeholder="השבוע, this week, בשלח" aria-describedby="parsha-note">
+      <p id="parsha-note" class="note">אפשר לכתוב שם של פרשה, או ״השבוע״ / <bdi dir="ltr" lang="en">this week</bdi> לפרשת השבוע.</p>
+      <label for="within">לכלול ערכים קרובים (הפרש עד)</label>
+      <select id="within" name="within">
+        <option value="0">0 (ערך מדויק)</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+      </select>
       <label for="key">מפתח API (מפתח הכיתה)</label>
       <input id="key" name="key" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="מפתח הכיתה" aria-describedby="key-note">
       <p id="key-note" class="note">הזינו כאן את מפתח הכיתה שקיבלתם. המפתח נשמר רק בלשונית הזאת (sessionStorage), ואינו נשלח לשום מקום מלבד ה-API.</p>
+      <label class="switch"><input id="show-english" type="checkbox" role="switch" checked> <bdi lang="en" dir="ltr">Show English</bdi> (תרגום לאנגלית)</label>
       <button id="lookup-submit" type="submit">חישוב</button>
     </form>
     <p id="lookup-status" class="status" role="status" aria-live="polite"></p>
     <div id="lookup-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
+  <section id="simcha" aria-labelledby="simcha-title">
+    <h2 id="simcha-title">ווארט לשמחה</h2>
+    <p class="note">שמות בעלי השמחה בפרשה של אותו שבוע, בכל התנ״ך ובדף היומי של אותו יום, ופסוקים לשם.</p>
+    <form id="simcha-form" class="big-box" novalidate>
+      <label for="simcha-names">שמות, מופרדים בפסיקים (עד חמישה)</label>
+      <input id="simcha-names" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="משה, Sarah">
+      <label for="simcha-date">תאריך</label>
+      <input id="simcha-date" type="date" dir="ltr">
+      <label for="simcha-occasion">השמחה</label>
+      <select id="simcha-occasion">
+        <option value="">כל שמחה</option>
+        <option value="bar-mitzvah">בר מצווה</option>
+        <option value="bas-mitzvah">בת מצווה</option>
+        <option value="wedding">חתונה</option>
+        <option value="bris">ברית</option>
+        <option value="kiddush">קידוש</option>
+        <option value="birthday">יום הולדת</option>
+      </select>
+      <label for="simcha-age">גיל (ליום הולדת)</label>
+      <input id="simcha-age" type="text" inputmode="numeric" dir="ltr" autocomplete="off">
+      <button type="submit">מציאת ווארט</button>
+    </form>
+    <p id="simcha-status" class="status" role="status" aria-live="polite"></p>
+    <div id="simcha-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
+  <section id="passage" aria-labelledby="passage-title">
+    <h2 id="passage-title">פסוק או פרק</h2>
+    <form id="passage-form" class="big-box" novalidate>
+      <label for="ref">פסוק, טווח פסוקים או פרק שלם (עד 90 פסוקים)</label>
+      <input id="ref" name="ref" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: Genesis 1:1-5, תהילים כג">
+      <button id="passage-submit" type="submit">חישוב</button>
+    </form>
+    <p id="passage-status" class="status" role="status" aria-live="polite"></p>
+    <div id="passage-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
+  <section id="phrase" aria-labelledby="phrase-title">
+    <h2 id="phrase-title">היכן כתוב</h2>
+    <form id="phrase-form" class="big-box" novalidate>
+      <label for="phrase-q">מילה או ביטוי בתנ״ך (עם אותו מפתח API)</label>
+      <input id="phrase-q" name="phrase-q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: לך לך">
+      <button type="submit">חיפוש</button>
+    </form>
+    <p id="phrase-status" class="status" role="status" aria-live="polite"></p>
+    <div id="phrase-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
+  <section id="combine" aria-labelledby="combine-title">
+    <h2 id="combine-title">צירוף שמות</h2>
+    <p class="note">חשבון על שניים עד שישה שמות (+ − × ÷) ששווה לפסוק או לביטוי בפרשה או בספר. כמעט תמיד אפשר למצוא משהו, ולכן זו פרפרת ולא ראיה.</p>
+    <form id="combine-form" class="big-box" novalidate>
+      <label for="combine-names">שמות, מופרדים בפסיקים</label>
+      <input id="combine-names" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="משה, אהרן, מרים">
+      <label for="combine-parsha">פרשה (או ספר למטה)</label>
+      <input id="combine-parsha" type="text" dir="auto" autocomplete="off" placeholder="השבוע, this week, בשלח" aria-describedby="parsha-note">
+      <label for="combine-book">ספר</label>
+      <input id="combine-book" type="text" dir="auto" autocomplete="off" placeholder="תהלים">
+      <label for="combine-chapter">פרק (לא חובה)</label>
+      <input id="combine-chapter" type="text" inputmode="numeric" dir="ltr" autocomplete="off">
+      <button type="submit">חיפוש צירוף</button>
+    </form>
+    <p id="combine-status" class="status" role="status" aria-live="polite"></p>
+    <div id="combine-result" class="result" aria-live="polite" hidden></div>
   </section>
 
   <section id="today" aria-labelledby="today-title">

@@ -12,7 +12,7 @@ function placeholders(n: number): string {
 
 // Shared by lookup and lookupMethod so both honour every filter in SQL.
 // Returns null when a filter names something that cannot exist.
-function filterWhere(f: LookupFilter, p: string, params: SqlValue[]): string[] | null {
+function filterWhere(f: Omit<LookupFilter, 'limit' | 'offset'>, p: string, params: SqlValue[]): string[] | null {
   const where: string[] = [];
   if (!f.includeRepeats) where.push(`${p}is_repeat = 0`);
   if (f.words !== undefined) {
@@ -29,15 +29,19 @@ function filterWhere(f: LookupFilter, p: string, params: SqlValue[]): string[] |
     where.push(`${p}book IN (${placeholders(books.length)})`);
     params.push(...books);
   }
-  if (f.parsha !== undefined) {
-    const parsha = PARSHIYOS.find((x) => x.slug === f.parsha);
-    if (!parsha) return null;
-    where.push(`${p}book = ?`);
-    params.push(parsha.book);
-    where.push(`(${p}chapter > ? OR (${p}chapter = ? AND ${p}verse >= ?))`);
-    params.push(parsha.from[0], parsha.from[0], parsha.from[1]);
-    where.push(`(${p}chapter < ? OR (${p}chapter = ? AND ${p}verse <= ?))`);
-    params.push(parsha.to[0], parsha.to[0], parsha.to[1]);
+  if (f.parshiyos !== undefined) {
+    const parshiyos = f.parshiyos.map((slug) => PARSHIYOS.find((x) => x.slug === slug));
+    if (parshiyos.length === 0) return null;
+    const spans: string[] = [];
+    for (const parsha of parshiyos) {
+      if (!parsha) return null;
+      const { book, from, to } = parsha;
+      spans.push(
+        `${p}book = ? AND (${p}chapter > ? OR (${p}chapter = ? AND ${p}verse >= ?)) AND (${p}chapter < ? OR (${p}chapter = ? AND ${p}verse <= ?))`,
+      );
+      params.push(book, from[0], from[0], from[1], to[0], to[0], to[1]);
+    }
+    where.push(spans.length === 1 ? spans[0] : `(${spans.map((span) => `(${span})`).join(' OR ')})`);
   }
   return where;
 }
@@ -47,9 +51,9 @@ export function lookupQuery(value: number, f: LookupFilter): Query | null {
   const filters = filterWhere(f, 'e.', params);
   if (!filters) return null;
   const where = ['e.value = ?', ...filters];
-  params.push(f.limit);
+  params.push(f.limit, f.offset ?? 0);
   return {
-    sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')} FROM entries e WHERE ${where.join(' AND ')} ORDER BY e.rank LIMIT ?`,
+    sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')} FROM entries e WHERE ${where.join(' AND ')} ORDER BY e.rank LIMIT ? OFFSET ?`,
     params,
   };
 }
@@ -59,7 +63,7 @@ export function lookupMethodQuery(method: string, value: number, f: LookupFilter
   const filters = filterWhere(f, 'e.', params);
   if (!filters) return null;
   const where = ['mv.method = ?', 'mv.value = ?', ...filters];
-  params.push(f.limit);
+  params.push(f.limit, f.offset ?? 0);
   return {
     sql: `SELECT mv.method, mv.value, mv.rank, mv.text, mv.kind, mv.words, mv.book, mv.chapter, mv.verse,
                  e.is_unit, e.occurrences
@@ -67,9 +71,42 @@ export function lookupMethodQuery(method: string, value: number, f: LookupFilter
           JOIN texts t ON t.text = mv.text
           JOIN entries e ON e.value = t.value AND e.rank = t.rank
           WHERE ${where.join(' AND ')}
-          ORDER BY mv.rank LIMIT ?`,
+          ORDER BY mv.rank LIMIT ? OFFSET ?`,
     params,
   };
+}
+
+export function countByValueQuery(method: string, values: number[], f: Omit<LookupFilter, 'limit' | 'offset'>): Query | null {
+  const standard = method === 'standard';
+  const params: SqlValue[] = standard ? [...values] : [method, ...values];
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const from = standard
+    ? 'entries e'
+    : 'method_values mv JOIN texts t ON t.text = mv.text JOIN entries e ON e.value = t.value AND e.rank = t.rank';
+  const column = standard ? 'e.value' : 'mv.value';
+  const where = [...(standard ? [] : ['mv.method = ?']), `${column} IN (${placeholders(values.length)})`, ...filters];
+  return { sql: `SELECT ${column} AS value, COUNT(*) AS n FROM ${from} WHERE ${where.join(' AND ')} GROUP BY ${column}`, params };
+}
+
+// Bounds the rows read when a filter matches little or nothing near the value.
+const NEAREST_SCAN = 5000;
+
+export function nearestValueQuery(method: string, value: number, side: 'below' | 'above', f: LookupFilter): Query | null {
+  const standard = method === 'standard';
+  const params: SqlValue[] = standard ? [value] : [method, value];
+  const range = `value ${side === 'below' ? '<' : '>'} ?`;
+  const order = `value ${side === 'below' ? 'DESC' : 'ASC'}`;
+  const scan = standard
+    ? `SELECT * FROM entries WHERE ${range} ORDER BY ${order} LIMIT ${NEAREST_SCAN}`
+    : `SELECT value, text FROM method_values WHERE method = ? AND ${range} ORDER BY ${order} LIMIT ${NEAREST_SCAN}`;
+  const join = standard ? '' : ' JOIN texts t ON t.text = s.text JOIN entries e ON e.value = t.value AND e.rank = t.rank';
+  const from = standard ? `(${scan}) e` : `(${scan}) s${join}`;
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const column = standard ? 'e.value' : 's.value';
+  const where = filters.length > 0 ? ` WHERE ${filters.join(' AND ')}` : '';
+  return { sql: `SELECT ${column} AS value FROM ${from}${where} LIMIT 1`, params };
 }
 
 export function findTextQuery(text: string): Query {
@@ -92,6 +129,13 @@ export function chapterQuery(book: string, chapter: number): Query {
   return {
     sql: `SELECT ${VERSE_COLS} FROM verses WHERE book = ? AND chapter = ? ORDER BY verse`,
     params: [book, chapter],
+  };
+}
+
+export function bookQuery(book: string): Query {
+  return {
+    sql: `SELECT ${VERSE_COLS} FROM verses WHERE book = ? ORDER BY chapter, verse`,
+    params: [book],
   };
 }
 
@@ -163,19 +207,31 @@ export function baalHaturimQuery(f: {
   };
 }
 
-export const ENGLISH_CHUNK = 33;
+export const REF_CHUNK = 33;
 
-export function englishQuery(refs: { book: string; chapter: number; verse: number }[]): Query | null {
+type Ref = { book: string; chapter: number; verse: number };
+
+function byRefsQuery(select: string, refs: Ref[]): Query | null {
   if (refs.length === 0) return null;
-  const tuples: string[] = [];
-  const params: SqlValue[] = [];
-  for (const ref of refs) {
-    tuples.push('(?,?,?)');
-    params.push(ref.book, ref.chapter, ref.verse);
-  }
+  const tuples = refs.map(() => '(?,?,?)').join(',');
   return {
-    sql: `SELECT book, chapter, verse, text FROM english WHERE (book, chapter, verse) IN (VALUES ${tuples.join(',')})`,
-    params,
+    sql: `${select} WHERE (book, chapter, verse) IN (VALUES ${tuples})`,
+    params: refs.flatMap((r) => [r.book, r.chapter, r.verse]),
+  };
+}
+
+export function englishQuery(refs: Ref[]): Query | null {
+  return byRefsQuery('SELECT book, chapter, verse, text FROM english', refs);
+}
+
+export function versesAtQuery(refs: Ref[]): Query | null {
+  return byRefsQuery(`SELECT ${VERSE_COLS} FROM verses`, refs);
+}
+
+export function phrasePlacesQuery(value: number, text: string): Query {
+  return {
+    sql: 'SELECT book, chapter, verse, reading FROM entries WHERE value = ? AND text = ?',
+    params: [value, text],
   };
 }
 

@@ -20,6 +20,7 @@
     { "path": "packages/ingest" },
     { "path": "packages/stores" },
     { "path": "packages/engines" },
+    { "path": "packages/operations" },
     { "path": "apps/api" },
     { "path": "apps/mcp" },
     { "path": "apps/site" }

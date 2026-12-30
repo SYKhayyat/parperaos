@@ -15,6 +15,7 @@ Class homework. Status: approved 2026-12-24, daf yomi added. free-pi workers wri
     packages/core     pure: normalize, methods, phrase units, ranking, ports. No I/O.
     packages/ingest   Girsa JSONL -> index -> SQL / SQLite file (runs on the laptop)
     packages/stores   IndexStore adapters: d1, sqlite (node), libsql (Turso)
+    packages/operations  one entry per operation (parameters, descriptions, answer schema); API routes, OpenAPI and MCP tools are built from it
     apps/api          REST Worker (Hono); also runs on Node
     apps/mcp          Streamable HTTP MCP Worker, stateless; needs only API_BASE_URL and API_KEY
     apps/site         small public page: what it is, connect steps, playground (visitor types the key)
@@ -73,44 +74,59 @@ Default is always standard. Others run only when asked for, and the answer names
   Kinnim and Midos have no daf marks in the source, so those seven dapim serve a perek each and answer `approximate: true`.
 - On a daf, punctuation plays the part trop plays in Tanach: a phrase between two stops is a unit.
 - The week's parsha is matched the same way, from `verses`.
+- Any `parsha` parameter also takes this, next or last week (New York's date; in simcha, the date given). engines/place.ts turns it into a parsha and a note saying which one. A Yom Tov Shabbos gives the next parsha read. `il` picks the Eretz Yisrael reading.
 - daf <-> parsha bridge: a phrase on today's daf equal to a phrase in this week's parsha, rarest value first.
 - Dates: `date` is a civil date; default is today in `tz` (default America/New_York). Answers say the Hebrew date changes at nightfall.
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word or name -> value + top 20. Optional: book, section, parsha, words, method, limit
+    /v1/lookup?q=        number, word, name or arithmetic (+ - * / parentheses) -> value, its letters/year/factors + top 20. Optional: book, section, parsha, il, words, method, limit, offset, within
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
+    /v1/phrase?q=&limit=&offset=   whole words, nikud/te'amim ignored; limit 1..100, default 20
+    /v1/combine?names=&parsha=|book=&chapter=&il=&limit=&use_all=   2..6 names, arithmetic chosen for them; subset DP, max 500,000 pair operations, values <= 1,000,000
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
-    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
+    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, offset, within)
     /v1/health
-Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
+Arithmetic (lookup, check, solve) is one small parser in packages/engines/src/expression.ts, with exact fractions and no eval. A lookup treats input as arithmetic only when an operator has a word or number on both sides, so plain input answers as before. An English name may stand in for a word in a lookup or claim; a hyphen between two English letters belongs to the name.
+Phrase finder, no new table: 1-3 words read the `entries` rows of the phrase's value (primary key) and keep equal text; D1 rows read are
+the rows sharing that value (about 131 on average, at most about 8,900) plus the verses of the returned page. 4+ words read `value_stats`
+for each 3-word window, take the rarest, and check the words in each candidate pasuk (ksiv only).
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
-Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
-Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
+Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, combine `names`, name-pasuk, acrostic, phrase `q`, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
+Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
+Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, within 0..10, passage 1..90 verses (every chapter but Psalm 119 fits).
+Near values (lookup, solve): order is distance, then lower value, then rank, so later paging is stable; each such match carries `difference`. `within` reuses the exact lookup once per value (at most 21 short reads). An empty answer adds `nearest`: one range read each way on the primary key, capped at 5000 rows. No new table or index.
 
 ## 8. MCP tools
 | Tool | For |
 |---|---|
-| gematria_lookup | number, word or name -> value and top matches (Parts 1-3) |
+| gematria_lookup | number, word, name or arithmetic on them -> value and top matches (Parts 1-3) |
 | gematria_breakdown | the arithmetic, letter by letter, in every method |
 | check_gematria_claim | is this vort's gematria right? If not: which method, or how far off. And how rare is it? |
 | connect_names | links two or more names: shared values, phrases equal to the sum, the Tanach word that bridges the gap |
+| combine_names | arithmetic on 2..6 names that equals a pasuk or phrase in a parsha, book or chapter, simplest first |
 | name_pasuk | pesukim that begin and end with the letters of a name (said at the end of Shemoneh Esrei) |
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
+| find_phrase | every pasuk where a word or phrase stands, with the total |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |
 | find_letter_skips | dilugim, always with the number expected by pure chance |
-| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it |
+| explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it. A range or whole perek (at most 90 pesukim, one chapter): each pasuk with value and English, and the total |
 | match_daf_yomi | a name, word or number on today's daf (or any daf or date); with no name, the daf's best matches with the parsha |
 | gematria_today | Hebrew date, parsha, daf, the year's gematria, and one find for the day; a name makes it personal |
 | solve_gematria_equation | "משה + ? = תורה", "2 * חי + ? = ישראל": finds the words that fill the gap |
 | search_baal_haturim | what the Baal HaTurim himself said, by pasuk, word or number |
-Descriptions say what comes back, when to use it, when to use a different tool, and "transliterate names to Hebrew first; if the
-spelling is uncertain, say which one you used". MCP prompts: `vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
+Descriptions say what comes back, when to use it, when to use a different tool, that English spellings are accepted
+by every tool that takes a name or word (except solve, letter skips and the Baal HaTurim word search), and that the assumed spelling must be told to the user. MCP prompts:
+`vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
 
-Tool text prints the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
+Tool text puts the assumed spelling and the other spellings with their values first, then the answer, and prints
+the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
+Those tools take an optional boolean `english` (default true). The playground has a single "Show English" switch, stored in localStorage, applied to its searches.
+Its share links are the page's own address with `search=lookup|simcha|verse|phrase|combine` and that search's fields (`apps/site/src/share.ts` lists them); nothing outside the list, such as the key, can enter a link.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

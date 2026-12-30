@@ -91,6 +91,26 @@ test('a wrong value is caught', async () => {
   assert.ok(fails.some((r) => r.name.startsWith('spec:')), describe(results));
 });
 
+test('a wrong difference on a near match is caught', async () => {
+  const results = await check({ wrongDifference: true });
+  assert.ok(failed(results).some((r) => r.name === 'contract: near matches are exact first and state their difference'), describe(results));
+});
+
+test("a week's parsha that is not named is caught", async () => {
+  const results = await check({ weekUnsaid: true });
+  assert.ok(failed(results).some((r) => r.name === "contract: this week's parsha is named in the answer"), describe(results));
+});
+
+test('a missing factor is caught', async () => {
+  const results = await check({ factorMissing: true });
+  assert.ok(failed(results).some((r) => r.name === 'contract: a number comes with its year and factors'), describe(results));
+});
+
+test('an offset that is ignored is caught', async () => {
+  const results = await check({ offsetIgnored: true });
+  assert.ok(failed(results).some((r) => r.name === 'contract: offset gives the next page of a lookup'), describe(results));
+});
+
 test('missing English is caught across the endpoints and the MCP tools', async () => {
   const results = await check({ noEnglish: true });
   const fails = failed(results);
@@ -108,6 +128,19 @@ test('a wrong English text is caught', async () => {
   assert.ok(fails.some((r) => r.name.startsWith('english: /v1/verse') && /expected/.test(r.came ?? '')), describe(results));
   assert.ok(fails.some((r) => r.name.startsWith('english: lookup') && /Genesis 1:1/.test(r.came ?? '')), describe(results));
   assert.ok(fails.some((r) => r.name === 'mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew'), describe(results));
+});
+
+test('an ignored english=false is caught on the API and the MCP tools', async () => {
+  const results = await check({ ignoreEnglishFlag: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english: english=false')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: english=false')), describe(results));
+});
+
+test('a wrong passage total is caught', async () => {
+  const results = await check({ wrongTotal: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('passage: a range')), describe(results));
 });
 
 test('a route answering 200 without a key is caught', async () => {
@@ -139,6 +172,16 @@ test('lookup with method=atbash is checked and accepts a null rarity', async () 
   const results = await check();
   const atbash = results.find((r) => r.name.startsWith('spec: lookup with method=atbash'));
   assert.ok(atbash?.ok, describe(results));
+});
+
+test('a server that drops the assumed spelling is caught on the API and the MCP text', async () => {
+  const results = await check({ noAssumed: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english names: lookup reads Moshe')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english names: every endpoint that takes a name')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: gematria_lookup reads Moshe')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: name_pasuk reads Sarah')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: tools that take a name say English')), describe(results));
 });
 
 test('a null rarity on a standard lookup is caught', async () => {

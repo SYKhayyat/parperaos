@@ -1,5 +1,7 @@
+import { readShared, shareUrl, vortText } from './share.js';
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
+export const ENGLISH_STORAGE = 'parperaos.english';
 export const REQUEST_TIMEOUT_MS = 12000;
 export function buildUrl(path, params = {}) {
     const url = new URL(path, API_BASE);
@@ -10,9 +12,15 @@ export function buildUrl(path, params = {}) {
     }
     return url.toString();
 }
-export const lookupUrl = (q) => buildUrl('/v1/lookup', { q });
+export function englishParams(show) {
+    return show ? {} : { english: 'false' };
+}
+export const lookupUrl = (q, english = true) => buildUrl('/v1/lookup', { q, ...englishParams(english) });
 export const breakdownUrl = (q) => buildUrl('/v1/breakdown', { q });
-export const todayUrl = () => buildUrl('/v1/today');
+export const todayUrl = (english = true) => buildUrl('/v1/today', englishParams(english));
+export function combineParams(names, parsha, book, chapter) {
+    return { names: names.trim(), parsha: parsha.trim(), book: book.trim(), chapter: chapter.trim() };
+}
 function errorBody(body) {
     if (typeof body !== 'object' || body === null)
         return null;
@@ -87,11 +95,39 @@ export function writeStoredKey(storage, key) {
     else
         storage.removeItem(KEY_STORAGE);
 }
+export function readShowEnglish(storage) {
+    return storage.getItem(ENGLISH_STORAGE) !== 'false';
+}
+export function writeShowEnglish(storage, show) {
+    storage.setItem(ENGLISH_STORAGE, String(show));
+}
 export function formatNumber(n) {
     const negative = n < 0;
     const digits = Math.abs(Math.trunc(n)).toString();
     const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return negative ? `-${grouped}` : grouped;
+}
+export function assumedView(assumed) {
+    if (!assumed)
+        return [];
+    return assumed.map((item) => ({
+        typed: item.typed,
+        line: `${assumed.length > 1 ? `Read ${item.typed} as ` : 'Read as '}${item.used} (${formatNumber(item.value)})`,
+        others: item.others.map((other) => ({
+            hebrew: other.hebrew,
+            label: `${other.hebrew} (${formatNumber(other.value)})`,
+        })),
+    }));
+}
+/** Swaps one English name in a query for a Hebrew spelling, never touching a longer name that contains it. */
+export function replaceName(query, typed, hebrew) {
+    for (let at = query.indexOf(typed); at >= 0; at = query.indexOf(typed, at + 1)) {
+        const end = at + typed.length;
+        if (!/[A-Za-z]/.test(query[at - 1] ?? '') && !/[A-Za-z]/.test(query[end] ?? '')) {
+            return query.slice(0, at) + hebrew + query.slice(end);
+        }
+    }
+    return query;
 }
 export function wordCountLabel(words) {
     if (words === 1)
@@ -102,9 +138,16 @@ export function wordCountLabel(words) {
         return `${words} מילים`;
     return '';
 }
+export function differenceLabel(difference) {
+    if (difference === 0)
+        return 'ערך מדויק';
+    // The left-to-right mark keeps the sign on the correct side in a right-to-left line.
+    return `הפרש \u200e${difference > 0 ? '+' : '-'}${formatNumber(Math.abs(difference))}`;
+}
 export function viewMatch(m) {
     const kind = m.kind === 'verse' ? 'פסוק' : wordCountLabel(m.words);
-    const detail = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
+    const counted = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
+    const detail = m.difference === undefined ? counted : `${counted} · ${differenceLabel(m.difference)}`;
     return {
         phrase: m.text,
         value: m.value,
@@ -116,8 +159,68 @@ export function viewMatch(m) {
         english: m.english ?? null,
     };
 }
+export function vortFromMatch(lookup, m) {
+    const view = viewMatch(m);
+    const searched = lookup.expression?.text ?? lookup.text;
+    const remarks = m.difference ? [differenceLabel(m.difference)] : [];
+    if (view.reading === 'kri')
+        remarks.push('קרי');
+    return vortText({
+        phrase: view.phrase,
+        english: view.english,
+        source: `${view.sourceHe} · ${view.sourceEn}`,
+        searched: searched ? { text: searched, value: formatNumber(lookup.value) } : null,
+        value: view.valueText,
+        remarks,
+    });
+}
+export function vortFromCombine(found) {
+    const value = formatNumber(found.value);
+    return vortText({
+        searched: { text: found.expression, value },
+        phrase: found.text,
+        value,
+        remarks: [],
+        source: `${found.source.he} · ${found.source.en}`,
+        english: found.english ?? null,
+    });
+}
+/** A vort for a name from the parsha or the daf, which say where they stand in one line. */
+export function vortFromPage(name, m) {
+    const value = formatNumber(m.value);
+    return vortText({ searched: { text: name, value }, phrase: m.text, value, remarks: [], source: m.where, english: m.english ?? null });
+}
+/** What the number is besides its matches: its letters, the year it can stand for and its factors. */
+export function numberLine(value, { hebrew, year, factors }) {
+    const parts = [`באותיות: ${hebrew}`];
+    if (year)
+        parts.push(`כשנה: ${year.hebrew} (\u2066${year.civil}\u2069)`);
+    if (factors.length > 0)
+        parts.push(`כפולות: ${factors.map(([a, b]) => `\u2066${a} × ${formatNumber(b)}\u2069`).join(', ')}`);
+    else if (value > 1)
+        parts.push('מספר ראשוני');
+    return parts.join(' · ');
+}
+export function shownLine(shown, total) {
+    if (total === 0)
+        return 'אין תוצאות להצגה.';
+    return shown < total ? `מוצגות ${formatNumber(shown)} מתוך ${formatNumber(total)} תוצאות.` : `נמצאו ${formatNumber(total)} תוצאות.`;
+}
+/** "This week" would open another parsha next week, so a link names the parsha that was found. */
+export function combineToShare(params, place) {
+    return place.kind === 'parsha' ? { ...params, parsha: place.en } : params;
+}
 export function formatLetterPairs(letters) {
     return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
+}
+export const PHRASE_PAGE = 20;
+export function phraseSummary(p) {
+    if (p.total === 0)
+        return 'הביטוי אינו כתוב בתנ״ך.';
+    const found = `${formatNumber(p.occurrences)} מופעים, ${formatNumber(p.total)} פסוקים.`;
+    if (p.verses.length === 0 || p.verses.length === p.total)
+        return found;
+    return `${found} מוצגים ${formatNumber(p.offset + 1)}–${formatNumber(p.offset + p.verses.length)}.`;
 }
 export const TODAY_FIND_TERM = 'המציאה של היום';
 export function findLine(find) {
@@ -128,7 +231,7 @@ export function noteAttrs(note) {
     return /[\u0590-\u05EA]/.test(note) ? { dir: 'rtl', lang: 'he' } : { dir: 'ltr', lang: 'en' };
 }
 export function cardFromLookup(lookup, typed) {
-    const top = lookup.matches[0] ?? lookup.appearsInTanach;
+    const top = lookup.matches.find((m) => !m.difference) ?? lookup.appearsInTanach;
     return {
         name: lookup.text ?? typed.trim(),
         value: lookup.value,
@@ -221,7 +324,38 @@ function byId(id) {
         throw new Error(`missing #${id}`);
     return el;
 }
-function renderMatch(m) {
+function copyButton(label, text) {
+    const wrap = node('span', { class: 'copy' });
+    const button = node('button', { type: 'button', class: 'small' }, label);
+    const said = node('span', { class: 'copy-said', role: 'status' });
+    wrap.append(button, said);
+    button.addEventListener('click', () => {
+        void (async () => {
+            try {
+                await navigator.clipboard.writeText(text);
+                said.textContent = 'הועתק';
+                setTimeout(() => (said.textContent = ''), 2000);
+            }
+            catch {
+                // The browser can refuse the clipboard; the text is then shown, selected, to copy by hand.
+                said.textContent = 'הדפדפן לא אפשר להעתיק. אפשר להעתיק מכאן:';
+                const box = node('textarea', { readonly: '', rows: '4', dir: 'auto', 'aria-label': label });
+                box.value = text;
+                wrap.querySelector('textarea')?.remove();
+                wrap.append(box);
+                box.select();
+            }
+        })();
+    });
+    return wrap;
+}
+function shareButton(kind, params) {
+    const wrap = node('p', { class: 'share' });
+    wrap.append(copyButton('העתקת קישור לחיפוש', shareUrl(location.href, kind, params)));
+    return wrap;
+}
+const vortButton = (text) => copyButton('העתקה כווארט', text);
+function renderMatch(m, vort) {
     const view = viewMatch(m);
     const item = node('li', { class: 'match' });
     item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, view.phrase));
@@ -232,6 +366,8 @@ function renderMatch(m) {
     if (view.reading === 'kri')
         meta.append(document.createTextNode(' · קרי'));
     item.append(meta);
+    if (vort)
+        item.append(vortButton(vort));
     return item;
 }
 function renderBreakdown(b) {
@@ -261,24 +397,84 @@ function renderProblem(target, problem, retry) {
         target.append(document.createTextNode(' '), button);
     }
 }
-function renderLookup(lookup, breakdown) {
+function renderAssumed(result, items, onSpelling) {
+    for (const assumed of assumedView(items)) {
+        result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
+        if (assumed.others.length > 0) {
+            const others = node('p', { class: 'assumed-others' });
+            others.append(node('span', {}, 'צורות נוספות: '));
+            for (const other of assumed.others) {
+                const button = node('button', { type: 'button', class: 'spelling', 'aria-label': `חיפוש ${other.hebrew}` }, other.label);
+                button.addEventListener('click', () => onSpelling(assumed.typed, other.hebrew));
+                others.append(button);
+            }
+            result.append(others);
+        }
+    }
+}
+/** Adds the next page of matches to the list, until all of them are shown. */
+function moreButton(list, lookup, load, onShown) {
+    let shown = lookup.offset + lookup.matches.length;
+    const wrap = node('p', { class: 'share' });
+    const button = node('button', { type: 'button', class: 'small' }, 'עוד תוצאות');
+    const said = node('span', { class: 'copy-said', role: 'status' });
+    wrap.append(button, said);
+    button.addEventListener('click', () => {
+        void (async () => {
+            button.disabled = true;
+            said.textContent = 'מחשב…';
+            const response = await load(shown);
+            button.disabled = false;
+            if (!list.isConnected)
+                return;
+            if (!response.ok) {
+                renderProblem(said, response.problem);
+                return;
+            }
+            said.textContent = '';
+            for (const match of response.data.matches)
+                list.append(renderMatch(match, vortFromMatch(lookup, match)));
+            shown += response.data.matches.length;
+            onShown(shown);
+            if (shown >= lookup.total || response.data.matches.length === 0)
+                wrap.remove();
+        })();
+    });
+    return wrap;
+}
+function renderLookup(lookup, breakdown, onSpelling, load, onShown) {
     const result = byId('lookup-result');
     result.replaceChildren();
+    renderAssumed(result, lookup.assumed, onSpelling);
     const head = node('p', { class: 'result-head' });
     head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
     result.append(head);
     if (lookup.text)
         result.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.text));
+    if (lookup.expression) {
+        const terms = lookup.expression.terms.map((t) => `${t.text} = ${formatNumber(t.value)}`).join(' · ');
+        result.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.expression.text), node('p', { class: 'note', dir: 'rtl', lang: 'he' }, terms));
+    }
+    result.append(node('p', { class: 'note', dir: 'rtl', lang: 'he' }, numberLine(lookup.value, lookup.number)));
     if (breakdown)
         result.append(renderBreakdown(breakdown));
+    const matchList = (matches) => {
+        const list = node('ol', { class: 'matches' });
+        for (const match of matches)
+            list.append(renderMatch(match, vortFromMatch(lookup, match)));
+        return list;
+    };
     if (lookup.matches.length === 0) {
-        result.append(node('p', { class: 'empty' }, 'לא נמצא ביטוי בעל ערך זה בתנ״ך.'));
+        result.append(node('p', { class: 'empty' }, lookup.filters.parsha ? 'לא נמצא ביטוי בעל ערך זה בפרשה.' : 'לא נמצא ביטוי בעל ערך זה בתנ״ך.'));
     }
     else {
-        const list = node('ol', { class: 'matches' });
-        for (const match of lookup.matches)
-            list.append(renderMatch(match));
+        const list = matchList(lookup.matches);
         result.append(list);
+        if (lookup.offset + lookup.matches.length < lookup.total)
+            result.append(moreButton(list, lookup, load, onShown));
+    }
+    if (lookup.nearest) {
+        result.append(node('p', { class: 'result-text' }, 'הערכים הקרובים ביותר שיש להם התאמות:'), matchList(lookup.nearest));
     }
     const notes = lookup.rarity?.note ? [lookup.rarity.note, ...lookup.notes] : lookup.notes;
     for (const note of notes) {
@@ -286,6 +482,154 @@ function renderLookup(lookup, breakdown) {
         result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
     }
     result.hidden = false;
+}
+export function passageLine(p) {
+    return `סך הכול ${formatNumber(p.value)} · ${formatNumber(p.verseCount)} פסוקים`;
+}
+function renderExplored(explored) {
+    const result = byId('passage-result');
+    result.replaceChildren();
+    const source = node('p', { class: 'result-head' });
+    source.append(node('bdi', { lang: 'he', dir: 'rtl' }, explored.source.he), document.createTextNode(' · '), node('bdi', { lang: 'en', dir: 'ltr' }, explored.source.en));
+    result.append(source);
+    const list = node('ol', { class: 'matches' });
+    if ('verses' in explored) {
+        result.append(node('p', { class: 'result-head' }, passageLine(explored)));
+        for (const verse of explored.verses)
+            list.append(renderPasuk(verse.text, verse.english, verse.value, verse.source.he));
+    }
+    else {
+        list.append(renderPasuk(explored.text, explored.english, explored.value, explored.source.he));
+        for (const match of explored.sameValue)
+            list.append(renderMatch(match));
+    }
+    result.append(list);
+    result.hidden = false;
+}
+function renderPasuk(text, english, value, where) {
+    const item = node('li', { class: 'match' });
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, text));
+    if (english)
+        item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, english));
+    const meta = node('p', { class: 'match-meta' });
+    meta.append(node('bdi', { dir: 'ltr', class: 'match-value' }, formatNumber(value)), document.createTextNode(' · '), node('bdi', { dir: 'rtl', lang: 'he' }, where));
+    item.append(meta);
+    return item;
+}
+function renderPhrase(phrase, turn, onSpelling) {
+    const result = byId('phrase-result');
+    result.replaceChildren();
+    renderAssumed(result, phrase.assumed, (_typed, hebrew) => onSpelling(hebrew));
+    const list = node('ol', { class: 'matches' });
+    for (const verse of phrase.verses) {
+        const item = node('li', { class: 'match' });
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, verse.text));
+        if (verse.english)
+            item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, verse.english));
+        const meta = node('p', { class: 'match-meta' });
+        meta.append(node('bdi', { dir: 'rtl', lang: 'he' }, verse.source.he), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, verse.source.en));
+        if (verse.times > 1)
+            meta.append(document.createTextNode(` · ${formatNumber(verse.times)} פעמים`));
+        if (verse.reading === 'kri')
+            meta.append(document.createTextNode(' · קרי'));
+        item.append(meta);
+        list.append(item);
+    }
+    result.append(list);
+    for (const note of phrase.notes) {
+        const attrs = noteAttrs(note);
+        result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
+    const pages = [
+        ['הקודם', Math.max(0, phrase.offset - phrase.limit), phrase.offset > 0],
+        ['הבא', phrase.offset + phrase.limit, phrase.offset + phrase.limit < phrase.total],
+    ];
+    for (const [label, offset, shown] of pages) {
+        if (!shown)
+            continue;
+        const button = node('button', { type: 'button', class: 'retry' }, label);
+        button.addEventListener('click', () => turn(offset));
+        result.append(button);
+    }
+    result.hidden = false;
+}
+function renderCombine(data, onSpelling) {
+    const box = byId('combine-result');
+    box.replaceChildren();
+    renderAssumed(box, data.assumed, onSpelling);
+    const list = node('ol', { class: 'matches' });
+    for (const found of data.results) {
+        const item = node('li', { class: 'match' });
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.expression));
+        item.append(node('p', { class: 'match-meta', dir: 'ltr' }, `${found.arithmetic} = ${formatNumber(found.value)}`));
+        item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.text));
+        if (found.english)
+            item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, found.english));
+        const meta = node('p', { class: 'match-meta' });
+        meta.append(node('bdi', { dir: 'rtl', lang: 'he' }, found.source.he), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en));
+        item.append(meta, vortButton(vortFromCombine(found)));
+        list.append(item);
+    }
+    box.append(list);
+    for (const note of data.notes) {
+        const attrs = noteAttrs(note);
+        box.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
+    box.hidden = false;
+}
+function renderSimcha(data, onSpelling) {
+    const box = byId('simcha-result');
+    box.replaceChildren();
+    renderAssumed(box, data.assumed, onSpelling);
+    const names = data.names.map((n) => `${n.text} = ${formatNumber(n.value)}`);
+    if (names.length > 1)
+        names.push(`יחד ${formatNumber(data.sum)}`);
+    box.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, names.join(' · ')));
+    const when = [data.hebrewDate, data.parsha && `פרשת ${data.parsha.he}`].filter(Boolean).join(' · ');
+    if (when)
+        box.append(node('p', { class: 'result-head', dir: 'rtl', lang: 'he' }, when));
+    const part = (title, items) => {
+        if (items.length === 0)
+            return;
+        const list = node('ol', { class: 'matches' });
+        list.append(...items);
+        box.append(node('h3', {}, title), list);
+    };
+    const onPage = (name, m) => {
+        const item = renderPasuk(m.text, m.english, m.value, m.where);
+        item.append(vortButton(vortFromPage(name, m)));
+        return item;
+    };
+    for (const { for: name, matches } of data.parshaMatches)
+        part(`${name} בפרשה`, matches.map((m) => onPage(name, m)));
+    const all = data.names.map((n) => n.text).join(' + ');
+    const sum = { text: all, value: data.sum };
+    part(`${all} בכל התנ״ך`, data.tanachMatches.map((m) => renderMatch(m, vortFromMatch(sum, m))));
+    for (const pasuk of data.pesukim) {
+        part(`פסוקים לשם ${pasuk.name}`, pasuk.verses.slice(0, 3).map((verse) => {
+            const item = node('li', { class: 'match' });
+            item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, verse.text));
+            if (verse.english)
+                item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, verse.english));
+            item.append(node('p', { class: 'match-meta' }, `${verse.source.he} · ${verse.source.en}`));
+            return item;
+        }));
+    }
+    if (data.daf) {
+        const nameOf = (value) => data.names.find((n) => n.value === value)?.text ?? all;
+        part(`בדף היומי של אותו יום, ${data.daf.he} ${formatNumber(data.daf.daf)}`, data.dafMatches.map((m) => onPage(nameOf(m.value), m)));
+    }
+    if (data.tehillim) {
+        box.append(node('h3', {}, `קאפיטל תהילים: ${formatNumber(data.tehillim.kapitel)}`));
+        box.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, data.tehillim.firstVerse));
+        if (data.tehillim.firstVerseEnglish)
+            box.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, data.tehillim.firstVerseEnglish));
+    }
+    for (const note of data.notes) {
+        const attrs = noteAttrs(note);
+        box.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+    }
+    box.hidden = false;
 }
 function renderToday(today) {
     const dl = byId('today-result');
@@ -320,12 +664,26 @@ function renderCard(data) {
 function boot() {
     const form = byId('lookup-form');
     const qInput = byId('q');
+    const withinInput = byId('within');
     const keyInput = byId('key');
     const submit = byId('lookup-submit');
     const status = byId('lookup-status');
     const result = byId('lookup-result');
     const todayStatus = byId('today-status');
     const todayResult = byId('today-result');
+    const englishInput = byId('show-english');
+    let shownQuery = '';
+    let shownRef = '';
+    let shownPhrase = null;
+    let shownCombine = null;
+    let shownSimcha = null;
+    let shared = readShared(location.search);
+    try {
+        englishInput.checked = readShowEnglish(localStorage);
+    }
+    catch {
+        englishInput.checked = true;
+    }
     let key = '';
     try {
         key = readStoredKey(sessionStorage);
@@ -341,7 +699,7 @@ function boot() {
         if (next === key)
             return;
         key = next;
-        if (key && status.textContent === NO_KEY_LINE)
+        if (key && (shared || status.textContent === NO_KEY_LINE))
             status.textContent = '';
         try {
             writeStoredKey(sessionStorage, key);
@@ -357,7 +715,7 @@ function boot() {
             return;
         }
         todayStatus.textContent = 'טוען את היום…';
-        const response = await requestJson('/v1/today', {}, key);
+        const response = await requestJson('/v1/today', englishParams(englishInput.checked), key);
         if (!response.ok) {
             renderProblem(todayStatus, response.problem, () => void loadToday());
             return;
@@ -380,8 +738,11 @@ function boot() {
         submit.disabled = true;
         status.textContent = 'מחשב…';
         result.hidden = true;
+        const within = withinInput.value === '0' ? undefined : withinInput.value;
+        const parsha = byId('lookup-parsha').value.trim();
+        const page = (offset) => requestJson('/v1/lookup', { q, within, parsha, offset, ...englishParams(englishInput.checked) }, key);
         const [lookupResponse, breakdownResponse] = await Promise.all([
-            requestJson('/v1/lookup', { q }, key),
+            page(),
             requestJson('/v1/breakdown', { q }, key),
         ]);
         submit.disabled = false;
@@ -389,21 +750,239 @@ function boot() {
             renderProblem(status, lookupResponse.problem, () => void runLookup(q));
             return;
         }
+        shownQuery = q;
         const lookup = lookupResponse.data;
-        const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
-        status.textContent =
-            lookup.matches.length === 0 ? 'אין תוצאות להצגה.' : `נמצאו ${formatNumber(lookup.matches.length)} תוצאות.`;
-        renderLookup(lookup, breakdown);
+        // A breakdown of arithmetic would add up every word and ignore the operators.
+        const breakdown = breakdownResponse.ok && !lookup.expression ? breakdownResponse.data : null;
+        const onShown = (shown) => {
+            status.textContent = shownLine(shown, lookup.total);
+        };
+        onShown(lookup.matches.length);
+        const onSpelling = (typed, hebrew) => {
+            const next = lookup.expression ? replaceName(q, typed, hebrew) : hebrew;
+            qInput.value = next;
+            void runLookup(next);
+        };
+        renderLookup(lookup, breakdown, onSpelling, page, onShown);
+        // The answer names the parsha it searched, so a link for "this week" does not move.
+        result.append(shareButton('lookup', { q, parsha: lookup.filters.parsha, within }));
         renderCard(cardFromLookup(lookup, q));
     }
+    async function runPassage(raw) {
+        const ref = raw.trim();
+        const passageStatus = byId('passage-status');
+        byId('passage-result').hidden = true;
+        if (ref === '') {
+            passageStatus.textContent = 'הזינו פסוק או פרק.';
+            return;
+        }
+        if (!key) {
+            passageStatus.textContent = NO_KEY_LINE;
+            return;
+        }
+        const button = byId('passage-submit');
+        button.disabled = true;
+        passageStatus.textContent = 'מחשב…';
+        const response = await requestJson('/v1/verse', { ref, ...englishParams(englishInput.checked) }, key);
+        button.disabled = false;
+        if (!response.ok) {
+            renderProblem(passageStatus, response.problem, () => void runPassage(ref));
+            return;
+        }
+        shownRef = ref;
+        passageStatus.textContent = '';
+        renderExplored(response.data);
+        byId('passage-result').append(shareButton('verse', { ref }));
+    }
+    byId('passage-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runPassage(byId('ref').value);
+    });
+    async function runPhrase(raw, offset) {
+        const phraseStatus = byId('phrase-status');
+        const phraseResult = byId('phrase-result');
+        const q = raw.trim();
+        phraseResult.hidden = true;
+        if (q === '') {
+            phraseStatus.textContent = 'הזינו מילה או ביטוי.';
+            return;
+        }
+        if (!key) {
+            phraseStatus.textContent = NO_KEY_LINE;
+            return;
+        }
+        phraseStatus.textContent = 'מחפש…';
+        const response = await requestJson('/v1/phrase', { q, limit: PHRASE_PAGE, offset, ...englishParams(englishInput.checked) }, key);
+        if (!response.ok) {
+            renderProblem(phraseStatus, response.problem, () => void runPhrase(q, offset));
+            return;
+        }
+        shownPhrase = { q, offset };
+        phraseStatus.textContent = phraseSummary(response.data);
+        renderPhrase(response.data, (next) => void runPhrase(q, next), (hebrew) => {
+            byId('phrase-q').value = hebrew;
+            void runPhrase(hebrew, 0);
+        });
+        phraseResult.append(shareButton('phrase', { q, offset }));
+    }
+    byId('phrase-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runPhrase(byId('phrase-q').value, 0);
+    });
+    function combineFromForm() {
+        const value = (id) => byId(id).value;
+        return combineParams(value('combine-names'), value('combine-parsha'), value('combine-book'), value('combine-chapter'));
+    }
+    async function runCombine(params) {
+        const status = byId('combine-status');
+        const box = byId('combine-result');
+        box.hidden = true;
+        if (!key) {
+            status.textContent = NO_KEY_LINE;
+            return;
+        }
+        status.textContent = 'מחשב…';
+        const response = await requestJson('/v1/combine', { ...params, ...englishParams(englishInput.checked) }, key);
+        if (!response.ok) {
+            renderProblem(status, response.problem, () => void runCombine(params));
+            return;
+        }
+        status.textContent = response.data.results.length === 0 ? 'אין תוצאות להצגה.' : '';
+        shownCombine = params;
+        renderCombine(response.data, (typed, hebrew) => {
+            const names = replaceName(params.names, typed, hebrew);
+            byId('combine-names').value = names;
+            void runCombine({ ...params, names });
+        });
+        box.append(shareButton('combine', combineToShare(params, response.data.place)));
+    }
+    byId('combine-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runCombine(combineFromForm());
+    });
+    /** Fills in the search from the page's link and runs it, once there is a key to run it with. */
+    function openShared() {
+        if (!shared)
+            return;
+        const { kind, params } = shared;
+        const fill = (id, value) => {
+            byId(id).value = value ?? '';
+        };
+        if (kind === 'lookup') {
+            fill('q', params.q);
+            fill('lookup-parsha', params.parsha);
+            if ([...withinInput.options].some((o) => o.value === params.within))
+                withinInput.value = params.within;
+        }
+        else if (kind === 'verse') {
+            fill('ref', params.ref);
+        }
+        else if (kind === 'phrase') {
+            fill('phrase-q', params.q);
+        }
+        else if (kind === 'simcha') {
+            for (const name of ['names', 'date', 'age'])
+                fill(`simcha-${name}`, params[name]);
+            const occasion = byId('simcha-occasion');
+            if ([...occasion.options].some((o) => o.value === params.occasion))
+                occasion.value = params.occasion;
+        }
+        else {
+            for (const name of ['names', 'parsha', 'book', 'chapter'])
+                fill(`combine-${name}`, params[name]);
+        }
+        if (!key) {
+            status.textContent = 'הקישור פותח חיפוש. הזינו את מפתח ה-API בתיבת המפתח שלמעלה, והתוצאה תופיע.';
+            return;
+        }
+        shared = null;
+        if (kind === 'lookup')
+            void runLookup(params.q);
+        else if (kind === 'verse')
+            void runPassage(params.ref);
+        else if (kind === 'phrase')
+            void runPhrase(params.q, /^\d+$/.test(params.offset ?? '') ? Number(params.offset) : 0);
+        else if (kind === 'simcha')
+            void runSimcha(simchaFromForm());
+        else
+            void runCombine(combineFromForm());
+        byId({ lookup: 'lookup-status', simcha: 'simcha', verse: 'passage', phrase: 'phrase', combine: 'combine' }[kind]).scrollIntoView();
+    }
+    async function runSimcha(params) {
+        const simchaStatus = byId('simcha-status');
+        const box = byId('simcha-result');
+        box.hidden = true;
+        if (!params.names) {
+            simchaStatus.textContent = 'הזינו שם אחד לפחות.';
+            return;
+        }
+        if (!key) {
+            simchaStatus.textContent = NO_KEY_LINE;
+            return;
+        }
+        simchaStatus.textContent = 'מחשב…';
+        const response = await requestJson('/v1/simcha', { ...params, ...englishParams(englishInput.checked) }, key);
+        if (!response.ok) {
+            renderProblem(simchaStatus, response.problem, () => void runSimcha(params));
+            return;
+        }
+        simchaStatus.textContent = '';
+        shownSimcha = params;
+        renderSimcha(response.data, (typed, hebrew) => {
+            const names = replaceName(params.names, typed, hebrew);
+            byId('simcha-names').value = names;
+            void runSimcha({ ...params, names });
+        });
+        box.append(shareButton('simcha', params));
+    }
+    function simchaFromForm() {
+        const value = (name) => byId(`simcha-${name}`).value.trim();
+        return { names: value('names'), date: value('date'), occasion: value('occasion'), age: value('age') };
+    }
+    byId('simcha-form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        rememberKey();
+        void runSimcha(simchaFromForm());
+    });
     form.addEventListener('submit', (event) => {
         event.preventDefault();
         rememberKey();
         void runLookup(qInput.value);
     });
+    englishInput.addEventListener('change', () => {
+        try {
+            writeShowEnglish(localStorage, englishInput.checked);
+        }
+        catch {
+            // Storage can be blocked; the switch still works for this visit.
+        }
+        void loadToday();
+        if (shownQuery)
+            void runLookup(shownQuery);
+        if (shownRef)
+            void runPassage(shownRef);
+        if (shownPhrase)
+            void runPhrase(shownPhrase.q, shownPhrase.offset);
+        if (shownCombine)
+            void runCombine(shownCombine);
+        if (shownSimcha)
+            void runSimcha(shownSimcha);
+    });
     keyInput.addEventListener('input', rememberKey);
+    keyInput.addEventListener('keydown', (event) => {
+        // Enter would submit the empty lookup form; leaving the box runs the link's search instead.
+        if (event.key !== 'Enter' || !shared)
+            return;
+        event.preventDefault();
+        keyInput.blur();
+    });
     keyInput.addEventListener('change', () => {
         rememberKey();
+        if (key)
+            openShared();
         void loadToday();
     });
     byId('card-download').addEventListener('click', () => {
@@ -419,6 +998,7 @@ function boot() {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         }, 'image/png');
     });
+    openShared();
     void loadToday();
 }
 if (typeof document !== 'undefined') {

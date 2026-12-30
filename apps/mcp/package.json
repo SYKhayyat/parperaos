@@ -6,6 +6,7 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@parperaos/core": "*",
+    "@parperaos/operations": "*",
     "@modelcontextprotocol/sdk": "^1.0.4",
     "zod": "^3.24.1",
     "hono": "^4.6.16",

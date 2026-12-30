@@ -1,4 +1,4 @@
-import { BOOKS, InputError, METHODS, PARSHIYOS, formatRef, normalize, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
+import { InputError, METHODS, formatRef, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
 import type { Match, Rarity } from './types';
 
 export interface Ctx {
@@ -7,6 +7,7 @@ export interface Ctx {
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;
+export const MAX_WITHIN = 10;
 
 export function thousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -96,93 +97,20 @@ export function checkLimit(limit: number | undefined, fallback = DEFAULT_LIMIT):
   return value;
 }
 
-function foldName(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[\u05F3\u05F4'"`׳״.\-_\s]/g, '')
-    .trim();
+export function checkOffset(offset: number | undefined): number {
+  const value = offset ?? 0;
+  if (!Number.isInteger(value) || value < 0) {
+    throw new InputError('bad_parameter', 'offset must be a whole number of at least 0.', 'Send offset=0 for the first page.');
+  }
+  return value;
 }
 
-export function resolveBook(input: string): { slug: string; en: string } {
-  const raw = input.trim();
-  const lower = raw.toLowerCase();
-  const folded = foldName(raw);
-  const book = BOOKS.find(
-    (b) =>
-      b.slug === raw ||
-      b.slug === lower ||
-      b.en.toLowerCase() === lower ||
-      foldName(b.en) === folded ||
-      foldName(b.he) === folded ||
-      b.aliases.some((a) => a.toLowerCase() === lower || foldName(a) === folded),
-  );
-  if (!book) {
-    throw new InputError('bad_reference', `There is no book called ${input}.`, 'Send a book name, alias or slug, for example genesis, Genesis or Bereshit.');
+export function checkWithin(within: number | undefined): number {
+  if (within === undefined) return 0;
+  if (!Number.isInteger(within) || within < 0 || within > MAX_WITHIN) {
+    throw new InputError('bad_parameter', `within must be a whole number from 0 to ${MAX_WITHIN}.`, `Send within between 0 and ${MAX_WITHIN}.`);
   }
-  return { slug: book.slug, en: book.en };
-}
-
-const PARSHA_ALIASES: Record<string, string[]> = {
-  bereshit: ['bereishit', 'bereshis', 'bereishis', 'beraishit'],
-  noach: ['noah'],
-  'lech-lecha': ['lech lecha', 'lech lechah'],
-  vayera: ['vayeira', 'vayaira'],
-  'chayei-sara': ['chayei sara', 'chaye sara', 'chaye sarah', 'chayei sarah'],
-  toldot: ['toldos'],
-  vayetzei: ['vayetze', 'vayaitzei'],
-  vayishlach: ['vayishlah'],
-  vayeshev: ['vayaishev'],
-  miketz: ['mikeitz'],
-  shemot: ['shemos', 'shemoth'],
-  vaera: ["va'eira"],
-  beshalach: ['beshalah'],
-  yitro: ['yisro', 'yithro'],
-  terumah: ['trumah'],
-  tetzaveh: ['titzaveh'],
-  'ki-tisa': ['ki tissa'],
-  vayakhel: ['vayakheil'],
-  pekudei: ['pkudei'],
-  tzav: ['tsav'],
-  shmini: ['shemini'],
-  tazria: ['tazriah'],
-  metzora: ['metzorah'],
-  'achrei-mot': ['acharei mot', 'achrei mos', 'acharei mos'],
-  bechukotai: ['bechukosai', 'bchukosai'],
-  nasso: ['naso'],
-  behaalotcha: ["beha'alotcha", 'behaaloscha', "beha'aloscha"],
-  shlach: ['shelach'],
-  korach: ['korah'],
-  chukat: ['chukas', 'hukat'],
-  pinchas: ['pinhas'],
-  matot: ['mattot', 'matos'],
-  masei: ['masey'],
-  devarim: ['dvarim'],
-  vaetchanan: ["va'eschanan"],
-  eikev: ['ekev', 'aikev'],
-  reeh: ["re'eh"],
-  'ki-teitzei': ['ki seitzei', 'ki tetzei', 'ki taitzei'],
-  'ki-tavo': ['ki savo'],
-  vayeilech: ['vayelech'],
-  haazinu: ["ha'azinu"],
-  'vzot-haberachah': ['vzos habracha', 'vzot habracha', "v'zot haberachah", 'vzot haberachah'],
-};
-
-export function resolveParsha(input: string): { slug: string; en: string; he: string } {
-  const raw = input.trim();
-  const folded = foldName(raw);
-  const parsha = PARSHIYOS.find(
-    (p) =>
-      p.slug === raw.toLowerCase() ||
-      foldName(p.slug) === folded ||
-      foldName(p.en) === folded ||
-      foldName(p.he) === folded ||
-      foldName(normalize(raw)) === foldName(p.he) ||
-      (PARSHA_ALIASES[p.slug] ?? []).some((a) => foldName(a) === folded),
-  );
-  if (!parsha) {
-    throw new InputError('bad_parameter', `There is no parsha called ${input}.`, 'Send a parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.');
-  }
-  return { slug: parsha.slug, en: parsha.en, he: parsha.he };
+  return within;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -234,6 +162,8 @@ export function refKey(ref: EnglishRef): string {
 export class EnglishBatch {
   private readonly refs = new Map<string, EnglishRef>();
 
+  constructor(private readonly enabled = true) {}
+
   add(ref: EnglishRef): void {
     const key = refKey(ref);
     if (!this.refs.has(key)) this.refs.set(key, { book: ref.book, chapter: ref.chapter, verse: ref.verse });
@@ -242,7 +172,7 @@ export class EnglishBatch {
   async load(store: IndexStore): Promise<Map<string, string>> {
     const list = [...this.refs.values()];
     const map = new Map<string, string>();
-    if (list.length === 0) return map;
+    if (!this.enabled || list.length === 0) return map;
     let texts: (string | null)[];
     try {
       texts = await store.english(list);
@@ -269,8 +199,8 @@ export function applyEnglishAll<T extends WithSource>(items: T[], english: Map<s
   for (const item of items) applyEnglish(item, english);
 }
 
-export async function loadEnglishFor(store: IndexStore, refs: EnglishRef[]): Promise<Map<string, string>> {
-  const batch = new EnglishBatch();
+export async function loadEnglishFor(store: IndexStore, refs: EnglishRef[], enabled?: boolean): Promise<Map<string, string>> {
+  const batch = new EnglishBatch(enabled);
   for (const ref of refs) batch.add(ref);
   return batch.load(store);
 }

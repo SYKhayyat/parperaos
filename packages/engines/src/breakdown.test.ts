@@ -81,7 +81,7 @@ describe('breakdown', () => {
   it('rejects a number and Latin letters with a hint', async () => {
     await expect(breakdown(store, { q: '345' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
     try {
-      await breakdown(store, { q: 'Torah' }, ctx);
+      await breakdown(store, { q: 'תורהa' }, ctx);
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(InputError);

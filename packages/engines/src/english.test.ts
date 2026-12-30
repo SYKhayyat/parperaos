@@ -4,6 +4,7 @@ import { memoryStore } from './testing';
 import { TEST_ENGLISH } from './testdata';
 import { lookup } from './lookup';
 import { solve } from './solve';
+import { combine } from './combine';
 import { connect } from './connect';
 import { namePasuk } from './namePasuk';
 import { acrostic } from './acrostic';
@@ -12,7 +13,7 @@ import { baalHaturim } from './baalHaturim';
 import { daf } from './daf';
 import { today } from './today';
 import { simcha } from './simcha';
-import { resolveBook } from './shared';
+import { readPlace } from './place';
 
 const ctx = { now: new Date('2026-12-24T12:00:00Z') };
 const octCtx = { now: new Date('2026-10-10T12:00:00Z') };
@@ -61,7 +62,7 @@ function expectMatchesHaveEnglish(matches: { source: Ref; english?: string }[]):
 function refFromWhere(where: string): Ref {
   const m = /^(.+) (\d+):(\d+)$/.exec(where);
   expect(m).not.toBeNull();
-  return { book: resolveBook(m![1]).slug, chapter: Number(m![2]), verse: Number(m![3]) };
+  return { book: readPlace({ book: m![1] }, { now: new Date(0) }).book!.slug, chapter: Number(m![2]), verse: Number(m![3]) };
 }
 
 function expectPageMatchEnglish(match: { where: string; english?: string }): void {
@@ -99,9 +100,9 @@ describe('English with every pasuk', () => {
     expectMatchesHaveEnglish(result.matches);
   });
 
-  it('lookup makes no English call when there are no matches', async () => {
+  it('lookup makes no English call when there is nothing to show', async () => {
     const { store, calls } = spyStore();
-    const result = await lookup(store, { q: '999999' }, ctx);
+    const result = await lookup(store, { q: '999999', book: 'genesis', parsha: 'beshalach' }, ctx);
     expect(result.matches).toEqual([]);
     expect(calls).toEqual([]);
   });
@@ -294,5 +295,29 @@ describe('English with every pasuk', () => {
     for (const match of result.matches) expect('english' in match).toBe(false);
     const verse = await exploreVerse(broken, { ref: 'Deuteronomy 6:4' }, ctx);
     expect('english' in verse).toBe(false);
+  });
+});
+
+describe('English turned off', () => {
+  const off = { english: false };
+  const runs: [string, (store: IndexStore) => Promise<unknown>][] = [
+    ['lookup', (s) => lookup(s, { q: 'בראשית', ...off }, ctx)],
+    ['solve', (s) => solve(s, { equation: '? = 345', ...off }, ctx)],
+    ['connect', (s) => connect(s, { names: ['משה', 'תורה'], ...off }, ctx)],
+    ['combine', (s) => combine(s, { names: ['חיים', 'שרה'], parsha: 'bereshit', ...off }, ctx)],
+    ['namePasuk', (s) => namePasuk(s, { name: 'משה', ...off }, ctx)],
+    ['acrostic', (s) => acrostic(s, { letters: 'אלול', ...off }, ctx)],
+    ['exploreVerse', (s) => exploreVerse(s, { ref: 'Deuteronomy 6:4', ...off }, ctx)],
+    ['baalHaturim', (s) => baalHaturim(s, { ref: 'Genesis 1:1', ...off }, ctx)],
+    ['daf', (s) => daf(s, { ref: 'Berakhot 2a', ...off }, octCtx)],
+    ['today', (s) => today(s, { q: 'משה', ...off }, janCtx)],
+    ['simcha', (s) => simcha(s, { names: ['בראשית', 'אב'], parsha: 'bereshit', occasion: 'birthday', age: 22, ...off }, ctx)],
+  ];
+
+  it.each(runs)('%s neither reads nor returns English', async (_name, run) => {
+    const { store, calls } = spyStore();
+    const result = await run(store);
+    expect(calls).toEqual([]);
+    expect(JSON.stringify(result)).not.toMatch(/"(english|firstVerseEnglish)"/);
   });
 });

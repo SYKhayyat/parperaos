@@ -1,9 +1,11 @@
 import { BOOKS, InputError, letters, parseQuery, words as splitWords, type IndexStore, type VerseRow } from '@parperaos/core';
 import type { NamePasuk } from './types';
 import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
+import { assumedField, assumedList, assumedNote, readEnglish } from './assumed';
 
 export interface NamePasukInput {
   name: string;
+  english?: boolean;
 }
 
 function foldedLetters(text: string): string {
@@ -99,8 +101,10 @@ export async function namePasukVerses(store: IndexStore, input: NamePasukInput):
 
 export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: Ctx): Promise<NamePasuk> {
   void ctx;
-  const result = await namePasukVerses(store, input);
-  const english = await loadEnglishFor(store, result.verses.map((v) => v.source));
+  const assumed = readEnglish(input.name) ?? undefined;
+  const read = assumedList([assumed]);
+  const result = await namePasukVerses(store, { name: assumed?.used ?? input.name });
+  const english = await loadEnglishFor(store, result.verses.map((v) => v.source), input.english);
   applyEnglishAll(result.verses, english);
-  return result;
+  return { ...result, notes: [...read.map(assumedNote), ...result.notes], ...assumedField(read) };
 }

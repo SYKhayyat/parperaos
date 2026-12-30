@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOKS, formatRef, parseDaf, parseRef } from './refs';
+import { BOOKS, formatRef, parseDaf, parsePassage, parseRef } from './refs';
 import { InputError } from './text';
 
 describe('BOOKS', () => {
@@ -59,5 +59,24 @@ describe('parseDaf', () => {
 
   it('rejects unknown tractates', () => {
     expect(() => parseDaf('Nothing 4')).toThrowError(expect.objectContaining({ code: 'bad_reference' }));
+  });
+});
+
+describe('parsePassage', () => {
+  it('reads a range and a whole chapter', () => {
+    expect(parsePassage('Genesis 1:1-5')).toEqual({ book: 'genesis', chapter: 1, from: 1, to: 5 });
+    expect(parsePassage('Psalms 23')).toEqual({ book: 'psalms', chapter: 23, from: null, to: null });
+    expect(parsePassage('תהילים כג')).toEqual({ book: 'psalms', chapter: 23, from: null, to: null });
+  });
+
+  it('leaves a single verse to parseRef', () => {
+    expect(parsePassage('Genesis 1:1')).toBeNull();
+    expect(parsePassage('Genesis 1.1')).toBeNull();
+    expect(parsePassage('nonsense')).toBeNull();
+  });
+
+  it('refuses a backwards or cross-chapter range', () => {
+    expect(() => parsePassage('Genesis 1:5-1')).toThrow(InputError);
+    expect(() => parsePassage('Genesis 1:1-2:3')).toThrow(InputError);
   });
 });

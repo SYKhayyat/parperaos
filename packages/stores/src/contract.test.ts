@@ -3,7 +3,7 @@ import { createClient } from '@libsql/client';
 import { Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SCHEMA_SQL } from '@parperaos/core';
-import type { IndexStore } from '@parperaos/core';
+import type { IndexStore, LookupFilter } from '@parperaos/core';
 import type { Query, SqlDriver, SqlRow, SqlValue } from './driver';
 import { createSqlStore } from './store';
 import { queries } from './index';
@@ -143,9 +143,11 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect((await store.lookup(358, { limit: 10, section: 'torah' })).map((e) => e.text)).toEqual(['משיח', 'נחש']);
     expect(await store.lookup(358, { limit: 10, section: 'neviim' })).toEqual([]);
 
-    expect((await store.lookup(358, { limit: 10, parsha: 'shemot' })).map((e) => e.text)).toEqual(['משיח']);
-    expect((await store.lookup(358, { limit: 10, parsha: 'bereshit' })).map((e) => e.text)).toEqual(['נחש']);
-    expect(await store.lookup(358, { limit: 10, parsha: 'no-such-parsha' })).toEqual([]);
+    expect((await store.lookup(358, { limit: 10, parshiyos: ['shemot'] })).map((e) => e.text)).toEqual(['משיח']);
+    expect((await store.lookup(358, { limit: 10, parshiyos: ['bereshit'] })).map((e) => e.text)).toEqual(['נחש']);
+    expect(await store.lookup(358, { limit: 10, parshiyos: ['no-such-parsha'] })).toEqual([]);
+    expect((await store.lookup(358, { limit: 10, parshiyos: ['bereshit', 'shemot'] })).map((e) => e.text)).toEqual(['משיח', 'נחש']);
+    expect((await store.lookup(358, { limit: 10, book: 'genesis', parshiyos: ['bereshit', 'shemot'] })).map((e) => e.text)).toEqual(['נחש']);
 
     expect((await store.lookup(913, { limit: 10, words: 1, includeRepeats: true })).length).toBe(2);
     expect(await store.lookup(913, { limit: 10, words: 2 })).toEqual([]);
@@ -155,6 +157,23 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
   it('lookup treats LIKE wildcards in a filter as plain text', async () => {
     expect(await store.lookup(358, { limit: 10, book: '%' })).toEqual([]);
     expect(await store.lookup(358, { limit: 10, book: '_' })).toEqual([]);
+  });
+
+  it('skips to an offset and counts every row of a value, with the same filters', async () => {
+    expect((await store.lookup(358, { limit: 1, offset: 1 })).map((e) => e.text)).toEqual(['נחש']);
+    expect(await store.lookup(358, { limit: 10, offset: 2 })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 1, offset: 1 })).map((r) => r.text)).toEqual(['נחש']);
+    expect(await store.countByValue('kolel', [914, 1117, 5], {})).toEqual([1, (await store.lookupMethod('kolel', 1117, { limit: 100 })).length, 0]);
+
+    const filters: Omit<LookupFilter, 'limit' | 'offset'>[] = [
+      {}, { includeRepeats: true }, { book: 'genesis' }, { section: 'neviim' }, { parshiyos: ['shemot'] }, { parshiyos: [] }, { words: 1 },
+    ];
+    for (const f of filters) {
+      const values = [913, 999, 358];
+      const lengths = async (read: (value: number) => Promise<unknown[]>) => (await Promise.all(values.map(read))).map((r) => r.length);
+      expect(await store.countByValue('standard', values, f)).toEqual(await lengths((v) => store.lookup(v, { ...f, limit: 1000 })));
+      expect(await store.countByValue('kolel', values, f)).toEqual(await lengths((v) => store.lookupMethod('kolel', v, { ...f, limit: 1000 })));
+    }
   });
 
   it('lookupMethod reads the requested method and value', async () => {
@@ -176,9 +195,9 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect((await store.lookupMethod('standard', 358, { limit: 10, book: 'genesis' })).map((r) => r.text)).toEqual(['נחש']);
     expect((await store.lookupMethod('standard', 358, { limit: 10, section: 'torah' })).map((r) => r.text)).toEqual(['משיח', 'נחש']);
     expect(await store.lookupMethod('standard', 358, { limit: 10, section: 'neviim' })).toEqual([]);
-    expect((await store.lookupMethod('standard', 358, { limit: 10, parsha: 'shemot' })).map((r) => r.text)).toEqual(['משיח']);
-    expect((await store.lookupMethod('standard', 358, { limit: 10, parsha: 'bereshit' })).map((r) => r.text)).toEqual(['נחש']);
-    expect(await store.lookupMethod('standard', 358, { limit: 10, parsha: 'no-such-parsha' })).toEqual([]);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, parshiyos: ['shemot'] })).map((r) => r.text)).toEqual(['משיח']);
+    expect((await store.lookupMethod('standard', 358, { limit: 10, parshiyos: ['bereshit'] })).map((r) => r.text)).toEqual(['נחש']);
+    expect(await store.lookupMethod('standard', 358, { limit: 10, parshiyos: ['no-such-parsha'] })).toEqual([]);
     expect((await store.lookupMethod('standard', 358, { limit: 10, words: 1 })).map((r) => r.text)).toEqual(['משיח', 'נחש']);
     expect(await store.lookupMethod('standard', 358, { limit: 10, words: 2 })).toEqual([]);
     expect((await store.lookupMethod('standard', 358, { limit: 1 })).map((r) => r.text)).toEqual(['משיח']);
@@ -275,6 +294,23 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(got[249]).toBe('And the heaven and the earth were finished, and all the host of them.');
     const hits = got.map((t, i) => (t === null ? -1 : i)).filter((i) => i >= 0);
     expect(hits).toEqual([0, 33, 120, 121, 249]);
+  });
+
+  it('phrasePlaces lists every place of one text, and no other text of the same value', async () => {
+    const places = await store.phrasePlaces(358, 'משיח');
+    expect(places.map((p) => `${p.book} ${p.chapter}:${p.verse} ${p.reading}`).sort()).toEqual([
+      'exodus 1:1 ksiv',
+      'genesis 1:1 kri',
+    ]);
+    expect(await store.phrasePlaces(358, 'שטן')).toEqual([]);
+  });
+
+  it('versesAt returns the verses asked for, across more than 100 refs, and skips missing ones', async () => {
+    const refs = Array.from({ length: 150 }, (_, i) => ({ book: 'genesis', chapter: 1, verse: 500 + i }));
+    refs[0] = { book: 'genesis', chapter: 1, verse: 2 };
+    refs[140] = { book: 'exodus', chapter: 1, verse: 1 };
+    expect((await store.versesAt(refs)).map((v) => v.id).sort()).toEqual([2, 4]);
+    expect(await store.versesAt([])).toEqual([]);
   });
 
   it('versesInParsha returns every verse of the parsha in order', async () => {
@@ -379,6 +415,15 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(plan.join('\n')).not.toMatch(/SCAN english/);
   });
 
+  it('phrasePlaces reads only the value range and versesAt only the verse index', async () => {
+    const places = (await b.explain(queries.phrasePlacesQuery(358, 'משיח'))).join('\n');
+    expect(places).toMatch(/SEARCH entries USING PRIMARY KEY/);
+    expect(places).not.toMatch(/SCAN/);
+    const verses = (await b.explain(queries.versesAtQuery([{ book: 'genesis', chapter: 1, verse: 1 }])!)).join('\n');
+    expect(verses).toMatch(/SEARCH verses USING INDEX idx_verses_ref/);
+    expect(verses).not.toMatch(/SCAN verses/);
+  });
+
   it('parsha reads only the parsha index', async () => {
     const plan = await b.explain(queries.parshaQuery('bereshit'));
     expect(plan.join('\n')).toMatch(/SEARCH verses/);
@@ -390,5 +435,35 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(plan.join('\n')).toMatch(/SEARCH t USING PRIMARY KEY/);
     expect(plan.join('\n')).toMatch(/SEARCH e USING PRIMARY KEY/);
     expect(plan.join('\n')).not.toMatch(/SCAN/);
+  });
+});
+
+describe.each(backends)('%s nearestValues', (_name, make) => {
+  let backend: Backend;
+  beforeAll(async () => {
+    backend = await make();
+  }, 60_000);
+  afterAll(async () => {
+    await backend.dispose();
+  });
+
+  it('finds the closest standard value on each side that passes the filter', async () => {
+    const filter = { limit: 1, book: 'genesis' };
+    const has = async (value: number) => (await backend.store.lookup(value, filter)).length > 0;
+    let below = 344;
+    while (below > 0 && !(await has(below))) below--;
+    let above = 346;
+    while (above < 1_000 && !(await has(above))) above++;
+    expect(await backend.store.nearestValues('standard', 345, filter)).toEqual([below, above].filter((value) => value > 0));
+  }, 30_000);
+
+  // The fixture's kolel rows are 914 and 1117.
+  it('does the same for another method', async () => {
+    expect(await backend.store.nearestValues('kolel', 1000, { limit: 1, book: 'genesis' })).toEqual([914, 1117]);
+  });
+
+  it('returns nothing when the filter can match nothing', async () => {
+    const filter = { limit: 1, book: 'genesis', parshiyos: ['beshalach'] };
+    expect(await backend.store.nearestValues('standard', 345, filter)).toEqual([]);
   });
 });

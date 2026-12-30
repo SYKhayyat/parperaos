@@ -42,6 +42,12 @@ describe('Hebrew calendar', () => {
     expect(hebrewNumeral(15)).toBe('ט״ו');
     expect(hebrewNumeral(16)).toBe('ט״ז');
     expect(hebrewNumeral(24)).toBe('כ״ד');
+    expect(hebrewNumeral(999)).toBe('תתקצ״ט');
+    expect(hebrewNumeral(5787)).toBe('ה׳תשפ״ז');
+    expect(hebrewNumeral(45_316)).toBe('מה׳שט״ז');
+    expect(hebrewNumeral(1000)).toBe('אלף');
+    expect(hebrewNumeral(5000)).toBe('ה׳ אלפים');
+    expect(hebrewNumeral(1_000_000)).toBe('אלף אלפים');
     expect(toHebrew(fromHebrew(5787, 10, 24)).he).toBe('כ״ד טבת תשפ״ז');
   });
 

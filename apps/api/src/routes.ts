@@ -1,37 +1,17 @@
 import type { IndexStore } from '@parperaos/core';
 import { InputError } from '@parperaos/core';
+import { OPERATION_LIST, type Args, type Operation, type OperationId } from '@parperaos/operations';
 import * as engines from './engines';
-import { boolParam, intParam, type ParamSpec } from './params';
 
-export interface RouteContext {
-  store: IndexStore;
-  params: Record<string, string>;
+interface Context {
   now: Date;
 }
 
-export interface RouteDef {
-  path: string;
-  summary: string;
-  example: string;
-  params: readonly ParamSpec[];
-  run(ctx: RouteContext): Promise<unknown>;
+export interface RouteDef extends Operation {
+  id: OperationId;
+  // The arguments come from readParams, which has checked them against params.
+  run(store: IndexStore, args: Record<string, unknown>, ctx: Context): Promise<unknown>;
 }
-
-type Section = 'torah' | 'neviim' | 'ksuvim';
-type End = 'first' | 'last';
-type Occasion = 'bar-mitzvah' | 'bas-mitzvah' | 'wedding' | 'bris' | 'birthday' | 'kiddush' | 'other';
-
-const SECTION: readonly Section[] = ['torah', 'neviim', 'ksuvim'];
-const END: readonly End[] = ['first', 'last'];
-const OCCASIONS: readonly Occasion[] = [
-  'bar-mitzvah',
-  'bas-mitzvah',
-  'wedding',
-  'bris',
-  'birthday',
-  'kiddush',
-  'other',
-];
 
 function splitNames(raw: string): string[] {
   return raw
@@ -44,8 +24,8 @@ function withoutLocalPath(value: string | null): string | null {
   return value !== null && value.includes('/home/') ? null : value;
 }
 
-async function health(ctx: RouteContext): Promise<unknown> {
-  const meta = await ctx.store.meta();
+async function health(store: IndexStore): Promise<unknown> {
+  const meta = await store.meta();
   const corpus = withoutLocalPath(meta.corpus ?? meta.corpus_name ?? meta.corpusName ?? null);
   const counts: Record<string, number> = {};
   for (const [key, value] of Object.entries(meta)) {
@@ -54,232 +34,40 @@ async function health(ctx: RouteContext): Promise<unknown> {
   return { ok: true, corpus, counts };
 }
 
-export const ROUTES: readonly RouteDef[] = [
-  {
-    path: '/v1/lookup',
-    summary: 'Number, word or name to its value and top matches.',
-    example: '/v1/lookup?q=משה',
-    params: [
-      { name: 'q', type: 'string', required: true, description: 'A number, a Hebrew word or a name.' },
-      { name: 'book', type: 'string', description: 'Book name, alias or slug, for example genesis, Genesis or Bereshit.' },
-      { name: 'section', type: 'string', values: SECTION, description: 'One part of Tanach.' },
-      { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, for example bereshit, Bereshit or בראשית.' },
-      { name: 'words', type: 'integer', min: 1, max: 5, description: 'Only phrases of this many words.' },
-      { name: 'method', type: 'string', description: 'Gematria method, default standard.' },
-      { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return, default 20.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.lookup(
-        store,
-        {
-          q: params.q,
-          book: params.book,
-          section: params.section as Section | undefined,
-          parsha: params.parsha,
-          words: intParam(params, 'words'),
-          method: params.method,
-          limit: intParam(params, 'limit') ?? 20,
-        },
-        { now },
-      ),
+const RUN: { [K in OperationId]: (store: IndexStore, args: Args<K>, ctx: Context) => Promise<unknown> } = {
+  lookup: engines.lookup,
+  breakdown: engines.breakdown,
+  check: engines.check,
+  solve: engines.solve,
+  connect: (store, args, ctx) => engines.connect(store, { ...args, names: splitNames(args.names) }, ctx),
+  combine: (store, { names, use_all, ...rest }, ctx) =>
+    engines.combine(store, { ...rest, names: splitNames(names), useAll: use_all }, ctx),
+  namePasuk: engines.namePasuk,
+  simcha: (store, args, ctx) => engines.simcha(store, { ...args, names: splitNames(args.names) }, ctx),
+  acrostic: engines.acrostic,
+  phrase: engines.phrase,
+  skips: engines.skips,
+  exploreVerse: engines.exploreRef,
+  daf: engines.daf,
+  today: engines.today,
+  baalHaturim: async (store, args, ctx) => {
+    if (args.ref === undefined && args.q === undefined) {
+      throw new InputError(
+        'missing_parameter',
+        'Kitzur Baal HaTurim needs ref or q.',
+        'Add ref=Genesis 1:1 or q=בראשית to the query string.',
+      );
+    }
+    return engines.baalHaturim(store, args, ctx);
   },
-  {
-    path: '/v1/breakdown',
-    summary: 'The arithmetic letter by letter, in every method.',
-    example: '/v1/breakdown?q=משה',
-    params: [{ name: 'q', type: 'string', required: true, description: 'Hebrew text to break down.' }],
-    run: ({ store, params, now }) => engines.breakdown(store, { q: params.q }, { now }),
-  },
-  {
-    path: '/v1/check',
-    summary: 'Is this gematria claim right, and how rare is it.',
-    example: '/v1/check?claim=משיח%20%3D%20נחש',
-    params: [
-      {
-        name: 'claim',
-        type: 'string',
-        required: true,
-        description: 'A claim of the form "משיח = נחש", terms joined by + or -.',
-      },
-    ],
-    run: ({ store, params, now }) => engines.check(store, { claim: params.claim }, { now }),
-  },
-  {
-    path: '/v1/solve',
-    summary: 'Finds the words that fill the gap in an equation.',
-    example: '/v1/solve?equation=משה%20%2B%20%3F%20%3D%20תורה',
-    params: [
-      {
-        name: 'equation',
-        type: 'string',
-        required: true,
-        description: 'An equation with exactly one ?, for example "משה + ? = תורה".',
-      },
-      { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.solve(
-        store,
-        { equation: params.equation, limit: intParam(params, 'limit') },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/connect',
-    summary: 'Links two or more names: shared values, the sum, and bridges.',
-    example: '/v1/connect?names=אברהם,שרה',
-    params: [
-      {
-        name: 'names',
-        type: 'string',
-        required: true,
-        description: 'Two to five names, separated by commas or +.',
-      },
-    ],
-    run: ({ store, params, now }) =>
-      engines.connect(store, { names: splitNames(params.names) }, { now }),
-  },
-  {
-    path: '/v1/name-pasuk',
-    summary: 'Pesukim that begin and end with the letters of a name.',
-    example: '/v1/name-pasuk?name=אברהם',
-    params: [{ name: 'name', type: 'string', required: true, description: 'A Hebrew name.' }],
-    run: ({ store, params, now }) => engines.namePasuk(store, { name: params.name }, { now }),
-  },
-  {
-    path: '/v1/simcha',
-    summary: 'A vort for a simcha: names, date or parsha, and the week around them.',
-    example: '/v1/simcha?names=אברהם&date=2026-12-24',
-    params: [
-      { name: 'names', type: 'string', required: true, description: 'One to five names, separated by commas or +.' },
-      { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
-      { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name, instead of the date, for example bereshit or Bereishis.' },
-      { name: 'occasion', type: 'string', values: OCCASIONS, description: 'What is being celebrated.' },
-      { name: 'age', type: 'integer', min: 1, max: 130, description: 'Age, for a birthday.' },
-      { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.simcha(
-        store,
-        {
-          names: splitNames(params.names),
-          date: params.date,
-          parsha: params.parsha,
-          occasion: params.occasion as Occasion | undefined,
-          age: intParam(params, 'age'),
-          il: boolParam(params, 'il'),
-        },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/acrostic',
-    summary: 'Roshei and sofei teivos: the phrases whose words spell the letters.',
-    example: '/v1/acrostic?letters=אלול',
-    params: [
-      { name: 'letters', type: 'string', required: true, description: 'Two to twenty Hebrew letters.' },
-      { name: 'end', type: 'string', values: END, description: 'first for roshei teivos, last for sofei teivos.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.acrostic(
-        store,
-        { letters: params.letters, end: params.end as End | undefined },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/skips',
-    summary: 'Equidistant letter skips in one book, with the number expected by chance.',
-    example: '/v1/skips?word=תורה&book=genesis',
-    params: [
-      { name: 'word', type: 'string', required: true, description: 'Three to twelve Hebrew letters.' },
-      { name: 'book', type: 'string', required: true, description: 'Book name, alias or slug, for example genesis, Genesis or Bereshit.' },
-      { name: 'max_skip', type: 'integer', min: 2, max: 500, description: 'Largest skip to try, default 50.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.skips(
-        store,
-        { word: params.word, book: params.book, max_skip: intParam(params, 'max_skip') },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/verse',
-    summary: 'One pasuk: values word by word, its best matches and Baal HaTurim on it.',
-    example: '/v1/verse?ref=Genesis%201:1',
-    params: [
-      { name: 'ref', type: 'string', required: true, description: 'A reference such as Genesis 1:1 or בראשית א:א.' },
-    ],
-    run: ({ store, params, now }) => engines.exploreVerse(store, { ref: params.ref }, { now }),
-  },
-  {
-    path: '/v1/baal-haturim',
-    summary: 'What the Kitzur Baal HaTurim says, by pasuk, word or number.',
-    example: '/v1/baal-haturim?ref=Genesis%201:1',
-    params: [
-      { name: 'ref', type: 'string', description: 'A verse reference.' },
-      { name: 'q', type: 'string', description: 'A Hebrew word or a number.' },
-    ],
-    run: ({ store, params, now }) => {
-      if (params.ref === undefined && params.q === undefined) {
-        throw new InputError(
-          'missing_parameter',
-          'Kitzur Baal HaTurim needs ref or q.',
-          'Add ref=Genesis 1:1 or q=בראשית to the query string.',
-        );
-      }
-      return engines.baalHaturim(store, { ref: params.ref, q: params.q }, { now });
-    },
-  },
-  {
-    path: '/v1/daf',
-    summary: 'The daf of the day, or a daf asked for: its matches and the parsha bridge.',
-    example: '/v1/daf?date=2026-12-24',
-    params: [
-      { name: 'q', type: 'string', description: 'A word, name or number to look for on the daf.' },
-      { name: 'ref', type: 'string', description: 'A daf such as Temurah 4 or ברכות ב.' },
-      { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
-      { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
-      { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.daf(
-        store,
-        {
-          q: params.q,
-          ref: params.ref,
-          date: params.date,
-          tz: params.tz,
-          il: boolParam(params, 'il'),
-        },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/today',
-    summary: 'Hebrew date, parsha, daf, the year value and one find for the day.',
-    example: '/v1/today',
-    params: [
-      { name: 'q', type: 'string', description: 'A word, name or number, to make the day personal.' },
-      { name: 'date', type: 'date', description: 'Civil date, YYYY-MM-DD; default today.' },
-      { name: 'tz', type: 'string', description: 'Timezone, default America/New_York.' },
-      { name: 'il', type: 'boolean', description: 'true for Eretz Yisrael, default false.' },
-    ],
-    run: ({ store, params, now }) =>
-      engines.today(
-        store,
-        { q: params.q, date: params.date, tz: params.tz, il: boolParam(params, 'il') },
-        { now },
-      ),
-  },
-  {
-    path: '/v1/health',
-    summary: 'Whether the API is up, what corpus it holds and how much of it, from the counts kept in meta.',
-    example: '/v1/health',
-    params: [],
-    run: health,
-  },
-];
+  health,
+};
+
+export const ROUTES: readonly RouteDef[] = OPERATION_LIST.map(([id, operation]) => ({
+  ...operation,
+  id,
+  run: RUN[id] as RouteDef['run'],
+}));
 
 export function indexDocument(): unknown {
   return {

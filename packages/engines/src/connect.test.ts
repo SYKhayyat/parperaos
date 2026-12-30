@@ -40,6 +40,6 @@ describe('connect', () => {
   it('rejects the wrong number of names and non-Hebrew', async () => {
     await expect(connect(store, { names: ['משה'] }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(connect(store, { names: ['א', 'ב', 'ג', 'ד', 'ה', 'ו'] }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
-    await expect(connect(store, { names: ['Moses', 'אהרן'] }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
+    await expect(connect(store, { names: ['Mosesמ', 'אהרן'] }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
   });
 });

@@ -6,6 +6,7 @@ export interface BaalHaturimInput {
   ref?: string;
   q?: string;
   limit?: number;
+  english?: boolean;
 }
 
 const WORDS_PER_NUMBER = 4;
@@ -85,7 +86,7 @@ export async function baalHaturim(store: IndexStore, input: BaalHaturimInput, ct
     text: row.text,
     mentionsGematria: row.mentionsGematria,
   }));
-  const english = await loadEnglishFor(store, items.map((item) => item.source));
+  const english = await loadEnglishFor(store, items.map((item) => item.source), input.english);
   applyEnglishAll(items, english);
 
   if (items.length === 0) notes.push('No Kitzur Baal HaTurim comment was found.');

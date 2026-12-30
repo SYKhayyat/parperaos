@@ -3,23 +3,32 @@ import { describe, expect, it } from 'vitest';
 import {
   API_BASE,
   KEY_STORAGE,
+  assumedView,
+  replaceName,
   breakdownUrl,
   buildUrl,
+  combineParams,
   cardFromLookup,
   drawCard,
+  englishParams,
   formatLetterPairs,
   findLine,
   formatNumber,
   lookupUrl,
   noteAttrs,
+  passageLine,
+  phraseSummary,
   problemFromNetwork,
   problemFromResponse,
+  readShowEnglish,
   readStoredKey,
   requestJson,
   todayUrl,
   viewMatch,
+  differenceLabel,
   wordCountLabel,
   wrapLines,
+  writeShowEnglish,
   writeStoredKey,
   type CardData,
   type CardPainter,
@@ -137,8 +146,12 @@ describe('formatting', () => {
       kind: 'text' as const,
       text: 'משה',
       value: 345,
+      number: { hebrew: 'שמ״ה', factors: [] },
       method: 'standard',
       count: 1,
+      total: 1,
+      limit: 20,
+      offset: 0,
       matches: [
         {
           text: 'אל שדי',
@@ -169,6 +182,7 @@ describe('formatting', () => {
       text: null,
       value: 913,
       count: 0,
+      total: 0,
       matches: [],
     };
     expect(cardFromLookup(numberLookup, ' 913 ')).toEqual({ name: '913', value: 913, phrase: '', source: '' });
@@ -179,6 +193,46 @@ describe('formatting', () => {
     expect(wrapLines('אב גד הו זח', 60, measure, 3)).toEqual(['אב גד', 'הו זח']);
     expect(wrapLines('אב גד הו זח', 60, measure, 1)).toEqual(['אב גד…']);
     expect(wrapLines('', 60, measure, 3)).toEqual([]);
+  });
+});
+
+describe('assumed English spelling', () => {
+  it('makes the Read as line and the other spelling buttons take the value with them', () => {
+    const view = assumedView([
+      {
+        typed: 'Moshe',
+        used: 'משה',
+        value: 345,
+        from: 'name_list',
+        others: [{ hebrew: 'מושה', value: 40 + 6 + 300 + 5 }],
+      },
+      { typed: 'Sarah', used: 'שרה', value: 505, from: 'name_list', others: [] },
+    ]);
+    expect(view[0].line).toBe('Read Moshe as משה (345)');
+    expect(view[0].others).toEqual([{ hebrew: 'מושה', label: 'מושה (351)' }]);
+    expect(view[1].line).toBe('Read Sarah as שרה (505)');
+    expect(view[1].others).toEqual([]);
+    expect(assumedView(undefined)).toEqual([]);
+  });
+
+  it('leaves out the typed name when there is only one', () => {
+    expect(assumedView([{ typed: 'Moshe', used: 'משה', value: 345, from: 'name_list', others: [] }])[0].line).toBe('Read as משה (345)');
+  });
+
+  it('names each spelling when a sum has several, and swaps only the one chosen', () => {
+    const item = (typed: string, used: string) => ({ typed, used, value: 1, from: 'name_list' as const, others: [] });
+    const view = assumedView([item('Sarah', 'שרה'), item('Sara', 'שרה')]);
+    expect(view.map((v) => v.line)).toEqual(['Read Sarah as שרה (1)', 'Read Sara as שרה (1)']);
+    expect(replaceName('Sarah + Sara', 'Sara', 'סרה')).toBe('Sarah + סרה');
+    expect(replaceName('Sarah + 2', 'Moshe', 'משה')).toBe('Sarah + 2');
+    expect(replaceName('Moshe, Aharon', 'Aharon', 'אהרון')).toBe('Moshe, אהרון');
+  });
+
+  it('groups thousands in the assumed value', () => {
+    const view = assumedView([
+      { typed: 'bereshit bara', used: 'בראשית ברא', value: 913 + 203, from: 'transliteration', others: [] },
+    ]);
+    expect(view[0].line).toBe('Read as בראשית ברא (1,116)');
   });
 });
 
@@ -199,6 +253,17 @@ describe('today find and notes', () => {
     expect(noteAttrs('Rare: only 3 distinct phrases in Tanach share this value.')).toEqual({ dir: 'ltr', lang: 'en' });
     expect(noteAttrs('הערך הזה נדיר בתנ״ך.')).toEqual({ dir: 'rtl', lang: 'he' });
     expect(noteAttrs('345 — rare in Tanach (בראשית)')).toEqual({ dir: 'rtl', lang: 'he' });
+  });
+});
+
+describe('phrase summary', () => {
+  const verse = { text: 'לך לך', times: 1, source: { book: 'genesis', chapter: 12, verse: 1, en: 'Genesis 12:1', he: 'בראשית יב:א' } };
+  const base = { phrase: 'לך לך', words: 2, total: 1, occurrences: 1, limit: 20, offset: 0, verses: [verse], notes: [] };
+
+  it('says when the phrase is not in Tanach, and which page is shown', () => {
+    expect(phraseSummary({ ...base, total: 0, occurrences: 0, verses: [] })).toBe('הביטוי אינו כתוב בתנ״ך.');
+    expect(phraseSummary(base)).toBe('1 מופעים, 1 פסוקים.');
+    expect(phraseSummary({ ...base, total: 45, occurrences: 50, offset: 20 })).toBe('50 מופעים, 45 פסוקים. מוצגים 21–21.');
   });
 });
 
@@ -288,6 +353,33 @@ describe('errors', () => {
     expect(problemFromNetwork(true).retryable).toBe(true);
     expect(problemFromNetwork(false).code).toBe('network');
     expect(problemFromNetwork(false).retryable).toBe(true);
+  });
+});
+
+describe('the Show English switch', () => {
+  it('asks the API to leave the English out only when switched off', () => {
+    expect(englishParams(true)).toEqual({});
+    expect(new URL(lookupUrl('משה', false)).searchParams.get('english')).toBe('false');
+    expect(new URL(todayUrl(false)).searchParams.get('english')).toBe('false');
+    expect(new URL(lookupUrl('משה')).searchParams.has('english')).toBe(false);
+  });
+
+  it('is on until switched off, and remembers the choice', () => {
+    const data = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => void data.set(key, value),
+    };
+    expect(readShowEnglish(storage)).toBe(true);
+    writeShowEnglish(storage, false);
+    expect(readShowEnglish(storage)).toBe(false);
+    writeShowEnglish(storage, true);
+    expect(readShowEnglish(storage)).toBe(true);
+  });
+
+  it('is on the page, checked by default', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toMatch(/<input id="show-english" type="checkbox" role="switch" checked>/);
   });
 });
 
@@ -386,6 +478,16 @@ describe('stored key', () => {
   });
 });
 
+describe('combine form', () => {
+  it('sends the trimmed fields and drops the empty ones', () => {
+    const url = buildUrl('/v1/combine', combineParams(' משה, אהרן ', ' בשלח ', '', ''));
+    const sent = new URL(url).searchParams;
+    expect(sent.get('names')).toBe('משה, אהרן');
+    expect(sent.get('parsha')).toBe('בשלח');
+    expect([...sent.keys()]).toEqual(['names', 'parsha']);
+  });
+});
+
 describe('page source', () => {
   it('never embeds an API key in the page or its module', () => {
     for (const file of ['public/index.html', 'public/app.js', 'public/styles.css']) {
@@ -430,6 +532,16 @@ describe('page source', () => {
     expect(html).not.toContain('תרגום גוגנהיימר');
   });
 
+  it('takes an English spelling in the search box and says which Hebrew spelling was read', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toContain('placeholder="למשל: משה, Moshe, 345, ראובן + שמעון - חנה"');
+    expect(html).toContain('Moshe, Sarah');
+    const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+    expect(js).toContain('Read as ');
+    expect(js).toContain('assumed-others');
+    expect(js).toContain('spelling');
+  });
+
   it('ships the built module with the fixed labels', () => {
     const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
     expect(js).toContain('מילה אחת');
@@ -438,5 +550,22 @@ describe('page source', () => {
     expect(js).not.toContain('המוצא של היום');
     expect(js).toContain('המציאה של היום');
     expect(js).toContain('match-english');
+  });
+});
+
+describe('near values', () => {
+  it('labels the difference, keeping the sign readable right to left', () => {
+    expect(differenceLabel(0)).toBe('ערך מדויק');
+    expect(differenceLabel(2)).toBe('הפרש \u200e+2');
+    expect(differenceLabel(-3)).toBe('הפרש \u200e-3');
+  });
+});
+
+describe('passage summary', () => {
+  it('states the total and the number of pesukim', () => {
+    const source = { book: 'psalms', chapter: 23, verse: 1, en: 'Psalms 23', he: 'תהילים כג' } as const;
+    const line = passageLine({ source, verses: [], verseCount: 6, value: 100, letterCount: 0, wordCount: 0 });
+    expect(line).toContain(formatNumber(100));
+    expect(line).toContain('6');
   });
 });

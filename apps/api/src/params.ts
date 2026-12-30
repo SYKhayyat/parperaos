@@ -1,65 +1,58 @@
 import { InputError } from '@parperaos/core';
+import type { Param } from '@parperaos/operations';
 
-export type ParamType = 'string' | 'integer' | 'boolean' | 'date';
-
-export interface ParamSpec {
-  name: string;
-  type: ParamType;
-  required?: boolean;
-  values?: readonly string[];
-  min?: number;
-  max?: number;
-  description: string;
-}
+type Params = Readonly<Record<string, Param>>;
+type ArgValue = string | number | boolean;
 
 export const MAX_QUERY_CHARS = 2000;
 
-function allowedHint(specs: readonly ParamSpec[]): string {
-  const names = specs.map((s) => s.name);
+function allowedHint(specs: Params): string {
+  const names = Object.keys(specs);
   if (names.length === 0) return 'This route takes no query parameters.';
   return `Allowed parameters: ${names.join(', ')}.`;
 }
 
-function checkValue(spec: ParamSpec, raw: string): string {
+function readValue(name: string, spec: Param, raw: string): ArgValue {
   if (spec.values && !spec.values.includes(raw)) {
     throw new InputError(
       'bad_parameter',
-      `The parameter "${spec.name}" has an unexpected value.`,
-      `Send ${spec.name} as one of: ${spec.values.join(', ')}.`,
+      `The parameter "${name}" has an unexpected value.`,
+      `Send ${name} as one of: ${spec.values.join(', ')}.`,
     );
   }
   if (spec.type === 'integer') {
     if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw))) {
       throw new InputError(
         'bad_parameter',
-        `The parameter "${spec.name}" is not a whole number.`,
-        `Send ${spec.name} as a whole number${rangeHint(spec)}.`,
+        `The parameter "${name}" is not a whole number.`,
+        `Send ${name} as a whole number${rangeHint(spec)}.`,
       );
     }
     const n = Number(raw);
     if ((spec.min !== undefined && n < spec.min) || (spec.max !== undefined && n > spec.max)) {
       throw new InputError(
         'bad_parameter',
-        `The parameter "${spec.name}" is out of range.`,
-        `Send ${spec.name} as a whole number${rangeHint(spec)}.`,
+        `The parameter "${name}" is out of range.`,
+        `Send ${name} as a whole number${rangeHint(spec)}.`,
       );
     }
+    return n;
   }
   if (spec.type === 'boolean' && raw !== 'true' && raw !== 'false') {
     throw new InputError(
       'bad_parameter',
-      `The parameter "${spec.name}" is not true or false.`,
-      `Send ${spec.name}=true or ${spec.name}=false.`,
+      `The parameter "${name}" is not true or false.`,
+      `Send ${name}=true or ${name}=false.`,
     );
   }
   if (spec.type === 'date' && !isCivilDate(raw)) {
     throw new InputError(
       'bad_date',
-      `The parameter "${spec.name}" is not a date.`,
-      `Send ${spec.name} as a civil date, for example ${spec.name}=2026-12-24.`,
+      `The parameter "${name}" is not a date.`,
+      `Send ${name} as a civil date, for example ${name}=2026-12-24.`,
     );
   }
-  return raw;
+  return spec.type === 'boolean' ? raw === 'true' : raw;
 }
 
 function isCivilDate(s: string): boolean {
@@ -73,7 +66,7 @@ function isCivilDate(s: string): boolean {
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
 }
 
-function rangeHint(spec: ParamSpec): string {
+function rangeHint(spec: Param): string {
   if (spec.min !== undefined && spec.max !== undefined) return ` from ${spec.min} to ${spec.max}`;
   if (spec.min !== undefined) return ` of at least ${spec.min}`;
   if (spec.max !== undefined) return ` of at most ${spec.max}`;
@@ -81,8 +74,8 @@ function rangeHint(spec: ParamSpec): string {
 }
 
 // Reads the query string, rejects repeats and unknown names, and returns the
-// parameters that are present. An empty value counts as the parameter missing.
-export function readParams(url: URL, specs: readonly ParamSpec[]): Record<string, string> {
+// parameters that are present, each in its own type. An empty value counts as the parameter missing.
+export function readParams(url: URL, specs: Params): Record<string, ArgValue> {
   const raw = url.search.startsWith('?') ? url.search.slice(1) : url.search;
   if (raw.length > MAX_QUERY_CHARS) {
     throw new InputError(
@@ -92,7 +85,7 @@ export function readParams(url: URL, specs: readonly ParamSpec[]): Record<string
     );
   }
   const seen = new Set<string>();
-  const found: Record<string, string> = {};
+  const found: Record<string, ArgValue> = {};
   for (const [key, value] of url.searchParams) {
     if (seen.has(key)) {
       throw new InputError(
@@ -102,33 +95,21 @@ export function readParams(url: URL, specs: readonly ParamSpec[]): Record<string
       );
     }
     seen.add(key);
-    const spec = specs.find((s) => s.name === key);
+    const spec = Object.hasOwn(specs, key) ? specs[key] : undefined;
     if (!spec) {
       throw new InputError('bad_parameter', `Unknown parameter "${key}".`, allowedHint(specs));
     }
     if (value === '') continue;
-    found[key] = checkValue(spec, value);
+    found[key] = readValue(key, spec, value);
   }
-  for (const spec of specs) {
-    if (spec.required && found[spec.name] === undefined) {
+  for (const [name, spec] of Object.entries(specs)) {
+    if (spec.required && found[name] === undefined) {
       throw new InputError(
         'missing_parameter',
-        `The parameter "${spec.name}" is required.`,
-        specs.length === 1
-          ? `Add ${spec.name}= to the query string. ${allowedHint(specs)}`
-          : `Add ${spec.name}= to the query string. ${allowedHint(specs)}`,
+        `The parameter "${name}" is required.`,
+        `Add ${name}= to the query string. ${allowedHint(specs)}`,
       );
     }
   }
   return found;
-}
-
-export function intParam(params: Record<string, string>, name: string): number | undefined {
-  const raw = params[name];
-  return raw === undefined ? undefined : Number(raw);
-}
-
-export function boolParam(params: Record<string, string>, name: string): boolean | undefined {
-  const raw = params[name];
-  return raw === undefined ? undefined : raw === 'true';
 }

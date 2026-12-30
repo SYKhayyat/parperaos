@@ -1,4 +1,4 @@
-# Tool choice: 40 sample questions
+# Tool choice: 48 sample questions
 
 Each question and the tool it should reach. No two tools should look right for the same question.
 
@@ -44,3 +44,11 @@ Each question and the tool it should reach. No two tools should look right for t
 | 38 | What is on Temurah 4? | match_daf_yomi |
 | 39 | What is today in gematria? | gematria_today |
 | 40 | What does the Baal HaTurim say on Genesis 1:1? | search_baal_haturim |
+| 41 | Add up the pesukim of Psalms 23. | explore_verse |
+| 42 | Show Genesis 1:1-5 with each pasuk's value and the total. | explore_verse |
+| 43 | Where does לך לך appear in Tanach? | find_phrase |
+| 44 | How many times is הנני said, and where? | find_phrase |
+| 45 | Which pesukim have the words אשת חיל? | find_phrase |
+| 46 | Can משה, אהרן and מרים be added or multiplied into something in Beshalach? | combine_names |
+| 47 | Find any way to get from our three names to a pasuk in Tehillim 23. | combine_names |
+| 48 | Use math on חיים, שרה and לאה to reach a phrase in this parsha. | combine_names |

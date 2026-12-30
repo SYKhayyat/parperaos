@@ -1,3 +1,13 @@
+import type { SpellSource } from '@parperaos/core';
+
+export interface Assumed {
+  typed: string;
+  used: string;
+  value: number;
+  from: SpellSource;
+  others: { hebrew: string; value: number }[];
+}
+
 export interface Match {
   text: string;
   value: number;
@@ -8,6 +18,16 @@ export interface Match {
   isUnit: boolean;
   reading?: 'kri';
   english?: string;
+  /** This match's value minus the value asked for; set only on searches that go beyond the exact value. */
+  difference?: number;
+}
+
+export interface NumberProfile {
+  hebrew: string;
+  /** Only when the number reads as a Hebrew year. */
+  year?: { hebrew: number; civil: string };
+  /** Every pair of whole numbers that multiply to it, without 1; empty for a prime. */
+  factors: [number, number][];
 }
 
 export interface Rarity {
@@ -17,18 +37,34 @@ export interface Rarity {
   note: string;
 }
 
+export interface ExpressionReport {
+  text: string;
+  terms: { text: string; value: number }[];
+  result: number;
+}
+
 export interface Lookup {
+  /** Present when the query was arithmetic; value is then its result. */
+  expression?: ExpressionReport;
   query: string;
   kind: 'number' | 'text';
   text: string | null;
   value: number;
+  number: NumberProfile;
   method: string;
+  /** How many are in this answer; total is how many there are. */
   count: number;
+  total: number;
+  limit: number;
+  offset: number;
   matches: Match[];
   rarity: Rarity | null;
   appearsInTanach: Match | null;
   filters: Record<string, string | number>;
+  /** Closest values with matches, given only when `matches` is empty. */
+  nearest?: Match[];
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Breakdown {
@@ -41,6 +77,7 @@ export interface Breakdown {
     total: number;
   };
   methods: { id: string; he: string; en: string; value: number; describe: string }[];
+  assumed?: Assumed[];
 }
 
 export interface Check {
@@ -56,12 +93,18 @@ export interface Check {
   methodsTried: number;
   rarity: Rarity;
   verdict: string;
+  assumed?: Assumed[];
 }
 
 export interface Solve {
   equation: string;
   unknownValue: number;
+  total: number;
+  limit: number;
+  offset: number;
   matches: Match[];
+  /** Closest values with matches, given only when `matches` is empty. */
+  nearest?: Match[];
   notes: string[];
 }
 
@@ -74,6 +117,31 @@ export interface Connect {
   bridges: { from: string; to: string; gap: number; matches: Match[] }[];
   sharedByMethod: { method: string; value: number }[];
   notes: string[];
+  assumed?: Assumed[];
+}
+
+export interface CombineResult {
+  expression: string;
+  arithmetic: string;
+  value: number;
+  text: string;
+  kind: 'verse' | 'sequence';
+  words: number;
+  isUnit: boolean;
+  source: Match['source'];
+  pasuk: string;
+  english?: string;
+}
+
+export interface Combine {
+  names: { text: string; value: number }[];
+  place: { kind: 'parsha' | 'book' | 'chapter'; en: string };
+  useAll: boolean;
+  totalFound: number;
+  results: CombineResult[];
+  cut: boolean;
+  notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface NamePasuk {
@@ -89,6 +157,27 @@ export interface NamePasuk {
     english?: string;
   }[];
   notes: string[];
+  assumed?: Assumed[];
+}
+
+export interface PhraseVerse {
+  text: string;
+  times: number;
+  reading?: 'kri';
+  source: Match['source'];
+  english?: string;
+}
+
+export interface Phrase {
+  phrase: string;
+  words: number;
+  total: number;
+  occurrences: number;
+  limit: number;
+  offset: number;
+  verses: PhraseVerse[];
+  notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Acrostic {
@@ -96,6 +185,7 @@ export interface Acrostic {
   end: 'first' | 'last';
   verses: { text: string; phrase: string; source: Match['source']; english?: string }[];
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Skips {
@@ -105,6 +195,22 @@ export interface Skips {
   totalFound: number;
   expectedByChance: number;
   note: string;
+}
+
+export interface PassageVerse {
+  source: Match['source'];
+  text: string;
+  value: number;
+  english?: string;
+}
+
+export interface ExplorePassage {
+  source: Match['source'];
+  verses: PassageVerse[];
+  verseCount: number;
+  value: number;
+  letterCount: number;
+  wordCount: number;
 }
 
 export interface ExploreVerse {
@@ -151,6 +257,7 @@ export interface Daf {
   bridges: { value: number; onDaf: PageMatch; inParsha: PageMatch }[];
   parsha: string | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Today {
@@ -173,6 +280,7 @@ export interface Today {
     inTanach: Match[];
   } | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Simcha {
@@ -189,6 +297,7 @@ export interface Simcha {
   dafMatches: PageMatch[];
   tehillim: { kapitel: number; firstVerse: string; firstVerseEnglish?: string } | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface ApiError {

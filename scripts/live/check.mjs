@@ -91,6 +91,7 @@ function vMatch(m, p, e) {
   needBool(m.isUnit, `${p}.isUnit`, e);
   if (m.reading !== undefined && m.reading !== 'kri') e.push(`${p}.reading: expected kri`);
   needEnglish(m.english, `${p}.english`, e);
+  if (m.difference !== undefined) needNum(m.difference, `${p}.difference`, e);
 }
 
 function vPageMatch(m, p, e) {
@@ -111,6 +112,33 @@ function vRarity(r, p, e) {
     e.push(`${p}.label: expected very rare|rare|uncommon|common`);
   }
   needStr(r.note, `${p}.note`, e);
+}
+
+
+function vAssumed(body, p, e) {
+  if (body.assumed === undefined) return;
+  if (!Array.isArray(body.assumed)) { e.push(`${p}.assumed: expected array`); return; }
+  body.assumed.forEach((a, i) => {
+    const q = `${p}.assumed[${i}]`;
+    if (!needObj(a, q, e)) return;
+    needStr(a.typed, `${q}.typed`, e);
+    needStr(a.used, `${q}.used`, e);
+    needNum(a.value, `${q}.value`, e);
+    if (!['name_list', 'transliteration'].includes(a.from)) e.push(`${q}.from: expected name_list|transliteration`);
+    if (!Array.isArray(a.others)) e.push(`${q}.others: expected array`);
+    else a.others.forEach((o, j) => {
+      const oq = `${q}.others[${j}]`;
+      if (!needObj(o, oq, e)) return;
+      needStr(o.hebrew, `${oq}.hebrew`, e);
+      needNum(o.value, `${oq}.value`, e);
+      if (isStr(o.hebrew) && isNum(o.value) && gematria(o.hebrew) !== o.value) {
+        e.push(`${oq}.value: ${o.value}, recomputed ${gematria(o.hebrew)}`);
+      }
+    });
+    if (isStr(a.used) && isNum(a.value) && gematria(a.used) !== a.value) {
+      e.push(`${q}.value: ${a.value}, recomputed ${gematria(a.used)}`);
+    }
+  });
 }
 
 function vMatchArr(a, p, e) {
@@ -151,6 +179,20 @@ function vNamePasuk(n, p, e) {
   needStrArr(n.notes, `${p}.notes`, e);
 }
 
+function vNumber(number, value, p, e) {
+  if (!needObj(number, p, e)) return;
+  needStr(number.hebrew, `${p}.hebrew`, e);
+  if (value < 1000 && isStr(number.hebrew) && gematria(number.hebrew) !== value) e.push(`${p}.hebrew: ${number.hebrew} is not ${value}`);
+  if (!Array.isArray(number.factors)) e.push(`${p}.factors: expected array`);
+  else for (const pair of number.factors) {
+    if (!Array.isArray(pair) || pair.length !== 2 || pair[0] * pair[1] !== value) e.push(`${p}.factors: ${JSON.stringify(pair)} does not multiply to ${value}`);
+  }
+  if (number.year !== undefined) {
+    needNum(number.year?.hebrew, `${p}.year.hebrew`, e);
+    needStr(number.year?.civil, `${p}.year.civil`, e);
+  }
+}
+
 const VALIDATORS = {
   lookup(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -159,8 +201,10 @@ const VALIDATORS = {
     if (body.text !== null) needStr(body.text, `${p}.text`, e);
     needNum(body.value, `${p}.value`, e);
     needStr(body.method, `${p}.method`, e);
-    needNum(body.count, `${p}.count`, e);
+    for (const key of ['count', 'total', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
+    vNumber(body.number, body.value, `${p}.number`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
+    if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     if (body.method === 'standard') vRarity(body.rarity, `${p}.rarity`, e);
     else if (body.rarity !== null) vRarity(body.rarity, `${p}.rarity`, e);
     if (body.appearsInTanach !== null) vMatch(body.appearsInTanach, `${p}.appearsInTanach`, e);
@@ -171,6 +215,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   breakdown(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -201,6 +246,7 @@ const VALIDATORS = {
       needNum(m.value, `${q}.value`, e);
       needStr(m.describe, `${q}.describe`, e);
     });
+    vAssumed(body, p, e);
   },
   check(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -230,12 +276,14 @@ const VALIDATORS = {
     needNum(body.methodsTried, `${p}.methodsTried`, e);
     vRarity(body.rarity, `${p}.rarity`, e);
     needStr(body.verdict, `${p}.verdict`, e);
+    vAssumed(body, p, e);
   },
   solve(body, p, e) {
     if (!needObj(body, p, e)) return;
     needStr(body.equation, `${p}.equation`, e);
-    needNum(body.unknownValue, `${p}.unknownValue`, e);
+    for (const key of ['unknownValue', 'total', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
+    if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     needStrArr(body.notes, `${p}.notes`, e);
   },
   connect(body, p, e) {
@@ -263,8 +311,37 @@ const VALIDATORS = {
       needNum(s.value, `${p}.sharedByMethod[${i}].value`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
-  namePasuk(body, p, e) { vNamePasuk(body, p, e); },
+  combine(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
+    else body.names.forEach((n, i) => {
+      needStr(n.text, `${p}.names[${i}].text`, e);
+      needNum(n.value, `${p}.names[${i}].value`, e);
+    });
+    if (needObj(body.place, `${p}.place`, e)) {
+      needStr(body.place.kind, `${p}.place.kind`, e);
+      needStr(body.place.en, `${p}.place.en`, e);
+    }
+    needBool(body.useAll, `${p}.useAll`, e);
+    needNum(body.totalFound, `${p}.totalFound`, e);
+    if (!Array.isArray(body.results)) e.push(`${p}.results: expected array`);
+    else body.results.forEach((r, i) => {
+      const q = `${p}.results[${i}]`;
+      if (!needObj(r, q, e)) return;
+      for (const k of ['expression', 'arithmetic', 'text', 'kind', 'pasuk']) needStr(r[k], `${q}.${k}`, e);
+      needNum(r.value, `${q}.value`, e);
+      needNum(r.words, `${q}.words`, e);
+      needBool(r.isUnit, `${q}.isUnit`, e);
+      vSource(r.source, `${q}.source`, e);
+      needEnglish(r.english, `${q}.english`, e);
+    });
+    needBool(body.cut, `${p}.cut`, e);
+    needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
+  },
+  namePasuk(body, p, e) { vNamePasuk(body, p, e); vAssumed(body, p, e); },
   simcha(body, p, e) {
     if (!needObj(body, p, e)) return;
     if (!Array.isArray(body.names)) e.push(`${p}.names: expected array`);
@@ -305,6 +382,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   acrostic(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -319,6 +397,22 @@ const VALIDATORS = {
       needEnglish(v.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
+  },
+  phrase(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.phrase, `${p}.phrase`, e);
+    for (const key of ['words', 'total', 'occurrences', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
+    if (!Array.isArray(body.verses)) e.push(`${p}.verses: expected array`);
+    else body.verses.forEach((v, i) => {
+      const q = `${p}.verses[${i}]`;
+      needStr(v.text, `${q}.text`, e);
+      needNum(v.times, `${q}.times`, e);
+      vSource(v.source, `${q}.source`, e);
+      needEnglish(v.english, `${q}.english`, e);
+    });
+    needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   skips(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -365,6 +459,7 @@ const VALIDATORS = {
       needEnglish(it.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   daf(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -386,6 +481,7 @@ const VALIDATORS = {
     });
     if (body.parsha !== null) needStr(body.parsha, `${p}.parsha`, e);
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   today(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -421,6 +517,7 @@ const VALIDATORS = {
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
   },
   health(body, p, e) {
     if (!needObj(body, p, e)) return;
@@ -539,6 +636,29 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     if (texts.includes('אל שדי')) ok('spec: משה has אל שדי among the first 20');
     else fail('spec: משה has אל שדי among the first 20', 'GET /v1/lookup?q=משה', 'text "אל שדי" in first 20 matches', `texts ${trunc(texts)}`);
   }
+  const sum = 'ראובן + שמעון - חנה';
+  const worked = await specLookup(sum, 'spec: arithmetic lookup answers');
+  if (worked) {
+    const terms = ['ראובן', 'שמעון', 'חנה'].map(gematria);
+    const want = terms[0] + terms[1] - terms[2];
+    const got = worked.expression;
+    if (worked.value === want && got?.result === want && got.terms.map((t) => t.value).join() === terms.join()) {
+      ok('spec: arithmetic lookup reports each term and the result');
+    } else {
+      fail('spec: arithmetic lookup reports each term and the result', `GET /v1/lookup?q=${sum}`, `value ${want} from terms ${terms}`, trunc({ value: worked.value, expression: got }));
+    }
+  }
+  const named = await get(`/v1/lookup?q=${enc('Moshe + Sarah')}`);
+  if (named.json?.value === 345 + 505 && named.json.assumed?.map((a) => a.used).join() === 'משה,שרה') ok('spec: arithmetic reads English names');
+  else fail('spec: arithmetic reads English names', 'GET /v1/lookup?q=Moshe + Sarah', 'value 850, assumed משה and שרה', `status ${named.status} ${trunc(named.text)}`);
+  const inexact = await get(`/v1/lookup?q=${enc('משה / 2')}`);
+  if (inexact.status === 400) ok('spec: a division that is not exact is refused');
+  else fail('spec: a division that is not exact is refused', 'GET /v1/lookup?q=משה / 2', 'status 400', `status ${inexact.status} ${trunc(inexact.text)}`);
+  const product = '(משה + אב) × 2 = 1392 / 2';
+  const multiplied = await get(`/v1/check?claim=${enc(product)}`);
+  if (multiplied.json?.correct === true) ok('spec: check works out ×, / and parentheses');
+  else fail('spec: check works out ×, / and parentheses', `GET /v1/check?claim=${product}`, 'correct true', `status ${multiplied.status} ${trunc(multiplied.text)}`);
+
   const mashiach = await specLookup('משיח', 'spec: משיח lookup answers');
   if (mashiach) {
     if (mashiach.value === 358) ok('spec: משיח value === 358');
@@ -619,9 +739,11 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     check: `/v1/check?claim=${enc('משיח = נחש')}`,
     solve: `/v1/solve?equation=${enc('משה + ? = תורה')}`,
     connect: `/v1/connect?names=${enc('אברהם,שרה')}`,
+    combine: `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`,
     'name-pasuk': `/v1/name-pasuk?name=${enc('משה')}`,
     simcha: `/v1/simcha?names=${enc('משה')}&date=2026-12-24`,
     acrostic: `/v1/acrostic?letters=${enc('אלול')}&end=first`,
+    phrase: `/v1/phrase?q=${enc('בראשית')}`,
     skips: `/v1/skips?word=${enc('בראשית')}&book=genesis`,
     verse: `/v1/verse?ref=${enc('Genesis 1:1')}`,
     'baal-haturim': `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
@@ -714,14 +836,16 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   // ---------- Hostile input ----------
   const ROUTES = [
-    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'] },
+    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'il', 'words', 'method', 'limit', 'offset', 'within'] },
     { name: 'breakdown', path: '/v1/breakdown', base: { q: 'משה' }, params: ['q'] },
     { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
-    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit'] },
+    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit', 'offset', 'within'] },
     { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
+    { name: 'combine', path: '/v1/combine', base: { names: 'אברהם,שרה', parsha: 'bereshit' }, params: ['names', 'parsha', 'il', 'book', 'chapter', 'limit', 'use_all'] },
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
     { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
     { name: 'acrostic', path: '/v1/acrostic', base: { letters: 'אלול' }, params: ['letters', 'end'] },
+    { name: 'phrase', path: '/v1/phrase', base: { q: 'בראשית' }, params: ['q', 'limit', 'offset'] },
     { name: 'skips', path: '/v1/skips', base: { word: 'בראשית', book: 'genesis' }, params: ['word', 'book', 'max_skip'] },
     { name: 'verse', path: '/v1/verse', base: { ref: 'Genesis 1:1' }, params: ['ref'] },
     { name: 'baal-haturim', path: '/v1/baal-haturim', base: { ref: 'Genesis 1:1' }, params: ['ref', 'q'] },
@@ -810,6 +934,34 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   }
 
   await shapeCheck('contract: /v1/lookup shape', `/v1/lookup?q=${enc('בראשית')}`, 'lookup');
+  const near = await shapeCheck('contract: /v1/lookup within shape', '/v1/lookup?q=345&within=2', 'lookup');
+  if (near) {
+    const distances = near.matches.map((m) => Math.abs(m.value - 345));
+    const honest = near.matches.every((m, i) => m.difference === m.value - 345 && distances[i] <= 2 && (i === 0 || distances[i - 1] <= distances[i]));
+    if (honest) ok('contract: near matches are exact first and state their difference');
+    else fail('contract: near matches are exact first and state their difference', 'GET /v1/lookup?q=345&within=2', 'difference = value - 345, closest first', trunc(JSON.stringify(near.matches)));
+  }
+  const week = await shapeCheck('contract: /v1/lookup in a week shape', '/v1/lookup?q=345&parsha=this%20week', 'lookup');
+  if (week) {
+    const said = week.notes.some((n) => /^This week\b.*Shabbos \d{4}-\d\d-\d\d/.test(n));
+    if (isStr(week.filters.parsha) && week.filters.parsha !== 'this week' && said) ok("contract: this week's parsha is named in the answer");
+    else fail("contract: this week's parsha is named in the answer", 'GET /v1/lookup?q=345&parsha=this week', 'filters.parsha is a parsha and a note gives its name and Shabbos', trunc(JSON.stringify({ filters: week.filters, notes: week.notes })));
+  }
+  const profile = await shapeCheck('contract: /v1/lookup number shape', '/v1/lookup?q=338&limit=1', 'lookup');
+  if (profile) {
+    const { factors, year } = profile.number;
+    if (JSON.stringify(factors) === '[[2,169],[13,26]]' && year?.hebrew === 5338 && year.civil === '1577-1578') ok('contract: a number comes with its year and factors');
+    else fail('contract: a number comes with its year and factors', 'GET /v1/lookup?q=338&limit=1', 'year 5338 (1577-1578), factors 2 × 169 and 13 × 26', trunc(JSON.stringify(profile.number)));
+  }
+  const [firstTwo, second] = await Promise.all([
+    shapeCheck('contract: /v1/lookup first page shape', '/v1/lookup?q=345&limit=2', 'lookup'),
+    shapeCheck('contract: /v1/lookup second page shape', '/v1/lookup?q=345&limit=1&offset=1', 'lookup'),
+  ]);
+  if (firstTwo && second) {
+    const same = second.matches.length === 1 && second.matches[0].text === firstTwo.matches[1]?.text;
+    if (same && second.total === firstTwo.total && second.total >= 2) ok('contract: offset gives the next page of a lookup');
+    else fail('contract: offset gives the next page of a lookup', 'GET /v1/lookup?q=345&limit=1&offset=1', 'the second match of limit=2, with the same total', trunc(JSON.stringify({ total: second.total, matches: second.matches.map((m) => m.text) })));
+  }
   const breakdown = await shapeCheck('contract: /v1/breakdown shape', `/v1/breakdown?q=${enc('משה')}`, 'breakdown');
   if (breakdown) {
     const errs = [];
@@ -825,6 +977,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   const namePasuk = await shapeCheck('contract: /v1/name-pasuk shape', `/v1/name-pasuk?name=${enc('משה')}`, 'namePasuk');
   await shapeCheck('contract: /v1/simcha shape', `/v1/simcha?names=${enc('משה')}&date=2026-12-24`, 'simcha');
   await shapeCheck('contract: /v1/acrostic shape', `/v1/acrostic?letters=${enc('אלול')}&end=first`, 'acrostic');
+  await shapeCheck('contract: /v1/phrase shape', `/v1/phrase?q=${enc('בראשית')}`, 'phrase');
   await shapeCheck('contract: /v1/skips shape', `/v1/skips?word=${enc('בראשית')}&book=genesis`, 'skips');
   const verse = await shapeCheck('contract: /v1/verse shape', `/v1/verse?ref=${enc('Genesis 1:1')}`, 'verse');
   await shapeCheck('contract: /v1/baal-haturim shape', `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`, 'baalHaturim');
@@ -888,6 +1041,28 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   }
   aggregate('contract: connect sum and match values agree with our own', connectFails, 'sum = Σ name values, every sumMatch recomputes to sum');
 
+  const combineFails = [];
+  {
+    const path = `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`;
+    const res = await get(path);
+    if (res.status !== 200 || !res.json) {
+      combineFails.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const results = Array.isArray(res.json.results) ? res.json.results : [];
+      if (results.length === 0) combineFails.push({ sent: `GET ${path}`, came: 'no results' });
+      for (const n of res.json.names ?? []) {
+        if (n.value !== gematria(n.text)) combineFails.push({ sent: `GET ${path} name ${n.text}`, came: `value ${n.value}, recomputed ${gematria(n.text)}` });
+      }
+      for (const r of results) {
+        const own = /^[\d+\-*/() ]+$/.test(r.arithmetic ?? '') ? Function(`return (${r.arithmetic});`)() : NaN;
+        if (own !== r.value) combineFails.push({ sent: `GET ${path} "${r.arithmetic}"`, came: `value ${r.value}, own sum ${own}` });
+        if (gematria(r.text) !== r.value) combineFails.push({ sent: `GET ${path} match "${r.text}"`, came: `value ${r.value}, recomputed ${gematria(r.text)}` });
+      }
+    }
+  }
+  aggregate('contract: combine arithmetic and matching text agree with our own', combineFails, 'every result has arithmetic === value === gematria(text)');
+  await shapeCheck('contract: /v1/combine shape', `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`, 'combine');
+
   if (namePasuk) {
     const errs = [];
     const name = 'משה';
@@ -927,6 +1102,24 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     }
   }
   aggregate('contract: every acrostic phrase really spells the letters', acrosticFails, 'first/last letters of phrase words spell the requested letters');
+
+  {
+    const phrase = 'בראשית';
+    const path = `/v1/phrase?q=${enc(phrase)}&limit=5`;
+    const res = await get(path);
+    const errs = [];
+    if (res.status !== 200 || !isObj(res.json)) errs.push(`status ${res.status} ${trunc(res.text)}`);
+    else {
+      const verses = res.json.verses ?? [];
+      if (verses.length === 0 || verses.length > 5) errs.push(`${verses.length} verses for limit 5`);
+      if (res.json.total < verses.length || res.json.occurrences < res.json.total) errs.push(`total ${res.json.total}, occurrences ${res.json.occurrences}`);
+      verses.forEach((v, i) => {
+        if (v.reading !== 'kri' && !` ${stripNikud(v.text)} `.includes(` ${phrase} `)) errs.push(`verse ${i} does not hold the word`);
+      });
+    }
+    if (errs.length) fail('contract: every phrase result holds the words asked for', `GET ${path}`, 'whole-word matches within the limit', errs.join('; '));
+    else ok('contract: every phrase result holds the words asked for');
+  }
 
   if (verse) {
     const errs = [];
@@ -1029,6 +1222,40 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   {
     const failures = [];
+    for (const [ref, count] of [['Genesis 1:1-3', 3], ['Psalms 23', 6]]) {
+      const path = `/v1/verse?ref=${enc(ref)}`;
+      const res = await get(path);
+      const sent = `GET ${path}`;
+      const body = res.json;
+      if (res.status !== 200 || !isObj(body) || !Array.isArray(body.verses)) {
+        failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (body.verses.length !== count || body.verseCount !== count) failures.push({ sent, came: `verseCount ${body.verseCount}, ${body.verses.length} verses, expected ${count}` });
+      const total = body.verses.reduce((sum, v) => sum + gematria(v.text ?? ''), 0);
+      if (body.value !== total) failures.push({ sent, came: `value ${body.value}, the verses add up to ${total}` });
+      body.verses.forEach((v, i) => {
+        if (v.value !== gematria(v.text ?? '')) failures.push({ sent, came: `verses[${i}] value ${v.value}` });
+        if (!isStr(v.english) || !v.english.trim()) failures.push({ sent, came: `verses[${i}] has no English` });
+      });
+    }
+    aggregate('passage: a range and a whole chapter give every pasuk, its value and the right total', failures, 'each pasuk with value and English, and value equal to their sum');
+  }
+
+  {
+    const failures = [];
+    for (const [ref, status] of [['Psalms 119', 400], ['Genesis 1:30-40', 404]]) {
+      const path = `/v1/verse?ref=${enc(ref)}`;
+      const res = await get(path);
+      if (res.status !== status || !isStr(res.json?.error?.message) || !isStr(res.json?.error?.hint)) {
+        failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      }
+    }
+    aggregate('passage: too long or past the chapter end is refused with a hint', failures, 'an error with a message and a hint');
+  }
+
+  {
+    const failures = [];
     const path = '/v1/lookup?q=2701';
     const res = await get(path);
     if (res.status !== 200 || !isObj(res.json)) {
@@ -1090,6 +1317,18 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       );
     }
     aggregate('english: connect matches carry the English of the pasuk they stand in', failures, 'every match carries its pasuk English');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      (res.json.results ?? []).forEach((m, i) => checkMatchEnglish(m, `results[${i}]`, `GET ${path}`, failures));
+    }
+    aggregate('english: combine results carry the English of their pasuk', failures, 'every result carries its pasuk English');
   }
 
   const crossCheckVerse = async (ref, english, failures, sent) => {
@@ -1228,6 +1467,145 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     aggregate('english: a birthday kapitel Tehillim carries the English of its first verse', failures, 'firstVerseEnglish is present and agrees with /v1/verse?ref=Psalms 13:1');
   }
 
+  // ---------- English spelling ----------
+  {
+    const failures = [];
+    const cases = [
+      { path: `/v1/lookup?q=${enc('Moshe')}`, typed: 'Moshe', used: 'משה', value: 345 },
+      { path: `/v1/lookup?q=${enc('Sarah')}`, typed: 'Sarah', used: 'שרה', value: 505 },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      const body = res.json;
+      if (body.value !== c.value) failures.push({ sent: `GET ${c.path}`, came: `value ${body.value}, expected ${c.value}` });
+      if (body.text !== c.used) failures.push({ sent: `GET ${c.path}`, came: `text ${trunc(body.text)}, expected ${c.used}` });
+      const a = Array.isArray(body.assumed) ? body.assumed[0] : undefined;
+      if (!isObj(a)) { failures.push({ sent: `GET ${c.path}`, came: 'assumed is missing' }); continue; }
+      if (a.typed !== c.typed) failures.push({ sent: `GET ${c.path}`, came: `assumed.typed ${trunc(a.typed)}, expected ${c.typed}` });
+      if (a.used !== c.used) failures.push({ sent: `GET ${c.path}`, came: `assumed.used ${trunc(a.used)}, expected ${c.used}` });
+      if (a.value !== c.value) failures.push({ sent: `GET ${c.path}`, came: `assumed.value ${a.value}, expected ${c.value}` });
+      if (a.from !== 'name_list') failures.push({ sent: `GET ${c.path}`, came: `assumed.from ${a.from}, expected name_list` });
+      if (!Array.isArray(a.others)) failures.push({ sent: `GET ${c.path}`, came: 'assumed.others is not an array' });
+      const note = `Read "${c.typed}" as ${c.used} (${c.value}).`;
+      if (!Array.isArray(body.notes) || !body.notes.some((n) => isStr(n) && n.includes(note))) {
+        failures.push({ sent: `GET ${c.path}`, came: `notes missing ${note}` });
+      }
+    }
+    aggregate('english names: lookup reads Moshe as משה (345) and Sarah as שרה (505) with assumed and a note', failures, 'value, text, assumed {typed, used, value, from: name_list, others} and the Read note');
+  }
+
+  {
+    const failures = [];
+    const cases = [
+      { path: `/v1/breakdown?q=${enc('Moshe')}`, ok: (j) => j.text === 'משה' && j.standard?.total === 345 },
+      { path: `/v1/name-pasuk?name=${enc('Sarah')}`, ok: (j) => j.name === 'שרה' && j.assumed?.[0]?.value === 505 },
+      { path: `/v1/connect?names=${enc('Moshe, Sarah')}`, ok: (j) => j.assumed?.length === 2 && j.names?.[0]?.text === 'משה' && j.names?.[1]?.text === 'שרה' && j.sum === 345 + 505 },
+      { path: `/v1/combine?names=${enc('Moshe, Sarah')}&parsha=bereshit`, ok: (j) => j.assumed?.length === 2 && j.names?.[0]?.text === 'משה' && j.names?.[1]?.text === 'שרה' },
+      { path: `/v1/simcha?names=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.used === 'משה' },
+      { path: `/v1/acrostic?letters=${enc('Elul')}&end=first`, ok: (j) => j.assumed?.[0]?.typed === 'Elul' },
+      { path: `/v1/phrase?q=${enc('Moshe')}&limit=1`, ok: (j) => j.phrase === 'משה' && j.assumed?.[0]?.value === 345 },
+      { path: `/v1/daf?q=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.value === 345 && j.query?.value === 345 },
+      { path: `/v1/today?q=${enc('Sarah')}&date=2026-12-24&tz=UTC`, ok: (j) => j.assumed?.[0]?.value === 505 && j.personal?.value === 505 },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (!c.ok(res.json)) failures.push({ sent: `GET ${c.path}`, came: `unexpected body ${trunc(res.json)}` });
+      const errs = [];
+      vAssumed(res.json, 'body', errs);
+      if (errs.length) failures.push({ sent: `GET ${c.path}`, came: errs.slice(0, 3).join('; ') });
+    }
+    aggregate('english names: every endpoint that takes a name or word reads English and returns assumed', failures, 'each endpoint answers the Hebrew spelling and carries a valid assumed item');
+  }
+
+  {
+    const failures = [];
+    const cases = [
+      { name: 'lookup', path: `/v1/lookup?q=${enc('משה')}` },
+      { name: 'breakdown', path: `/v1/breakdown?q=${enc('משה')}` },
+      { name: 'name-pasuk', path: `/v1/name-pasuk?name=${enc('שרה')}` },
+      { name: 'connect', path: `/v1/connect?names=${enc('אברהם,שרה')}` },
+      { name: 'combine', path: `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit` },
+      { name: 'simcha', path: `/v1/simcha?names=${enc('משה')}&date=2026-12-24` },
+      { name: 'acrostic', path: `/v1/acrostic?letters=${enc('אלול')}&end=first` },
+      { name: 'phrase', path: `/v1/phrase?q=${enc('משה')}&limit=1` },
+      { name: 'daf', path: `/v1/daf?q=${enc('משה')}&date=2026-12-24` },
+      { name: 'today', path: `/v1/today?q=${enc('משה')}&date=2026-12-24&tz=UTC` },
+    ];
+    for (const c of cases) {
+      const res = await get(c.path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${c.path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (res.json.assumed !== undefined) failures.push({ sent: `GET ${c.path}`, came: `Hebrew input got assumed ${trunc(res.json.assumed)}` });
+      if (Array.isArray(res.json.notes) && res.json.notes.some((n) => isStr(n) && n.startsWith('Read "'))) {
+        failures.push({ sent: `GET ${c.path}`, came: 'Hebrew input got a Read note' });
+      }
+    }
+    aggregate('english names: Hebrew input carries no assumed and no Read note', failures, 'assumed is absent for every Hebrew input');
+  }
+
+  {
+    const failures = [];
+    const bad = [
+      `/v1/lookup?q=${enc('Moshe1')}`,
+      `/v1/lookup?q=${enc('משהa')}`,
+      `/v1/lookup?q=${enc('!!!')}`,
+      `/v1/breakdown?q=${enc('abc123')}`,
+      `/v1/name-pasuk?name=${enc('abc123')}`,
+      `/v1/connect?names=${enc('Moshe, abc123')}`,
+      `/v1/combine?names=${enc('Moshe, abc123')}&parsha=bereshit`,
+      `/v1/simcha?names=${enc('abc123')}&date=2026-12-24`,
+      `/v1/solve?equation=${enc('Moshe + ? = תורה')}`,
+      `/v1/skips?word=${enc('Moshe')}&book=genesis`,
+    ];
+    for (const path of bad) {
+      const res = await get(path);
+      const reason = checkHostile(res);
+      if (reason) failures.push({ sent: `GET ${path}`, came: reason });
+      else if (res.status !== 400) failures.push({ sent: `GET ${path}`, came: `status ${res.status}, expected 400` });
+    }
+    aggregate('english names: mixed letters, digits with letters, empty text, solve and skips stay errors', failures, '400 with the documented error shape');
+  }
+
+  {
+    const failures = [];
+    const paths = [
+      '/v1/lookup?q=2701',
+      `/v1/solve?equation=${enc('? = 2701')}`,
+      `/v1/connect?names=${enc('משה,תורה')}`,
+      `/v1/combine?names=${enc('אברהם,שרה')}&parsha=bereshit`,
+      `/v1/name-pasuk?name=${enc('משה')}`,
+      `/v1/simcha?names=${enc('משה')}&date=2026-12-24&occasion=birthday&age=12`,
+      `/v1/acrostic?letters=${enc('אלול')}`,
+      `/v1/phrase?q=${enc('בראשית')}`,
+      `/v1/verse?ref=${enc('Genesis 1:1')}`,
+      `/v1/verse?ref=${enc('Genesis 1:1-3')}`,
+      `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
+      '/v1/daf?date=2026-12-24',
+      '/v1/today?q=2701',
+    ];
+    for (const base of paths) {
+      const path = `${base}&english=false`;
+      const res = await get(path);
+      if (res.status !== 200 || !isObj(res.json)) failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+      else if (/"(english|firstVerseEnglish)":/.test(res.text)) failures.push({ sent: `GET ${path}`, came: 'an English field is still in the answer' });
+    }
+    aggregate('english: english=false leaves every English field out on every endpoint', failures, '200 with no english or firstVerseEnglish');
+    const bad = `/v1/lookup?q=2701&english=maybe`;
+    const res = await get(bad);
+    if (res.status === 400 && isStr(res.json?.error?.hint)) ok('english: a value other than true or false is a 400');
+    else fail('english: a value other than true or false is a 400', `GET ${bad}`, 'status 400 with a hint', `status ${res.status} ${trunc(res.text)}`);
+  }
+
   // ---------- MCP ----------
   const mcpHeaders = (extra = {}) => ({
     'Content-Type': 'application/json',
@@ -1260,11 +1638,11 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const { res, rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
     const tools = rpc?.result?.tools;
     if (res.status !== 200 || !Array.isArray(tools)) {
-      fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
+      fail('mcp: tools/list returns 15 described tools', 'POST /mcp tools/list', '15 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
     } else {
       toolNames = tools.map((t) => t.name);
       const errs = [];
-      if (tools.length !== 13) errs.push(`got ${tools.length} tools`);
+      if (tools.length !== 15) errs.push(`got ${tools.length} tools`);
       if (new Set(toolNames).size !== toolNames.length) errs.push('duplicate tool names');
       for (const t of tools) {
         if (!isStr(t.description) || t.description.length <= 100) errs.push(`${t.name}: description length ${t.description?.length ?? 0}`);
@@ -1276,16 +1654,18 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
           }
         }
       }
-      if (errs.length) fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
-      else ok('mcp: tools/list returns 13 described tools');
+      if (errs.length) fail('mcp: tools/list returns 15 described tools', 'POST /mcp tools/list', '15 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
+      else ok('mcp: tools/list returns 15 described tools');
 
       const englishTools = [
         'gematria_lookup',
         'solve_gematria_equation',
         'connect_names',
+        'combine_names',
         'name_pasuk',
         'simcha_vort',
         'find_acrostic',
+        'find_phrase',
         'explore_verse',
         'match_daf_yomi',
         'gematria_today',
@@ -1310,9 +1690,11 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     check_gematria_claim: { claim: 'משיח = נחש' },
     solve_gematria_equation: { equation: 'משה + ? = תורה' },
     connect_names: { names: 'אברהם,שרה' },
+    combine_names: { names: 'אברהם,שרה', parsha: 'bereshit' },
     name_pasuk: { name: 'משה' },
     simcha_vort: { names: 'משה', date: '2026-12-24' },
     find_acrostic: { letters: 'אלול', end: 'first' },
+    find_phrase: { q: 'בראשית' },
     find_letter_skips: { word: 'בראשית', book: 'genesis' },
     explore_verse: { ref: 'Genesis 1:1' },
     match_daf_yomi: { date: '2026-12-24' },
@@ -1320,14 +1702,16 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     search_baal_haturim: { ref: 'Genesis 1:1' },
   };
   const badArgs = {
-    gematria_lookup: { q: 'hello' },
-    gematria_breakdown: { q: 'hello' },
+    gematria_lookup: { q: 'abc123' },
+    gematria_breakdown: { q: 'abc123' },
     check_gematria_claim: { claim: 'hello world' },
     solve_gematria_equation: { equation: 'hello' },
-    connect_names: { names: 'hello' },
-    name_pasuk: { name: 'hello' },
-    simcha_vort: { names: 'hello' },
-    find_acrostic: { letters: 'abc' },
+    connect_names: { names: 'abc123' },
+    combine_names: { names: 'abc123', parsha: 'bereshit' },
+    name_pasuk: { name: 'abc123' },
+    simcha_vort: { names: 'abc123' },
+    find_acrostic: { letters: 'abc123' },
+    find_phrase: { q: 'abc123' },
     find_letter_skips: { word: 'abc', book: 'nope' },
     explore_verse: { ref: 'Genesis 99:99' },
     match_daf_yomi: { date: '2026-02-30' },
@@ -1383,6 +1767,14 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     }
     aggregate('mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew', failures, 'tool text contains the exact Genesis 1:1 English');
   }
+  {
+    const args = { ref: 'Genesis 1:1', english: false };
+    const { res, rpc } = await toolCall('explore_verse', args);
+    const text = resultText(rpc);
+    const name = 'mcp: english=false leaves the English out of the rendered text';
+    if (res.status === 200 && rpc?.result?.isError !== true && text && !text.includes(ENGLISH_BY_REF['Genesis 1:1'])) ok(name);
+    else fail(name, `POST /mcp tools/call explore_verse ${JSON.stringify(args)}`, 'a good answer with no English', `status ${res.status} ${trunc(text || res.text)}`);
+  }
   for (const name of Object.keys(badArgs)) {
     const { res, rpc } = await toolCall(name, badArgs[name]);
     if (actionableError(res, rpc)) {
@@ -1420,6 +1812,88 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const res = await request(mcpBase, '/mcp', { method: 'GET', headers: { Accept: 'text/event-stream', Authorization: `Bearer ${key}` } });
     if (res.status === 405) ok('mcp: GET /mcp with a key is 405');
     else fail('mcp: GET /mcp with a key is 405', 'GET /mcp', '405', `status ${res.status} ${trunc(res.text)}`);
+  }
+
+  // ---------- English spelling in MCP text ----------
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('gematria_lookup', { q: 'Moshe' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call gematria_lookup {"q":"Moshe"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) {
+      failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    } else if (text.split('\n')[0] !== 'Read "Moshe" as משה (345).') {
+      failures.push({ sent, came: `first line ${trunc(text.split('\n')[0])}` });
+    }
+    const assumed = rpc?.result?.structuredContent?.assumed;
+    if (!Array.isArray(assumed) || assumed[0]?.used !== 'משה' || assumed[0]?.value !== 345) {
+      failures.push({ sent, came: `structuredContent.assumed ${trunc(assumed)}` });
+    }
+    aggregate('mcp: gematria_lookup reads Moshe as משה (345) with the assumed line first and assumed in structuredContent', failures, 'first line Read "Moshe" as משה (345). and assumed used משה value 345');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('name_pasuk', { name: 'Sarah' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call name_pasuk {"name":"Sarah"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    else if (text.split('\n')[0] !== 'Read "Sarah" as שרה (505).') failures.push({ sent, came: `first line ${trunc(text.split('\n')[0])}` });
+    aggregate('mcp: name_pasuk reads Sarah as שרה (505) with the assumed line first', failures, 'first line Read "Sarah" as שרה (505).');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('connect_names', { names: 'Moshe, Sarah' });
+    const lines = resultText(rpc).split('\n').filter((line) => line.startsWith('Read "'));
+    const sent = 'POST /mcp tools/call connect_names {"names":"Moshe, Sarah"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    else if (lines[0] !== 'Read "Moshe" as משה (345).' || lines[1] !== 'Read "Sarah" as שרה (505).') {
+      failures.push({ sent, came: `Read lines ${trunc(lines.slice(0, 2).join(' | '))}` });
+    }
+    aggregate('mcp: connect_names puts each assumed name first, Moshe then Sarah', failures, 'Read "Moshe" as משה (345). then Read "Sarah" as שרה (505).');
+  }
+  {
+    const failures = [];
+    const { res, rpc } = await toolCall('gematria_lookup', { q: 'משה' });
+    const text = resultText(rpc);
+    const sent = 'POST /mcp tools/call gematria_lookup {"q":"משה"}';
+    if (res.status !== 200 || rpc?.result?.isError === true) {
+      failures.push({ sent, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      if (text.includes('Read "')) failures.push({ sent, came: `text ${trunc(text)}` });
+      const assumed = rpc?.result?.structuredContent?.assumed;
+      if (assumed !== undefined) failures.push({ sent, came: `assumed ${trunc(assumed)}` });
+    }
+    aggregate('mcp: Hebrew input has no assumed line and no assumed in structuredContent', failures, 'no Read line and no assumed field');
+  }
+  {
+    const { rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
+    const tools = rpc?.result?.tools ?? [];
+    const acceptsEnglish = [
+      'gematria_lookup',
+      'gematria_breakdown',
+      'check_gematria_claim',
+      'connect_names',
+      'combine_names',
+      'name_pasuk',
+      'simcha_vort',
+      'find_acrostic',
+      'find_phrase',
+      'match_daf_yomi',
+      'gematria_today',
+    ];
+    const errs = [];
+    for (const t of acceptsEnglish) {
+      const tool = tools.find((x) => x.name === t);
+      const d = tool?.description ?? '';
+      if (!/English spelling is accepted/.test(d) || !/which spelling was assumed/.test(d)) {
+        errs.push(`${t}: description does not say English is accepted and the assumed spelling told`);
+      }
+    }
+    for (const t of ['solve_gematria_equation', 'find_letter_skips', 'search_baal_haturim']) {
+      const tool = tools.find((x) => x.name === t);
+      if (/English spelling is accepted/.test(tool?.description ?? '')) errs.push(`${t}: should stay Hebrew only`);
+    }
+    aggregate('mcp: tools that take a name say English spelling is accepted and the assumed spelling must be told', errs, 'each English-accepting tool description carries the sentence; solve and skips do not');
   }
 
   // ---------- Time ----------
@@ -1492,16 +1966,18 @@ async function main() {
   }
   const results = await runChecks(args);
   let failed = 0;
+  const lines = [];
   for (const r of results) {
-    if (r.ok && r.warn) console.log(`WARN ${r.name}: ${r.warn}`);
-    else if (r.ok) console.log(`PASS ${r.name}`);
+    if (r.ok && r.warn) lines.push(`WARN ${r.name}: ${r.warn}`);
+    else if (r.ok) lines.push(`PASS ${r.name}`);
     else {
       failed++;
-      console.log(`FAIL ${r.name} | sent: ${r.sent} | expected: ${r.expected} | came: ${r.came}`);
+      lines.push(`FAIL ${r.name} | sent: ${r.sent} | expected: ${r.expected} | came: ${r.came}`);
     }
   }
-  console.log(`${results.length - failed} passed, ${failed} failed`);
-  process.exit(failed ? 1 : 0);
+  lines.push(`${results.length - failed} passed, ${failed} failed`);
+  // Exiting before a pipe has taken everything would drop the last lines.
+  process.stdout.write(`${lines.join('\n')}\n`, () => process.exit(failed ? 1 : 0));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

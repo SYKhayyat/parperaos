@@ -1,8 +1,6 @@
 import {
   InputError,
   dafFor,
-  parseQuery,
-  parshaFor,
   toHebrew,
   valueOf,
   type IndexStore,
@@ -14,10 +12,12 @@ import {
   dafPageSeqs,
   dafTextSource,
   pageValueMatches,
-  parshaSeqsForSlugs,
+  parshaPageSeqs,
   pickOnPage,
 } from './page';
 import { namePasukVerses } from './namePasuk';
+import { parshaOfWeek, parshaVerses, readPlace } from './place';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 import {
   EnglishBatch,
   applyEnglishAll,
@@ -26,7 +26,6 @@ import {
   civilDateAt,
   entryMatch,
   refKey,
-  resolveParsha,
   type Ctx,
   type EnglishRef,
 } from './shared';
@@ -39,6 +38,7 @@ export interface SimchaInput {
   age?: number;
   il?: boolean;
   tz?: string;
+  english?: boolean;
 }
 
 const OCCASIONS = ['bar-mitzvah', 'bas-mitzvah', 'wedding', 'bris', 'birthday', 'kiddush', 'other'];
@@ -77,10 +77,11 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     throw new InputError('bad_parameter', 'age must be a whole number from 0 to 150.', 'Send age as a whole number, for example age=13.');
   }
 
-  const names = list.map((q) => {
-    const parsed = parseQuery(q);
+  const readings = list.map(readQuery);
+  const read = assumedList(readings.map((r) => r.assumed));
+  const names = readings.map(({ parsed }, i) => {
     if (parsed.kind !== 'text') {
-      throw new InputError('not_hebrew', `The name ${q} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
+      throw new InputError('not_hebrew', `The name ${list[i]} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
     }
     return { text: parsed.text, value: valueOf(parsed.text, 'standard') };
   });
@@ -89,7 +90,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   const zone = checkTimezone(input.tz);
   const il = !!input.il;
   const date = input.date !== undefined ? checkDate(input.date) : null;
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
 
   let hebrewDate: string | null = null;
   let year: Simcha['year'] = null;
@@ -100,35 +101,11 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
   }
 
-  let slugs: string[] = [];
-  let parshaOut: Simcha['parsha'] = null;
-  if (input.parsha !== undefined) {
-    const p = resolveParsha(input.parsha);
-    slugs = [p.slug];
-    parshaOut = { en: p.en, he: p.he };
-  } else if (date) {
-    const reading = parshaFor(date, { il });
-    if (reading.names.length > 0) {
-      slugs = reading.names;
-      parshaOut = { en: reading.en, he: reading.he };
-    } else if (reading.next) {
-      slugs = reading.next.names;
-      parshaOut = { en: reading.next.en, he: reading.next.he };
-    }
-  } else {
-    notes.push("No date was given, so this week's parsha was used.");
-    const civil = civilDateAt(ctx.now, zone);
-    const reading = parshaFor(civil, { il });
-    if (reading.names.length > 0) {
-      slugs = reading.names;
-      parshaOut = { en: reading.en, he: reading.he };
-    } else if (reading.next) {
-      slugs = reading.next.names;
-      parshaOut = { en: reading.next.en, he: reading.next.he };
-    }
-  }
-
-  const parshaSeqs = slugs.length > 0 ? await parshaSeqsForSlugs(store, slugs) : [];
+  if (input.parsha === undefined && !date) notes.push("No date was given, so this week's parsha was used.");
+  const day = date ?? civilDateAt(ctx.now, zone);
+  const parsha = readPlace({ parsha: input.parsha, il }, ctx, day).parsha ?? parshaOfWeek(day, il);
+  if (parsha?.note) notes.push(parsha.note);
+  const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
   const tanachMatches = (await store.lookup(sum, { limit: 5 })).map(entryMatch);
 
   const pesukim: NamePasuk[] = [];
@@ -171,7 +148,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     }
   }
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   addSeqRefs(englishBatch, parshaSeqs);
   for (const match of tanachMatches) englishBatch.add(match.source);
   for (const pasuk of pesukim) for (const verse of pasuk.verses) englishBatch.add(verse.source);
@@ -191,7 +168,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   }));
 
   if (tanachMatches.length === 0) notes.push(`No phrase in Tanach has the sum ${sum}.`);
-  if (slugs.length > 0) {
+  if (parsha) {
     for (const pm of parshaMatches) {
       if (pm.matches.length === 0) notes.push(`No phrase in the parsha has the value of ${pm.for}.`);
     }
@@ -202,7 +179,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     sum,
     date,
     hebrewDate,
-    parsha: parshaOut,
+    parsha: parsha ? { en: parsha.en, he: parsha.he } : null,
     year,
     parshaMatches,
     tanachMatches,
@@ -211,5 +188,6 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     dafMatches,
     tehillim,
     notes,
+    ...assumedField(read),
   };
 }

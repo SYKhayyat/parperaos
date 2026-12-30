@@ -16,6 +16,7 @@ import {
   type LookupFilter,
   type MethodId,
   type MethodRow,
+  type PhrasePlace,
   type Token,
   type ValueStats,
   type VerseRow,
@@ -243,11 +244,12 @@ export function memoryStore(): IndexStore {
         const sections = new Map(BOOKS.map((b) => [b.slug, b.section]));
         entries = entries.filter((e) => sections.get(e.book) === f.section);
       }
-      if (f.parsha !== undefined) {
-        entries = entries.filter((e) => verseByKey.get(`${e.book}:${e.chapter}:${e.verse}`)?.parsha === f.parsha);
+      if (f.parshiyos !== undefined) {
+        const { parshiyos } = f;
+        entries = entries.filter((e) => parshiyos.includes(verseByKey.get(`${e.book}:${e.chapter}:${e.verse}`)?.parsha ?? ''));
       }
       if (f.words !== undefined) entries = entries.filter((e) => e.words === f.words);
-      return entries.slice(0, f.limit).map((e) => ({ ...e }));
+      return entries.slice(f.offset ?? 0, (f.offset ?? 0) + f.limit).map((e) => ({ ...e }));
     },
 
     async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
@@ -257,7 +259,7 @@ export function memoryStore(): IndexStore {
         const entry = textFirst.get(text)!;
         if (f.book !== undefined && entry.book !== f.book) continue;
         if (f.section !== undefined && sections.get(entry.book) !== f.section) continue;
-        if (f.parsha !== undefined && verseByKey.get(`${entry.book}:${entry.chapter}:${entry.verse}`)?.parsha !== f.parsha) continue;
+        if (f.parshiyos !== undefined && !f.parshiyos.includes(verseByKey.get(`${entry.book}:${entry.chapter}:${entry.verse}`)?.parsha ?? '')) continue;
         if (f.words !== undefined && entry.words !== f.words) continue;
         out.push({
           method,
@@ -271,9 +273,36 @@ export function memoryStore(): IndexStore {
           isUnit: entry.isUnit,
           occurrences: entry.occurrences,
         });
-        if (out.length >= f.limit) break;
       }
-      return out;
+      return out.slice(f.offset ?? 0, (f.offset ?? 0) + f.limit);
+    },
+
+    async countByValue(method, values, f) {
+      const all = { ...f, limit: Infinity };
+      const found = await Promise.all(
+        values.map((value) => (method === 'standard' ? this.lookup(value, all) : this.lookupMethod(method, value, all))),
+      );
+      return found.map((rows) => rows.length);
+    },
+
+    async nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]> {
+      const values = method === 'standard' ? [...byValue.keys()] : distinctTexts.map((t) => valueOf(t, method));
+      const sorted = [...new Set(values)].sort((a, b) => a - b);
+      const sides = [sorted.filter((v) => v < value).reverse(), sorted.filter((v) => v > value)];
+      const found: number[] = [];
+      for (const side of sides) {
+        for (const candidate of side) {
+          const rows =
+            method === 'standard'
+              ? await this.lookup(candidate, { ...f, limit: 1 })
+              : await this.lookupMethod(method, candidate, { ...f, limit: 1 });
+          if (rows.length > 0) {
+            found.push(candidate);
+            break;
+          }
+        }
+      }
+      return found;
     },
 
     async valueStats(value: number): Promise<ValueStats> {
@@ -298,8 +327,25 @@ export function memoryStore(): IndexStore {
       return found ? { ...found } : null;
     },
 
+    async phrasePlaces(value: number, text: string): Promise<PhrasePlace[]> {
+      return (byValue.get(value) ?? [])
+        .filter((e) => e.text === text)
+        .map((e) => ({ book: e.book, chapter: e.chapter, verse: e.verse, reading: e.reading }));
+    },
+
+    async versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]> {
+      return refs.flatMap((r) => {
+        const found = verseByKey.get(`${r.book}:${r.chapter}:${r.verse}`);
+        return found ? [{ ...found }] : [];
+      });
+    },
+
     async versesInParsha(slug: string): Promise<VerseRow[]> {
       return verses.filter((v) => v.parsha === slug).map((v) => ({ ...v }));
+    },
+
+    async versesInBook(book: string): Promise<VerseRow[]> {
+      return sortedVerses.filter((v) => v.book === book).map((v) => ({ ...v }));
     },
 
     async chapter(book: string, chapter: number): Promise<VerseRow[]> {
