@@ -384,3 +384,29 @@ describe('a failing store', () => {
     spy.mockRestore();
   });
 });
+
+describe('the english parameter', () => {
+  const PATHS = ['/v1/lookup?q=בראשית', '/v1/verse?ref=Genesis+1:1', '/v1/today?q=משה', '/v1/simcha?names=משה&occasion=birthday&age=12'];
+
+  it('leaves every English field out when false', async () => {
+    for (const path of PATHS) {
+      const res = await get(`${path}&english=false`);
+      expect(res.status, path).toBe(200);
+      expect(await res.text(), path).not.toMatch(/"(english|firstVerseEnglish)"/);
+    }
+  });
+
+  it('keeps English when true or absent', async () => {
+    for (const path of ['/v1/verse?ref=Genesis+1:1', '/v1/verse?ref=Genesis+1:1&english=true']) {
+      expect(await (await get(path)).text(), path).toContain('"english"');
+    }
+  });
+
+  it('is a clear input error for any other value', async () => {
+    const res = await get('/v1/lookup?q=בראשית&english=maybe');
+    expect(res.status).toBe(400);
+    const error = await errorOf(res);
+    expect(error.code).toBe('bad_parameter');
+    expect(`${error.message} ${error.hint}`).toContain('english');
+  });
+});

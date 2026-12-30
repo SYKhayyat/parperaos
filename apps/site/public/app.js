@@ -1,5 +1,6 @@
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
+export const ENGLISH_STORAGE = 'parperaos.english';
 export const REQUEST_TIMEOUT_MS = 12000;
 export function buildUrl(path, params = {}) {
     const url = new URL(path, API_BASE);
@@ -10,9 +11,12 @@ export function buildUrl(path, params = {}) {
     }
     return url.toString();
 }
-export const lookupUrl = (q) => buildUrl('/v1/lookup', { q });
+export function englishParams(show) {
+    return show ? {} : { english: 'false' };
+}
+export const lookupUrl = (q, english = true) => buildUrl('/v1/lookup', { q, ...englishParams(english) });
 export const breakdownUrl = (q) => buildUrl('/v1/breakdown', { q });
-export const todayUrl = () => buildUrl('/v1/today');
+export const todayUrl = (english = true) => buildUrl('/v1/today', englishParams(english));
 function errorBody(body) {
     if (typeof body !== 'object' || body === null)
         return null;
@@ -86,6 +90,12 @@ export function writeStoredKey(storage, key) {
         storage.setItem(KEY_STORAGE, key);
     else
         storage.removeItem(KEY_STORAGE);
+}
+export function readShowEnglish(storage) {
+    return storage.getItem(ENGLISH_STORAGE) !== 'false';
+}
+export function writeShowEnglish(storage, show) {
+    storage.setItem(ENGLISH_STORAGE, String(show));
 }
 export function formatNumber(n) {
     const negative = n < 0;
@@ -351,6 +361,14 @@ function boot() {
     const result = byId('lookup-result');
     const todayStatus = byId('today-status');
     const todayResult = byId('today-result');
+    const englishInput = byId('show-english');
+    let shownQuery = '';
+    try {
+        englishInput.checked = readShowEnglish(localStorage);
+    }
+    catch {
+        englishInput.checked = true;
+    }
     let key = '';
     try {
         key = readStoredKey(sessionStorage);
@@ -382,7 +400,7 @@ function boot() {
             return;
         }
         todayStatus.textContent = 'טוען את היום…';
-        const response = await requestJson('/v1/today', {}, key);
+        const response = await requestJson('/v1/today', englishParams(englishInput.checked), key);
         if (!response.ok) {
             renderProblem(todayStatus, response.problem, () => void loadToday());
             return;
@@ -406,7 +424,7 @@ function boot() {
         status.textContent = 'מחשב…';
         result.hidden = true;
         const [lookupResponse, breakdownResponse] = await Promise.all([
-            requestJson('/v1/lookup', { q }, key),
+            requestJson('/v1/lookup', { q, ...englishParams(englishInput.checked) }, key),
             requestJson('/v1/breakdown', { q }, key),
         ]);
         submit.disabled = false;
@@ -414,6 +432,7 @@ function boot() {
             renderProblem(status, lookupResponse.problem, () => void runLookup(q));
             return;
         }
+        shownQuery = q;
         const lookup = lookupResponse.data;
         const breakdown = breakdownResponse.ok ? breakdownResponse.data : null;
         status.textContent =
@@ -428,6 +447,17 @@ function boot() {
         event.preventDefault();
         rememberKey();
         void runLookup(qInput.value);
+    });
+    englishInput.addEventListener('change', () => {
+        try {
+            writeShowEnglish(localStorage, englishInput.checked);
+        }
+        catch {
+            // Storage can be blocked; the switch still works for this visit.
+        }
+        void loadToday();
+        if (shownQuery)
+            void runLookup(shownQuery);
     });
     keyInput.addEventListener('input', rememberKey);
     keyInput.addEventListener('change', () => {

@@ -38,9 +38,13 @@ import {
 const readOnly = { readOnlyHint: true, idempotentHint: true, openWorldHint: false };
 
 const HEBREW_ONLY = 'Hebrew letters only; write an English name in Hebrew first, e.g. Moshe → משה.';
-const ENGLISH_OK = 'English spelling is accepted (Moshe → משה) and you must tell the user which spelling was assumed.';
+const ENGLISH_OK = 'English spelling is accepted (Moshe → משה) and tell the user which spelling was assumed.';
 const DIGITS_ONLY = 'A number must be digits: Hebrew numerals are read as a word.';
 const METHOD_IDS = Object.keys(METHODS) as [MethodId, ...MethodId[]];
+const ENGLISH_FLAG = z
+  .boolean()
+  .optional()
+  .describe('False leaves out the JPS 1917 English translation, e.g. false (default true)');
 
 interface ToolResult {
   content: { type: 'text'; text: string }[];
@@ -109,6 +113,7 @@ const lookupInput = {
     .optional()
     .describe('Leave out unless the user names a method, e.g. gadol. gadol counts finals 500-900, katan drops the zeros, kolel adds one, milui spells each letter out, im_haosiyos adds the letters, atbash and albam swap letters, siduri numbers the letters 1-22, boneh sums running totals, perati squares each letter'),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
+  english: ENGLISH_FLAG,
 };
 type LookupArgs = z.infer<z.ZodObject<typeof lookupInput>>;
 
@@ -125,16 +130,19 @@ type CheckArgs = z.infer<z.ZodObject<typeof checkInput>>;
 const solveInput = {
   equation: z.string().describe(`An equation with one ?, e.g. משה + ? = תורה. ${HEBREW_ONLY}`),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
+  english: ENGLISH_FLAG,
 };
 type SolveArgs = z.infer<z.ZodObject<typeof solveInput>>;
 
 const connectInput = {
   names: z.string().describe(`Two to five names, comma or + separated, in Hebrew or English, e.g. חיים + שרה or Chaim + Sarah. ${ENGLISH_OK}`),
+  english: ENGLISH_FLAG,
 };
 type ConnectArgs = z.infer<z.ZodObject<typeof connectInput>>;
 
 const namePasukInput = {
   name: z.string().describe(`A name in Hebrew or English, e.g. שרה or Sarah. ${ENGLISH_OK}`),
+  english: ENGLISH_FLAG,
 };
 type NamePasukArgs = z.infer<z.ZodObject<typeof namePasukInput>>;
 
@@ -151,12 +159,14 @@ const simchaInput = {
     .describe('Kind of simcha, e.g. bar-mitzvah'),
   age: z.number().int().min(1).max(130).optional().describe('Age being celebrated for a birthday, e.g. 30'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha and dates, e.g. true'),
+  english: ENGLISH_FLAG,
 };
 type SimchaArgs = z.infer<z.ZodObject<typeof simchaInput>>;
 
 const acrosticInput = {
   letters: z.string().describe(`Two to twenty letters, in Hebrew or English, e.g. אלול or Elul. ${ENGLISH_OK}`),
   end: z.enum(['first', 'last']).optional().describe('Take the first letter of each word or the last, e.g. first'),
+  english: ENGLISH_FLAG,
 };
 type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
 
@@ -171,6 +181,7 @@ type SkipsArgs = z.infer<z.ZodObject<typeof skipsInput>>;
 
 const verseInput = {
   ref: z.string().describe('A pasuk reference, e.g. Genesis 1:1 or בראשית א:א'),
+  english: ENGLISH_FLAG,
 };
 type VerseArgs = z.infer<z.ZodObject<typeof verseInput>>;
 
@@ -180,6 +191,7 @@ const dafInput = {
   date: z.string().optional().describe('Civil date of the daf as YYYY-MM-DD, e.g. 2026-03-15'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha, e.g. true'),
+  english: ENGLISH_FLAG,
 };
 type DafArgs = z.infer<z.ZodObject<typeof dafInput>>;
 
@@ -188,12 +200,14 @@ const todayInput = {
   date: z.string().optional().describe('Civil date as YYYY-MM-DD, e.g. 2026-03-15 (default today)'),
   tz: z.string().optional().describe('Timezone for the date, e.g. America/New_York'),
   il: z.boolean().optional().describe('True for Eretz Yisrael parsha, e.g. true'),
+  english: ENGLISH_FLAG,
 };
 type TodayArgs = z.infer<z.ZodObject<typeof todayInput>>;
 
 const baalHaturimInput = {
   ref: z.string().optional().describe('A pasuk reference, e.g. Genesis 1:1'),
   q: z.string().optional().describe(`A Hebrew word or a number, e.g. שרה or 345. ${HEBREW_ONLY}`),
+  english: ENGLISH_FLAG,
 };
 type BaalHaturimArgs = z.infer<z.ZodObject<typeof baalHaturimInput>>;
 
@@ -204,7 +218,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the value of a word or name, or the phrases worth a number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a word or name (משה) or a number (345) in q; English spelling is accepted; tell the user which spelling was assumed; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the value of a word or name, or the phrases worth a number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917; english=false omits it) and a rarity note. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a word or name (משה) or a number (345) in q; English spelling is accepted; tell the user which spelling was assumed; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -258,7 +272,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Fill the gap in a gematria equation',
       description:
-        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
+        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917; english=false omits it). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
       inputSchema: solveInput,
       outputSchema: out.solveOutput,
       annotations: readOnly,
@@ -276,14 +290,14 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'What links two or more names',
       description:
-        'Links two to five names: each value, their sum, whether two share a value, phrases worth the sum, and for each neighbouring pair what equals the gap, with the methods in which the names meet. Every match and bridge phrase comes with the English of the whole pasuk it stands in (JPS 1917). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 names in names, separated by commas or +; English spelling is accepted; tell the user which spelling was assumed. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort.',
+        'Links two to five names: each value, their sum, whether two share a value, phrases worth the sum, and for neighbouring pairs what equals the gap, with the methods in which the names meet. Every match and bridge comes with the English of its whole pasuk (JPS 1917; english=false omits it). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 names in names, separated by commas or +; English spelling is accepted; tell the user which spelling was assumed. For one name\'s own value and matches use gematria_lookup; for pesukim that begin and end with a name\'s letters use name_pasuk; for a whole simcha built from the names use simcha_vort.',
       inputSchema: connectInput,
       outputSchema: out.connectOutput,
       annotations: readOnly,
     },
     async (args) =>
       run(
-        () => api.get('/v1/connect', { names: args.names }) as Promise<Connect>,
+        () => api.get('/v1/connect', { names: args.names, english: args.english }) as Promise<Connect>,
         renderConnect,
       ),
   );
@@ -294,14 +308,14 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Pesukim that begin and end with a name',
       description:
-        'Finds the pesukim whose first word begins with the first letter of a name and whose last word ends with its last letter — the verses said at the end of Shemoneh Esrei. It returns the name, its first and last letters, the count, and each pasuk in Hebrew with its English translation (JPS 1917), its source and whether it contains the name. Use it for "Which pasuk goes with the name שרה?" Put the name in name; English spelling is accepted (Sarah) and you must tell the user which spelling was assumed. For a whole simcha that includes this and more use simcha_vort; to spell a phrase from the initials of words in pesukim use find_acrostic; for a name\'s gematria use gematria_lookup.',
+        'Finds the pesukim whose first word begins with the first letter of a name and whose last word ends with its last letter — the verses said at the end of Shemoneh Esrei. It returns the name, its first and last letters, the count, and each pasuk in Hebrew with its English translation (JPS 1917; english=false omits it), its source and whether it contains the name. Use it for "Which pasuk goes with the name שרה?" Put the name in name; English spelling is accepted (Sarah) and tell the user which spelling was assumed. For a whole simcha that includes this and more use simcha_vort; to spell a phrase from the initials of words in pesukim use find_acrostic; for a name\'s gematria use gematria_lookup.',
       inputSchema: namePasukInput,
       outputSchema: out.namePasukOutput,
       annotations: readOnly,
     },
     async (args) =>
       run(
-        () => api.get('/v1/name-pasuk', { name: args.name }) as Promise<NamePasuk>,
+        () => api.get('/v1/name-pasuk', { name: args.name, english: args.english }) as Promise<NamePasuk>,
         renderNamePasuk,
       ),
   );
@@ -312,7 +326,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A vort for a simcha',
       description:
-        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and its matching phrases, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf, and for a birthday the kapitel Tehillim. Pesukim and matches carry the pasuk\'s English (JPS 1917), and so does the kapitel\'s first verse. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 names in names; English spelling is accepted; tell the user which spelling was assumed; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
+        'Builds a vort for a simcha from the names: their values and sum, that week\'s parsha and its matching phrases, Tanach matches, name pesukim, the year\'s gematria, that day\'s daf, and for a birthday the kapitel Tehillim. Pesukim and matches carry the pasuk\'s English (JPS 1917; english=false omits it), as does the kapitel\'s first verse. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 names in names; English spelling is accepted; tell the user which spelling was assumed; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today\'s daf and parsha use gematria_today.',
       inputSchema: simchaInput,
       outputSchema: out.simchaOutput,
       annotations: readOnly,
@@ -330,7 +344,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Acrostic: initials or final letters spell a phrase',
       description:
-        'Finds pesukim whose first letters or last letters spell a phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 letters in letters (Hebrew, or English like Elul), and end as first or last; English spelling is accepted; tell the user which spelling was assumed. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
+        'Finds pesukim whose first letters or last letters spell a phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917; english=false omits it). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 letters in letters (Hebrew, or English like Elul), and end as first or last; English spelling is accepted; tell the user which spelling was assumed. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
       inputSchema: acrosticInput,
       outputSchema: out.acrosticOutput,
       annotations: readOnly,
@@ -366,14 +380,14 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Explore one pasuk',
       description:
-        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, the English translation of the pasuk (JPS 1917), other pesukim and phrases with the same value (each with the English of its own pasuk), how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
+        'Explores one pasuk: its gematria value, letter and word counts, its value word by word, the English translation of the pasuk (JPS 1917; english=false omits all English), other pesukim and phrases with the same value (each with the English of its own pasuk), how rare that value is, its parsha and any Kitzur Baal HaTurim comment on it. Use it for "What is the gematria of Genesis 1:1?" or "What has the same value as the first pasuk of the Torah?". Put a reference in ref like "Genesis 1:1", "Bereishis 1:1" or "בראשית א:א". For Kitzur Baal HaTurim by word or number instead of a whole pasuk use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
       inputSchema: verseInput,
       outputSchema: out.exploreVerseOutput,
       annotations: readOnly,
     },
     async (args) =>
       run(
-        () => api.get('/v1/verse', { ref: args.ref }) as Promise<ExploreVerse>,
+        () => api.get('/v1/verse', { ref: args.ref, english: args.english }) as Promise<ExploreVerse>,
         renderExploreVerse,
       ),
   );
@@ -384,7 +398,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'A name, word or number on the daf',
       description:
-        'Finds a name, word or number on today\'s daf or any daf or date: the tractate, daf, date and phrases with that value. The daf has no English; a bridge\'s parsha side carries its pasuk\'s English (JPS 1917). With no q it returns only the bridges: phrases shared with this week\'s parsha, rarest first. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the word or number in q; English spelling is accepted; tell the user which spelling was assumed; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with tz and il. For the whole day — Hebrew date, parsha and year\'s gematria — use gematria_today; for a simcha use simcha_vort.',
+        'Finds a name, word or number on today\'s daf or any daf or date: the tractate, daf, date and phrases with that value. The daf has no English; a bridge\'s parsha side carries its pasuk\'s English (JPS 1917; english=false omits it). With no q it returns only bridges: phrases shared with this week\'s parsha, rarest first. Use it for "Anything on today\'s daf for my name?" or "What is on the daf for 2026-03-15?". Put the word or number in q; English spelling is accepted; tell the user which spelling was assumed; give ref (e.g. "Temurah 4" or "Berachos 2a") or date, with tz and il. For the whole day — Hebrew date, parsha and year\'s gematria — use gematria_today; for a simcha use simcha_vort.',
       inputSchema: dafInput,
       outputSchema: out.dafOutput,
       annotations: readOnly,
@@ -402,7 +416,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Today in gematria',
       description:
-        'The day in gematria: the Hebrew date, this week\'s parsha, today\'s daf, the year\'s gematria with matches, and one find shared by daf and parsha. A name makes it personal: its value in the parsha, on the daf and in Tanach. Pesukim and their matches carry the English of the pasuk (JPS 1917); the daf has none. Use it for "What is today in gematria?" or "Anything for my name today?". Put an optional name or word in q; English spelling is accepted; tell the user which spelling was assumed; optional date, tz and il. For one specific daf alone use match_daf_yomi; for a simcha with names and a date use simcha_vort; for a plain lookup of a word or number use gematria_lookup.',
+        'The day in gematria: the Hebrew date, this week\'s parsha, today\'s daf, the year\'s gematria with matches, and one find shared by daf and parsha. A name makes it personal: its value in the parsha, on the daf and in Tanach. Pesukim and their matches carry the English of the pasuk (JPS 1917; english=false omits it); the daf has none. Use it for "What is today in gematria?" or "Anything for my name today?". Put a name or word in q; English spelling is accepted; tell the user which spelling was assumed; optional date, tz and il. For one specific daf alone use match_daf_yomi; for a simcha with names and a date use simcha_vort; for a plain lookup of a word or number use gematria_lookup.',
       inputSchema: todayInput,
       outputSchema: out.todayOutput,
       annotations: readOnly,
@@ -420,7 +434,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'What the Kitzur Baal HaTurim said',
       description:
-        'Searches what the Kitzur Baal HaTurim wrote, by pasuk, by Hebrew word or by number. It returns each comment with its own source, the English of that pasuk (JPS 1917) and whether it mentions gematria, plus notes. Use it for "What does the Kitzur Baal HaTurim say on Genesis 1:1?" or "Any Kitzur Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk — its value, word-by-word values, matches and rarity — use explore_verse; for the value of a word or number use gematria_lookup.',
+        'Searches what the Kitzur Baal HaTurim wrote, by pasuk, by Hebrew word or by number. It returns each comment with its own source, the English of that pasuk (JPS 1917; english=false omits it) and whether it mentions gematria, plus notes. Use it for "What does the Kitzur Baal HaTurim say on Genesis 1:1?" or "Any Kitzur Baal HaTurim on the word שרה?". Give ref (e.g. "Genesis 1:1") or q as a Hebrew word or a number; give at least one. To explore a whole pasuk — its value, word-by-word values, matches and rarity — use explore_verse; for the value of a word or number use gematria_lookup.',
       inputSchema: baalHaturimInput,
       outputSchema: out.baalHaturimOutput,
       annotations: readOnly,

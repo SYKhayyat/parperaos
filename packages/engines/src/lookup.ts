@@ -23,6 +23,7 @@ export interface LookupInput {
   words?: number;
   method?: string;
   limit?: number;
+  english?: boolean;
 }
 
 const SECTIONS = ['torah', 'neviim', 'ksuvim'];
@@ -90,7 +91,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     appearsInTanach = found ? entryMatch(found) : null;
   }
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   for (const match of matches) englishBatch.add(match.source);
   if (appearsInTanach) englishBatch.add(appearsInTanach.source);
   const english = await englishBatch.load(store);

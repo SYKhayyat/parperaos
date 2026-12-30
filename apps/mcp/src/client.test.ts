@@ -267,6 +267,31 @@ describe('tools/list', () => {
     }
   });
 
+  it('every English-returning tool takes an optional english flag and forwards false', async () => {
+    const { tools } = await client.listTools();
+    const flagged = tools.filter((t) => 'english' in (t.inputSchema.properties ?? {}));
+    expect(flagged.map((t) => t.name).sort()).toEqual([
+      'connect_names',
+      'explore_verse',
+      'find_acrostic',
+      'gematria_lookup',
+      'gematria_today',
+      'match_daf_yomi',
+      'name_pasuk',
+      'search_baal_haturim',
+      'simcha_vort',
+      'solve_gematria_equation',
+    ]);
+    for (const tool of flagged) {
+      expect(tool.inputSchema.required ?? [], tool.name).not.toContain('english');
+      expect(tool.description, tool.name).toContain('english=false');
+      const call = TOOL_CALLS.find((c) => c.name === tool.name);
+      calls.length = 0;
+      await client.callTool({ name: tool.name, arguments: { ...call!.args, english: false } });
+      expect(calls[0].url.searchParams.get('english'), tool.name).toBe('false');
+    }
+  });
+
   it('gematria_lookup says how the matches are ordered', async () => {
     const tool = (await client.listTools()).tools.find((t) => t.name === 'gematria_lookup');
     const description = tool?.description ?? '';

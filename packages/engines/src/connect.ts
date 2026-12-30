@@ -5,6 +5,7 @@ import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface ConnectInput {
   names: string[];
+  english?: boolean;
 }
 
 function splitNames(input: ConnectInput): string[] {
@@ -44,7 +45,7 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
     bridges.push({ from: a.text, to: b.text, gap, matches });
   }
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   for (const match of sumMatches) englishBatch.add(match.source);
   for (const bridge of bridges) for (const match of bridge.matches) englishBatch.add(match.source);
   const english = await englishBatch.load(store);

@@ -119,7 +119,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/baal-haturim` | by `ref` or `q` |
 | `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
 
-Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`. It is on by default. `english=false` on any of these endpoints (the parameter takes only `true` or `false`; anything else is a 400) leaves out `english` and `firstVerseEnglish` altogether, and the translation is not read from the database. The playground has one "Show English" switch for the whole page, remembered in the browser.
 
 Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request.
 
@@ -145,7 +145,7 @@ Every route that takes a name or Hebrew word accepts an English spelling: lookup
 | `gematria_today` | The Hebrew date, parsha, daf and year, with one find for the day |
 | `search_baal_haturim` | What the Kitzur Baal HaTurim says, by pasuk, word or number |
 
-Every tool whose answer includes pesukim or Tanach matches prints the English of each pasuk under the Hebrew, and says so in its description. The daf's own text has no English.
+Every tool whose answer includes pesukim or Tanach matches prints the English of each pasuk under the Hebrew, and says so in its description. The daf's own text has no English. Each of them takes an optional `english` boolean (default true); `english=false` leaves the translation out.
 
 The tools that take a name or Hebrew word also take an English spelling (`Moshe`, `Sarah`) and say so in their description. The tool text starts with `Read "Moshe" as משה (345).` and the other spellings with their values, before the answer; `assumed` is in the structured result, and the description tells the model to pass the assumed spelling on to the user. `solve_gematria_equation`, `find_letter_skips` and the word search of `search_baal_haturim` stay Hebrew only.
 

@@ -3,19 +3,19 @@ import type { ApiError } from '@parperaos/engines';
 export type HttpFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export const ROUTE_PARAMS = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'english'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit'],
-  '/v1/connect': ['names'],
-  '/v1/name-pasuk': ['name'],
-  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
-  '/v1/acrostic': ['letters', 'end'],
+  '/v1/solve': ['equation', 'limit', 'english'],
+  '/v1/connect': ['names', 'english'],
+  '/v1/name-pasuk': ['name', 'english'],
+  '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il', 'english'],
+  '/v1/acrostic': ['letters', 'end', 'english'],
   '/v1/skips': ['word', 'book', 'max_skip'],
-  '/v1/verse': ['ref'],
-  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
-  '/v1/today': ['q', 'date', 'tz', 'il'],
-  '/v1/baal-haturim': ['ref', 'q'],
+  '/v1/verse': ['ref', 'english'],
+  '/v1/daf': ['q', 'ref', 'date', 'tz', 'il', 'english'],
+  '/v1/today': ['q', 'date', 'tz', 'il', 'english'],
+  '/v1/baal-haturim': ['ref', 'q', 'english'],
 } as const;
 
 export type RoutePath = keyof typeof ROUTE_PARAMS;

@@ -86,7 +86,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
     /v1/health
-Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
+Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
 Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
@@ -114,6 +114,7 @@ by every tool that takes a name or word (except solve, letter skips and the Baal
 
 Tool text puts the assumed spelling and the other spellings with their values first, then the answer, and prints
 the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
+Those tools take an optional boolean `english` (default true). The playground has a single "Show English" switch, stored in localStorage, applied to its searches.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

@@ -33,6 +33,7 @@ export interface DafInput {
   date?: string;
   tz?: string;
   il?: boolean;
+  english?: boolean;
 }
 
 interface ResolvedDaf {
@@ -155,7 +156,7 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   }
 
   const parshaSeqs = parshaSlugs.length > 0 ? await parshaSeqsForSlugs(store, parshaSlugs) : [];
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   addSeqRefs(englishBatch, parshaSeqs);
   applySeqEnglish(parshaSeqs, await englishBatch.load(store));
   const bridges = await buildBridges(store, seqs, parshaSeqs);

@@ -31,6 +31,7 @@ export interface TodayInput {
   date?: string;
   tz?: string;
   il?: boolean;
+  english?: boolean;
 }
 
 export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Promise<Today> {
@@ -61,7 +62,7 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   const slugs = reading.names.length > 0 ? reading.names : reading.next?.names ?? [];
   const parshaSeqs = await parshaSeqsForSlugs(store, slugs);
 
-  const englishBatch = new EnglishBatch();
+  const englishBatch = new EnglishBatch(input.english);
   for (const match of yearMatches) englishBatch.add(match.source);
   addSeqRefs(englishBatch, parshaSeqs);
 

@@ -5,6 +5,7 @@ import { assumedField, assumedList, assumedNote, readEnglish } from './assumed';
 
 export interface NamePasukInput {
   name: string;
+  english?: boolean;
 }
 
 function foldedLetters(text: string): string {
@@ -103,7 +104,7 @@ export async function namePasuk(store: IndexStore, input: NamePasukInput, ctx: C
   const assumed = readEnglish(input.name) ?? undefined;
   const read = assumedList([assumed]);
   const result = await namePasukVerses(store, { name: assumed?.used ?? input.name });
-  const english = await loadEnglishFor(store, result.verses.map((v) => v.source));
+  const english = await loadEnglishFor(store, result.verses.map((v) => v.source), input.english);
   applyEnglishAll(result.verses, english);
   return { ...result, notes: [...read.map(assumedNote), ...result.notes], ...assumedField(read) };
 }
