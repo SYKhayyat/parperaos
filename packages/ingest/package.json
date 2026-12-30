@@ -7,6 +7,7 @@
   "scripts": {
     "ingest": "tsx src/index.ts",
     "ingest:export": "tsx src/export.ts",
+    "ingest:english": "tsx src/englishSql.ts",
     "ingest:fixture": "tsx src/index.ts --fixture"
   },
   "dependencies": {

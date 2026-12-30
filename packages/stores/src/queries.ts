@@ -163,6 +163,22 @@ export function baalHaturimQuery(f: {
   };
 }
 
+export const ENGLISH_CHUNK = 33;
+
+export function englishQuery(refs: { book: string; chapter: number; verse: number }[]): Query | null {
+  if (refs.length === 0) return null;
+  const tuples: string[] = [];
+  const params: SqlValue[] = [];
+  for (const ref of refs) {
+    tuples.push('(?,?,?)');
+    params.push(ref.book, ref.chapter, ref.verse);
+  }
+  return {
+    sql: `SELECT book, chapter, verse, text FROM english WHERE (book, chapter, verse) IN (VALUES ${tuples.join(',')})`,
+    params,
+  };
+}
+
 export function dafQuery(tractate: string, daf: number): Query {
   return {
     sql: 'SELECT ref, tractate, daf, amud, text, approximate FROM dapim WHERE tractate = ? AND daf = ? ORDER BY amud',

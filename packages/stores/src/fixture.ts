@@ -81,6 +81,13 @@ export function seedStatements(): Query[] {
     { ref: 'kinnim-23a', tractate: 'kinnim', daf: 23, amud: 'a', text: 'קינים אינן אלא על הטומאה', approximate: 1 },
   ];
 
+  const english: Record<string, SqlValue>[] = [
+    { book: 'genesis', chapter: 1, verse: 1, text: 'In the beginning God created the heaven and the earth.' },
+    { book: 'genesis', chapter: 1, verse: 2, text: 'Now the earth was unformed and void, and darkness was upon the face of the deep; and the spirit of God hovered over the face of the waters.' },
+    { book: 'genesis', chapter: 2, verse: 1, text: 'And the heaven and the earth were finished, and all the host of them.' },
+    { book: 'exodus', chapter: 1, verse: 1, text: 'NOW THESE are the names of the sons of Israel, who came into Egypt with Jacob; every man came with his household:' },
+  ];
+
   const meta: Record<string, SqlValue>[] = [
     { key: 'corpus', value: 'Miqra al pi haMesorah' },
     { key: 'distinct_texts', value: '5' },
@@ -110,6 +117,7 @@ export function seedStatements(): Query[] {
     ...methods.map((r) => insert('method_values', r)),
     ...baal.map((r) => insert('baal_haturim', r)),
     ...dapim.map((r) => insert('dapim', r)),
+    ...english.map((r) => insert('english', r)),
     ...meta.map((r) => insert('meta', r)),
     ...stats.map((r) => insert('value_stats', r)),
     ...bookLetters.map((r) => insert('book_letters', r)),

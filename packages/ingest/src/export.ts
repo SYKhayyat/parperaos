@@ -15,6 +15,8 @@ export interface ExportResult {
   bytes: number;
 }
 
+export type InsertVerb = 'INSERT' | 'INSERT OR REPLACE';
+
 const TABLE_ORDER = [
   'verses',
   'entries',
@@ -27,7 +29,7 @@ const TABLE_ORDER = [
   'meta',
 ];
 
-function quote(value: unknown): string {
+export function quote(value: unknown): string {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'number') return String(value);
   if (typeof value === 'bigint') return String(value);
@@ -81,8 +83,9 @@ function rowStatements(
   columns: string[],
   pk: string[],
   row: unknown[],
+  verb: InsertVerb = 'INSERT',
 ): string[] {
-  const prefix = `INSERT INTO ${table} (${columns.join(', ')}) VALUES `;
+  const prefix = `${verb} INTO ${table} (${columns.join(', ')}) VALUES `;
   const quoted = row.map(quote);
   const oneLine = prefix + `(${quoted.join(',')});`;
   if (Buffer.byteLength(oneLine) <= STATEMENT_BUDGET) return [oneLine];
@@ -116,43 +119,44 @@ function rowStatements(
   return [insert, ...extra];
 }
 
-export function exportSqlite(dbPath: string, outDir: string): ExportResult {
+/** One table's INSERT statements, batched under the statement budget; long rows are chunked. */
+export function tableInsertStatements(db: Database.Database, table: string, verb: InsertVerb = 'INSERT'): string[] {
+  const info = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; pk: number }[];
+  const columns = info.map((c) => c.name);
+  if (columns.length === 0) throw new Error(`Table ${table} does not exist`);
+  const pk = info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const prefix = `${verb} INTO ${table} (${columns.join(', ')}) VALUES `;
+  const order = pk.length ? ` ORDER BY ${pk.join(', ')}` : '';
+  const stmt = db.prepare(`SELECT ${columns.join(', ')} FROM ${table}${order}`);
+  stmt.raw(true);
+  const statements: string[] = [];
+  let values: string[] = [];
+  let bytes = 0;
+  const flush = () => {
+    if (values.length === 0) return;
+    statements.push(prefix + values.join(',') + ';');
+    values = [];
+    bytes = 0;
+  };
+  for (const row of stmt.iterate() as Iterable<unknown[]>) {
+    const encoded = `(${row.map(quote).join(',')})`;
+    const size = Buffer.byteLength(encoded);
+    if (size + Buffer.byteLength(prefix) > STATEMENT_BUDGET) {
+      flush();
+      statements.push(...rowStatements(table, columns, pk, row, verb));
+      continue;
+    }
+    if (values.length > 0 && bytes + size + 1 > STATEMENT_BUDGET) flush();
+    values.push(encoded);
+    bytes += size + 1;
+  }
+  flush();
+  return statements;
+}
+
+export function writeSqlFiles(statements: string[], outDir: string): { files: string[]; bytes: number } {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
-  const db = new Database(dbPath, { readonly: true });
-
-  const statements: string[] = schemaStatements(db);
-  for (const table of tableNames(db)) {
-    const info = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; pk: number }[];
-    const columns = info.map((c) => c.name);
-    const pk = info.filter((c) => c.pk > 0).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-    const prefix = `INSERT INTO ${table} (${columns.join(', ')}) VALUES `;
-    const stmt = db.prepare(`SELECT ${columns.join(', ')} FROM ${table}`);
-    stmt.raw(true);
-    let values: string[] = [];
-    let bytes = 0;
-    const flush = () => {
-      if (values.length === 0) return;
-      statements.push(prefix + values.join(',') + ';');
-      values = [];
-      bytes = 0;
-    };
-    for (const row of stmt.iterate() as Iterable<unknown[]>) {
-      const encoded = `(${row.map(quote).join(',')})`;
-      const size = Buffer.byteLength(encoded);
-      if (size + Buffer.byteLength(prefix) > STATEMENT_BUDGET) {
-        flush();
-        statements.push(...rowStatements(table, columns, pk, row));
-        continue;
-      }
-      if (values.length > 0 && bytes + size + 1 > STATEMENT_BUDGET) flush();
-      values.push(encoded);
-      bytes += size + 1;
-    }
-    flush();
-  }
-  db.close();
-
   const files: string[] = [];
   let fileIndex = 0;
   let current: string[] = [];
@@ -175,6 +179,15 @@ export function exportSqlite(dbPath: string, outDir: string): ExportResult {
   }
   writeFile();
   const bytes = files.reduce((n, f) => n + readFileSyncSafe(join(outDir, f)).length, 0);
+  return { files, bytes };
+}
+
+export function exportSqlite(dbPath: string, outDir: string): ExportResult {
+  const db = new Database(dbPath, { readonly: true });
+  const statements: string[] = schemaStatements(db);
+  for (const table of tableNames(db)) statements.push(...tableInsertStatements(db, table));
+  db.close();
+  const { files, bytes } = writeSqlFiles(statements, outDir);
   return { files, statements: statements.length, bytes };
 }
 

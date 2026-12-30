@@ -16,6 +16,8 @@ import {
   bookLettersQuery,
   chapterQuery,
   dafQuery,
+  ENGLISH_CHUNK,
+  englishQuery,
   findTextQuery,
   lookupMethodQuery,
   lookupQuery,
@@ -35,6 +37,10 @@ function str(v: unknown): string {
 
 function num(v: unknown): number {
   return Number(v ?? 0);
+}
+
+function refKey(book: string, chapter: number, verse: number): string {
+  return `${book}\u0000${chapter}\u0000${verse}`;
 }
 
 function toEntry(r: SqlRow): Entry {
@@ -223,6 +229,20 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
 
     async daf(tractate: string, daf: number): Promise<DafRow[]> {
       return (await rows(dafQuery(tractate, daf))).map(toDaf);
+    },
+
+    async english(refs: { book: string; chapter: number; verse: number }[]): Promise<(string | null)[]> {
+      if (refs.length === 0) return [];
+      const found = new Map<string, string>();
+      for (let i = 0; i < refs.length; i += ENGLISH_CHUNK) {
+        for (const r of await rows(englishQuery(refs.slice(i, i + ENGLISH_CHUNK)))) {
+          found.set(refKey(str(r.book), num(r.chapter), num(r.verse)), str(r.text));
+        }
+      }
+      return refs.map((ref) => {
+        const text = found.get(refKey(ref.book, ref.chapter, ref.verse));
+        return text === undefined ? null : text;
+      });
     },
 
     async meta(): Promise<Record<string, string>> {

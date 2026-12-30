@@ -1,6 +1,7 @@
 import { buildDatabase, type BuildCounts } from './build';
 import { loadBaalHaturim } from './baal';
 import { loadAllDapim } from './dapim';
+import { loadEnglish } from './english';
 import { loadTanach } from './tanach';
 
 export const FIXTURE_VERSES: { book: string; chapters: [number, number] }[] = [
@@ -26,6 +27,7 @@ export function buildFixture(dbPath: string, log?: (line: string) => void): Buil
     return false;
   };
   const tanach = loadTanach(inFixture);
+  const english = loadEnglish(tanach.verses);
   const dapim = loadAllDapim().filter((d) => d.tractate === 'temurah' && d.daf === 4);
   const baal = loadBaalHaturim(
     (book, chapter, verse) =>
@@ -44,5 +46,5 @@ export function buildFixture(dbPath: string, log?: (line: string) => void): Buil
     books: '4',
     fixture: 'genesis 1-3, exodus 1-2, psalms 1, ruth 1, temurah 4, baal haturim genesis 1:1-5',
   };
-  return buildDatabase({ verses: tanach.verses, dapim, baal, meta, dbPath, log });
+  return buildDatabase({ verses: tanach.verses, dapim, baal, english, meta, dbPath, log });
 }

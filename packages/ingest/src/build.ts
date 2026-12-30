@@ -5,6 +5,7 @@ import { METHODS, PARSHIYOS, SCHEMA_SQL, letters, tropRanker, valueOf, type Cand
 import type { BaalSource } from './baal';
 import type { DafText } from './dapim';
 import { buildEntryRows, collectPlaces, type EntryRow } from './entries';
+import type { EnglishRow } from './english';
 import type { TanachVerse } from './tanach';
 
 export interface BuildCounts {
@@ -18,12 +19,14 @@ export interface BuildCounts {
   baalHaturim: number;
   dapim: number;
   valueStats: number;
+  english: number;
 }
 
 export interface BuildInput {
   verses: TanachVerse[];
   dapim: DafText[];
   baal: BaalSource[];
+  english: EnglishRow[];
   meta: Record<string, string>;
   dbPath: string;
   log?: (line: string) => void;
@@ -224,6 +227,13 @@ export function buildDatabase(input: BuildInput): BuildCounts {
       })),
       log,
     );
+    log('inserting english');
+    insertRows(
+      db,
+      'english',
+      input.english.map((e) => ({ book: e.book, chapter: e.chapter, verse: e.verse, text: e.text })),
+      log,
+    );
     log('inserting meta');
     const meta: Record<string, string> = {
       ...input.meta,
@@ -237,6 +247,7 @@ export function buildDatabase(input: BuildInput): BuildCounts {
       distinct_texts: String(texts.length),
       baal_haturim: String(baalRows.length),
       dapim: String(input.dapim.length),
+      english: String(input.english.length),
     };
     insertRows(
       db,
@@ -259,6 +270,7 @@ export function buildDatabase(input: BuildInput): BuildCounts {
     baalHaturim: baalRows.length,
     dapim: input.dapim.length,
     valueStats: valueStats.size,
+    english: input.english.length,
   };
 }
 

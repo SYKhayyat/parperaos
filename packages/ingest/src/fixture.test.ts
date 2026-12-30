@@ -117,6 +117,24 @@ describe('fixture index', () => {
     expect(baal.every((b) => !b.text.includes('<'))).toBe(true);
   });
 
+  it('holds the JPS 1917 English for every fixture verse', () => {
+    const verses = db.prepare('SELECT book, chapter, verse FROM verses').all() as { book: string; chapter: number; verse: number }[];
+    const english = db.prepare('SELECT book, chapter, verse, text FROM english').all() as {
+      book: string;
+      chapter: number;
+      verse: number;
+      text: string;
+    }[];
+    expect(english).toHaveLength(verses.length);
+    const keys = new Set(english.map((e) => `${e.book} ${e.chapter}:${e.verse}`));
+    expect(verses.every((v) => keys.has(`${v.book} ${v.chapter}:${v.verse}`))).toBe(true);
+    expect(english.find((e) => e.book === 'genesis' && e.chapter === 1 && e.verse === 1)?.text).toBe(
+      'In the beginning God created the heaven and the earth.',
+    );
+    expect(english.every((e) => e.text.length > 0 && !/<[^>]+>/.test(e.text))).toBe(true);
+    expect(one<{ value: string }>(`SELECT value FROM meta WHERE key = 'english'`).value).toBe(String(english.length));
+  });
+
   it('has no local path or sources key in meta', () => {
     const meta = db.prepare('SELECT key, value FROM meta').all() as { key: string; value: string }[];
     expect(meta.some((m) => m.key === 'sources')).toBe(false);

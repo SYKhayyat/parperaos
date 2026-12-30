@@ -4,15 +4,18 @@ import { buildDatabase, type BuildCounts } from './build';
 import { DEFAULT_DB_PATH, FIXTURE_DB_PATH, FIXTURE_SQL_DIR } from './corpus';
 import { FOOTNOTES_NOT_APPLIED } from './corrections';
 import { loadAllDapim, type DafText } from './dapim';
+import { loadEnglish } from './english';
 import { exportSqlite } from './export';
 import { buildFixture } from './fixture';
 import { checkTorahGate, loadTanach } from './tanach';
 
 export { buildFixture } from './fixture';
 export { exportSqlite, loadSqlFiles, compareDatabases, tableChecksum } from './export';
+export { addEnglish } from './englishSql';
 export { buildDatabase } from './build';
 export { loadTanach, checkTorahGate, parseVerse } from './tanach';
 export { loadAllDapim } from './dapim';
+export { loadEnglish, plainEnglish } from './english';
 export { loadBaalHaturim, mentionsGematria } from './baal';
 export { FOOTNOTE_CORRECTIONS, FOOTNOTES_NOT_APPLIED } from './corrections';
 
@@ -79,6 +82,10 @@ export function runIngest(dbPath: string = DEFAULT_DB_PATH): BuildCounts {
   console.log('reading Baal HaTurim');
   const baal = loadBaalHaturim();
 
+  console.log('reading JPS 1917 English');
+  const english = loadEnglish(tanach.verses);
+  console.log(`english rows: ${english.length}`);
+
   const meta: Record<string, string> = {
     corpus: 'Miqra according to the Masorah; Bavli (William Davidson); Yerushalmi Shekalim (Guggenheimer); Mishnah Kinnim and Middot',
     licence: 'CC-BY-SA',
@@ -96,6 +103,7 @@ export function runIngest(dbPath: string = DEFAULT_DB_PATH): BuildCounts {
     verses: tanach.verses,
     dapim,
     baal: baal.rows,
+    english,
     meta,
     dbPath,
     log: (line) => console.log(line),
@@ -112,6 +120,7 @@ export function runIngest(dbPath: string = DEFAULT_DB_PATH): BuildCounts {
     ['value_stats', counts.valueStats],
     ['baal_haturim', counts.baalHaturim],
     ['dapim', counts.dapim],
+    ['english', counts.english],
     ['seconds', Math.round((Date.now() - started) / 1000)],
   ]);
   return counts;

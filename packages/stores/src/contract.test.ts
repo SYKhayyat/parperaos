@@ -232,6 +232,51 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(await store.chapter('genesis', 9)).toEqual([]);
   });
 
+  it('english returns the text in the order asked and null for a ref with no row', async () => {
+    const refs = [
+      { book: 'exodus', chapter: 1, verse: 1 },
+      { book: 'genesis', chapter: 1, verse: 1 },
+      { book: 'genesis', chapter: 1, verse: 9 },
+      { book: 'genesis', chapter: 1, verse: 2 },
+      { book: 'joshua', chapter: 21, verse: 36 },
+      { book: 'genesis', chapter: 2, verse: 1 },
+    ];
+    expect(await store.english(refs)).toEqual([
+      'NOW THESE are the names of the sons of Israel, who came into Egypt with Jacob; every man came with his household:',
+      'In the beginning God created the heaven and the earth.',
+      null,
+      'Now the earth was unformed and void, and darkness was upon the face of the deep; and the spirit of God hovered over the face of the waters.',
+      null,
+      'And the heaven and the earth were finished, and all the host of them.',
+    ]);
+    expect(await store.english([])).toEqual([]);
+    expect(await store.english([{ book: 'genesis', chapter: 1, verse: 1 }])).toEqual([
+      'In the beginning God created the heaven and the earth.',
+    ]);
+  });
+
+  it('english keeps order and length across more than 100 refs', async () => {
+    const refs = Array.from({ length: 250 }, (_, i) => ({ book: 'genesis', chapter: 1, verse: 500 + i }));
+    refs[0] = { book: 'genesis', chapter: 1, verse: 1 };
+    refs[33] = { book: 'genesis', chapter: 1, verse: 2 };
+    refs[120] = { book: 'exodus', chapter: 1, verse: 1 };
+    refs[121] = { book: 'genesis', chapter: 1, verse: 1 };
+    refs[249] = { book: 'genesis', chapter: 2, verse: 1 };
+    const got = await store.english(refs);
+    expect(got).toHaveLength(250);
+    expect(got[0]).toBe('In the beginning God created the heaven and the earth.');
+    expect(got[33]).toBe(
+      'Now the earth was unformed and void, and darkness was upon the face of the deep; and the spirit of God hovered over the face of the waters.',
+    );
+    expect(got[120]).toBe(
+      'NOW THESE are the names of the sons of Israel, who came into Egypt with Jacob; every man came with his household:',
+    );
+    expect(got[121]).toBe('In the beginning God created the heaven and the earth.');
+    expect(got[249]).toBe('And the heaven and the earth were finished, and all the host of them.');
+    const hits = got.map((t, i) => (t === null ? -1 : i)).filter((i) => i >= 0);
+    expect(hits).toEqual([0, 33, 120, 121, 249]);
+  });
+
   it('versesInParsha returns every verse of the parsha in order', async () => {
     expect((await store.versesInParsha('bereshit')).map((r) => r.id)).toEqual([1, 2, 3]);
     expect((await store.versesInParsha('shemot')).map((r) => r.id)).toEqual([4]);
@@ -326,6 +371,12 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     const plan = await b.explain(queries.verseQuery('genesis', 1, 1));
     expect(plan.join('\n')).toMatch(/SEARCH verses/);
     expect(plan.join('\n')).not.toMatch(/SCAN/);
+  });
+
+  it('english reads only the english primary key', async () => {
+    const plan = await b.explain(queries.englishQuery([{ book: 'genesis', chapter: 1, verse: 1 }, { book: 'exodus', chapter: 1, verse: 1 }])!);
+    expect(plan.join('\n')).toMatch(/SEARCH english USING PRIMARY KEY/);
+    expect(plan.join('\n')).not.toMatch(/SCAN english/);
   });
 
   it('parsha reads only the parsha index', async () => {

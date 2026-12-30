@@ -91,6 +91,7 @@ export interface IndexStore {
   bookLetters(book: string): Promise<{ letters: string; verseStarts: { chapter: number; verse: number; at: number }[] }>;
   baalHaturim(f: { verseId?: number; text?: string; onlyGematria?: boolean; limit: number }): Promise<BaalHaturimRow[]>;
   daf(tractate: string, daf: number): Promise<DafRow[]>;
+  english(refs: { book: string; chapter: number; verse: number }[]): Promise<(string | null)[]>;
   meta(): Promise<Record<string, string>>;
 }
 
@@ -107,6 +108,14 @@ export interface TextSource {
   licence: string;
   verses(): Iterable<SourceVerse> | AsyncIterable<SourceVerse>;
 }
+
+export const ENGLISH_TABLE_SQL = `CREATE TABLE IF NOT EXISTS english (
+  book TEXT NOT NULL,
+  chapter INTEGER NOT NULL,
+  verse INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (book, chapter, verse)
+) WITHOUT ROWID`;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS entries (
@@ -191,6 +200,8 @@ CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+${ENGLISH_TABLE_SQL};
 
 CREATE INDEX IF NOT EXISTS idx_verses_ref ON verses(book, chapter, verse);
 CREATE INDEX IF NOT EXISTS idx_verses_parsha ON verses(parsha);
