@@ -91,6 +91,25 @@ test('a wrong value is caught', async () => {
   assert.ok(fails.some((r) => r.name.startsWith('spec:')), describe(results));
 });
 
+test('missing English is caught across the endpoints and the MCP tools', async () => {
+  const results = await check({ noEnglish: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english: /v1/verse')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english: lookup')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english: name-pasuk')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english: daf bridges')), describe(results));
+  assert.ok(fails.some((r) => r.name === 'mcp: tools that return English say so in their description'), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('mcp: rendered text shows the JPS 1917 English')), describe(results));
+});
+
+test('a wrong English text is caught', async () => {
+  const results = await check({ wrongEnglish: true });
+  const fails = failed(results);
+  assert.ok(fails.some((r) => r.name.startsWith('english: /v1/verse') && /expected/.test(r.came ?? '')), describe(results));
+  assert.ok(fails.some((r) => r.name.startsWith('english: lookup') && /Genesis 1:1/.test(r.came ?? '')), describe(results));
+  assert.ok(fails.some((r) => r.name === 'mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew'), describe(results));
+});
+
 test('a route answering 200 without a key is caught', async () => {
   const results = await check({ authBypass: true });
   const fails = failed(results);

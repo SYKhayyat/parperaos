@@ -58,8 +58,13 @@ The other texts are used only by the Part 4 tools:
 | Yerushalmi Shekalim | Guggenheimer | CC-BY |
 | Mishnah Kinnim and Middos | Torat Emet 357 | CC-BY-NC |
 | Kitzur Baal HaTurim | On Your Way | Public domain |
+| English translation | The Holy Scriptures: A New Translation (JPS 1917) | Public domain |
 
 The CC-BY-NC texts may not be used commercially.
+
+Every pasuk also carries its English, in the `english` table beside the Hebrew. It is the plain text of the JPS 1917 translation (footnote and HTML markup removed), one row per pasuk, all 23,204 of them. Where the JPS has Joshua 21:36-37 and our Hebrew does not, the extra English is skipped.
+
+English: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria.
 
 ## The index
 
@@ -111,6 +116,8 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/baal-haturim` | by `ref` or `q` |
 | `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
 
+Every match, verse, verse-explore result, acrostic verse, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`.
+
 Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request. `q=Moshe` gets a 400 which asks for the name in Hebrew letters.
 
 ## MCP tools
@@ -130,6 +137,8 @@ Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says ho
 | `match_daf_yomi` | A name, word or number on today's daf, or any daf |
 | `gematria_today` | The Hebrew date, parsha, daf and year, with one find for the day |
 | `search_baal_haturim` | What the Kitzur Baal HaTurim says, by pasuk, word or number |
+
+Every tool whose answer includes pesukim or Tanach matches prints the English of each pasuk under the Hebrew, and says so in its description. The daf's own text has no English.
 
 There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool is read-only.
 
@@ -190,9 +199,19 @@ python3 scripts/recount.py data/parperaos.sqlite --corpus DIR/works
 npx wrangler d1 create parperaos                # put its id in apps/api/wrangler.toml
 cd apps/api
 for f in ../../data/sql/*.sql; do npx wrangler d1 execute parperaos --remote --yes --file "$f"; done
+for f in ../../data/sql-english/*.sql; do npx wrangler d1 execute parperaos --remote --yes --file "$f"; done
 npx wrangler secret put API_KEY && npx wrangler deploy
 cd ../mcp  && npx wrangler secret put API_KEY && npx wrangler deploy
 cd ../site && npx wrangler deploy
 
 node scripts/live/check.mjs --api https://gematria-api.siachshai.online --mcp https://gematria-mcp.siachshai.online --key "$CLASS_KEY"
+```
+
+### Add English to an existing D1
+
+The English table is additive, so a database that already holds the index does not need the index loaded again. `data/sql-english/` is written by `npx tsx packages/ingest/src/englishSql.ts` (the `ingest:english` script in `packages/ingest`) and holds only the `english` table: `CREATE TABLE IF NOT EXISTS` and `INSERT OR REPLACE`, so applying it twice is safe.
+
+```sh
+cd apps/api
+for f in ../../data/sql-english/*.sql; do npx wrangler d1 execute parperaos --remote --yes --file "$f"; done
 ```

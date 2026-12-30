@@ -66,6 +66,10 @@ function needStrArr(v, p, e) {
   if (!Array.isArray(v)) { e.push(`${p}: expected array`); return; }
   v.forEach((x, i) => { if (!isStr(x)) e.push(`${p}[${i}]: expected string`); });
 }
+function needEnglish(v, p, e) {
+  if (v === undefined) return;
+  if (!isStr(v) || !v.trim()) e.push(`${p}: expected non-empty string`);
+}
 
 function vSource(s, p, e) {
   if (!needObj(s, p, e)) return;
@@ -86,6 +90,7 @@ function vMatch(m, p, e) {
   vSource(m.source, `${p}.source`, e);
   needBool(m.isUnit, `${p}.isUnit`, e);
   if (m.reading !== undefined && m.reading !== 'kri') e.push(`${p}.reading: expected kri`);
+  needEnglish(m.english, `${p}.english`, e);
 }
 
 function vPageMatch(m, p, e) {
@@ -95,6 +100,7 @@ function vPageMatch(m, p, e) {
   needNum(m.words, `${p}.words`, e);
   needBool(m.isUnit, `${p}.isUnit`, e);
   needStr(m.where, `${p}.where`, e);
+  needEnglish(m.english, `${p}.english`, e);
 }
 
 function vRarity(r, p, e) {
@@ -140,6 +146,7 @@ function vNamePasuk(n, p, e) {
     needStr(v.textMarked, `${q}.textMarked`, e);
     vSource(v.source, `${q}.source`, e);
     needBool(v.containsName, `${q}.containsName`, e);
+    needEnglish(v.english, `${q}.english`, e);
   });
   needStrArr(n.notes, `${p}.notes`, e);
 }
@@ -294,6 +301,7 @@ const VALIDATORS = {
       if (needObj(body.tehillim, `${p}.tehillim`, e)) {
         needNum(body.tehillim.kapitel, `${p}.tehillim.kapitel`, e);
         needStr(body.tehillim.firstVerse, `${p}.tehillim.firstVerse`, e);
+        needEnglish(body.tehillim.firstVerseEnglish, `${p}.tehillim.firstVerseEnglish`, e);
       }
     }
     needStrArr(body.notes, `${p}.notes`, e);
@@ -308,6 +316,7 @@ const VALIDATORS = {
       needStr(v.text, `${q}.text`, e);
       needStr(v.phrase, `${q}.phrase`, e);
       vSource(v.source, `${q}.source`, e);
+      needEnglish(v.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
   },
@@ -332,6 +341,7 @@ const VALIDATORS = {
     if (body.parsha !== null) needStr(body.parsha, `${p}.parsha`, e);
     needStr(body.text, `${p}.text`, e);
     needStr(body.textMarked, `${p}.textMarked`, e);
+    needEnglish(body.english, `${p}.english`, e);
     needNum(body.value, `${p}.value`, e);
     needNum(body.letterCount, `${p}.letterCount`, e);
     needNum(body.wordCount, `${p}.wordCount`, e);
@@ -352,6 +362,7 @@ const VALIDATORS = {
       vSource(it.source, `${q}.source`, e);
       needStr(it.text, `${q}.text`, e);
       needBool(it.mentionsGematria, `${q}.mentionsGematria`, e);
+      needEnglish(it.english, `${q}.english`, e);
     });
     needStrArr(body.notes, `${p}.notes`, e);
   },
@@ -966,6 +977,257 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     }
   }
 
+  // ---------- English ----------
+  const ENGLISH_BY_REF = {
+    'Genesis 1:1': 'In the beginning God created the heaven and the earth.',
+    'Genesis 1:2': 'Now the earth was unformed and void, and darkness was upon the face of the deep; and the spirit of God hovered over the face of the waters.',
+    'Psalms 23:1': 'A Psalm of David. The LORD is my shepherd; I shall not want.',
+  };
+
+  const englishProblem = (ref, english) => {
+    if (!isStr(english) || !english.trim()) return `missing English${ref ? ` for ${ref}` : ''}`;
+    const want = ref ? ENGLISH_BY_REF[ref] : undefined;
+    if (want !== undefined && english !== want) return `English for ${ref} is ${trunc(english, 180)}, expected ${trunc(want, 180)}`;
+    return null;
+  };
+
+  const checkMatchEnglish = (m, where, sent, failures) => {
+    const ref = isObj(m?.source) && isStr(m.source.en) ? m.source.en : null;
+    const why = englishProblem(ref, m?.english);
+    if (why) failures.push({ sent: `${sent} (${where})`, came: why });
+  };
+
+  const checkPageMatchEnglish = (m, where, sent, failures) => {
+    if (!isObj(m)) return;
+    const fromPasuk = isStr(m.where) && m.where.includes(':');
+    if (fromPasuk) {
+      const why = englishProblem(m.where, m.english);
+      if (why) failures.push({ sent: `${sent} (${where})`, came: why });
+    } else if (m.english !== undefined) {
+      failures.push({ sent: `${sent} (${where})`, came: `a match from the daf has English: ${trunc(m.english, 120)}` });
+    }
+  };
+
+  const findByRef = (list, ref) =>
+    (Array.isArray(list) ? list : []).find((m) => isObj(m?.source) && m.source.en === ref);
+
+  {
+    const failures = [];
+    for (const [ref, want] of Object.entries(ENGLISH_BY_REF)) {
+      const path = `/v1/verse?ref=${enc(ref)}`;
+      const res = await get(path);
+      if (res.status !== 200 || !isObj(res.json)) {
+        failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+        continue;
+      }
+      if (res.json.english !== want) {
+        failures.push({ sent: `GET ${path}`, came: `english ${trunc(res.json.english)}, expected ${trunc(want)}` });
+      }
+    }
+    aggregate('english: /v1/verse gives the JPS 1917 text for Genesis 1:1, Genesis 1:2 and Psalms 23:1', failures, 'english equals the JPS 1917 text of the verse');
+  }
+
+  {
+    const failures = [];
+    const path = '/v1/lookup?q=2701';
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const matches = Array.isArray(res.json.matches) ? res.json.matches : [];
+      matches.forEach((m, i) => checkMatchEnglish(m, `matches[${i}]`, `GET ${path}`, failures));
+      const g11 = findByRef(matches, 'Genesis 1:1');
+      if (!g11) failures.push({ sent: `GET ${path}`, came: 'Genesis 1:1 is not among the matches for 2701' });
+      else if (g11.english !== ENGLISH_BY_REF['Genesis 1:1']) failures.push({ sent: `GET ${path}`, came: `Genesis 1:1 English is ${trunc(g11.english)}` });
+    }
+    aggregate('english: lookup of 2701 shows Genesis 1:1 with its JPS 1917 English', failures, 'every match carries English and Genesis 1:1 has the exact text');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/solve?equation=${enc('? = 2701')}`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const matches = Array.isArray(res.json.matches) ? res.json.matches : [];
+      matches.forEach((m, i) => checkMatchEnglish(m, `matches[${i}]`, `GET ${path}`, failures));
+      const g11 = findByRef(matches, 'Genesis 1:1');
+      if (!g11) failures.push({ sent: `GET ${path}`, came: 'Genesis 1:1 is not among the matches' });
+      else if (g11.english !== ENGLISH_BY_REF['Genesis 1:1']) failures.push({ sent: `GET ${path}`, came: `Genesis 1:1 English is ${trunc(g11.english)}` });
+    }
+    aggregate('english: solve matches carry English and Genesis 1:1 is right', failures, 'every match carries English and Genesis 1:1 has the exact text');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const items = Array.isArray(res.json.items) ? res.json.items : [];
+      if (items.length === 0) failures.push({ sent: `GET ${path}`, came: 'no comment on Genesis 1:1' });
+      items.forEach((it, i) => {
+        const ref = isObj(it?.source) && isStr(it.source.en) ? it.source.en : null;
+        const why = englishProblem(ref, it?.english);
+        if (why) failures.push({ sent: `GET ${path} (items[${i}])`, came: why });
+      });
+    }
+    aggregate('english: Baal HaTurim comments carry the English of their own pasuk', failures, 'every item has English and Genesis 1:1 has the exact text');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/connect?names=${enc('אברהם,שרה')}`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      (res.json.sumMatches ?? []).forEach((m, i) => checkMatchEnglish(m, `sumMatches[${i}]`, `GET ${path}`, failures));
+      (res.json.bridges ?? []).forEach((b, bi) =>
+        (b.matches ?? []).forEach((m, i) => checkMatchEnglish(m, `bridges[${bi}].matches[${i}]`, `GET ${path}`, failures)),
+      );
+    }
+    aggregate('english: connect matches carry the English of the pasuk they stand in', failures, 'every match carries its pasuk English');
+  }
+
+  const crossCheckVerse = async (ref, english, failures, sent) => {
+    const path = `/v1/verse?ref=${enc(ref)}`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent, came: `GET ${path} gave status ${res.status} ${trunc(res.text)}` });
+    } else if (res.json.english !== english) {
+      failures.push({ sent, came: `English here ${trunc(english)}, /v1/verse gives ${trunc(res.json.english)}` });
+    }
+  };
+
+  {
+    const failures = [];
+    const path = `/v1/name-pasuk?name=${enc('משה')}`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const verses = Array.isArray(res.json.verses) ? res.json.verses : [];
+      if (verses.length === 0) failures.push({ sent: `GET ${path}`, came: 'no pesukim' });
+      verses.forEach((v, i) => {
+        const ref = isObj(v?.source) && isStr(v.source.en) ? v.source.en : null;
+        const why = englishProblem(ref, v?.english);
+        if (why) failures.push({ sent: `GET ${path} (verses[${i}])`, came: why });
+      });
+      if (verses[0]?.source?.en) await crossCheckVerse(verses[0].source.en, verses[0].english, failures, `GET ${path} verse 0`);
+    }
+    aggregate('english: name-pasuk verses carry their English and agree with /v1/verse', failures, 'every verse has English and verse 0 matches /v1/verse');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/acrostic?letters=${enc('אלול')}&end=first`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const verses = Array.isArray(res.json.verses) ? res.json.verses : [];
+      if (verses.length === 0) failures.push({ sent: `GET ${path}`, came: 'no pesukim' });
+      verses.forEach((v, i) => {
+        const ref = isObj(v?.source) && isStr(v.source.en) ? v.source.en : null;
+        const why = englishProblem(ref, v?.english);
+        if (why) failures.push({ sent: `GET ${path} (verses[${i}])`, came: why });
+      });
+      if (verses[0]?.source?.en) await crossCheckVerse(verses[0].source.en, verses[0].english, failures, `GET ${path} verse 0`);
+    }
+    aggregate('english: acrostic verses carry their English and agree with /v1/verse', failures, 'every verse has English and verse 0 matches /v1/verse');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/simcha?names=${enc('משה')}&date=2026-12-24`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const j = res.json;
+      (j.pesukim ?? []).forEach((p, pi) =>
+        (p.verses ?? []).forEach((v, vi) => {
+          const ref = isObj(v?.source) && isStr(v.source.en) ? v.source.en : null;
+          const why = englishProblem(ref, v?.english);
+          if (why) failures.push({ sent: `GET ${path} (pesukim[${pi}].verses[${vi}])`, came: why });
+        }),
+      );
+      (j.tanachMatches ?? []).forEach((m, i) => checkMatchEnglish(m, `tanachMatches[${i}]`, `GET ${path}`, failures));
+      (j.parshaMatches ?? []).forEach((g, gi) =>
+        (g.matches ?? []).forEach((m, i) => checkPageMatchEnglish(m, `parshaMatches[${gi}].matches[${i}]`, `GET ${path}`, failures)),
+      );
+      (j.dafMatches ?? []).forEach((m, i) => checkPageMatchEnglish(m, `dafMatches[${i}]`, `GET ${path}`, failures));
+    }
+    aggregate('english: simcha pesukim, parsha matches and Tanach matches carry English', failures, 'every pasuk and pasuk match has its English');
+  }
+
+  {
+    const failures = [];
+    const path = '/v1/daf?date=2026-12-24';
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const j = res.json;
+      (j.matches ?? []).forEach((m, i) => checkPageMatchEnglish(m, `matches[${i}]`, `GET ${path}`, failures));
+      (j.bridges ?? []).forEach((b, bi) => {
+        checkPageMatchEnglish(b.onDaf, `bridges[${bi}].onDaf`, `GET ${path}`, failures);
+        checkPageMatchEnglish(b.inParsha, `bridges[${bi}].inParsha`, `GET ${path}`, failures);
+      });
+    }
+    aggregate('english: daf bridges give the parsha side English and never the daf side', failures, 'inParsha has English, onDaf and Gemara matches have none');
+  }
+
+  {
+    const failures = [];
+    const path = '/v1/today?date=2026-12-24&tz=UTC&q=2701';
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else {
+      const j = res.json;
+      (j.hebrew?.yearMatches ?? []).forEach((m, i) => checkMatchEnglish(m, `hebrew.yearMatches[${i}]`, `GET ${path}`, failures));
+      if (isObj(j.find)) {
+        checkPageMatchEnglish(j.find.onDaf, 'find.onDaf', `GET ${path}`, failures);
+        checkPageMatchEnglish(j.find.inParsha, 'find.inParsha', `GET ${path}`, failures);
+      }
+      if (isObj(j.personal)) {
+        const g11 = findByRef(j.personal.inTanach, 'Genesis 1:1');
+        (j.personal.inTanach ?? []).forEach((m, i) => checkMatchEnglish(m, `personal.inTanach[${i}]`, `GET ${path}`, failures));
+        (j.personal.inParsha ?? []).forEach((m, i) => checkPageMatchEnglish(m, `personal.inParsha[${i}]`, `GET ${path}`, failures));
+        (j.personal.onDaf ?? []).forEach((m, i) => checkPageMatchEnglish(m, `personal.onDaf[${i}]`, `GET ${path}`, failures));
+        if (!g11) failures.push({ sent: `GET ${path}`, came: 'Genesis 1:1 is not among the personal matches for 2701' });
+        else if (g11.english !== ENGLISH_BY_REF['Genesis 1:1']) failures.push({ sent: `GET ${path}`, came: `Genesis 1:1 English is ${trunc(g11.english)}` });
+      } else {
+        failures.push({ sent: `GET ${path}`, came: 'no personal matches for q=2701' });
+      }
+    }
+    aggregate('english: today year matches, personal Tanach matches and parsha sides carry English', failures, 'Genesis 1:1 is exact and every pasuk match has English');
+  }
+
+  {
+    const failures = [];
+    const path = `/v1/simcha?names=${enc('משה')}&date=2026-12-24&occasion=birthday&age=12`;
+    const res = await get(path);
+    if (res.status !== 200 || !isObj(res.json)) {
+      failures.push({ sent: `GET ${path}`, came: `status ${res.status} ${trunc(res.text)}` });
+    } else if (!isObj(res.json.tehillim)) {
+      failures.push({ sent: `GET ${path}`, came: 'no tehillim for a birthday' });
+    } else {
+      const t = res.json.tehillim;
+      if (t.kapitel !== 13) failures.push({ sent: `GET ${path}`, came: `kapitel ${t.kapitel}, expected 13` });
+      if (!isStr(t.firstVerseEnglish) || !t.firstVerseEnglish.trim()) {
+        failures.push({ sent: `GET ${path}`, came: 'firstVerseEnglish is missing' });
+      } else {
+        await crossCheckVerse('Psalms 13:1', t.firstVerseEnglish, failures, `GET ${path} tehillim`);
+      }
+    }
+    aggregate('english: a birthday kapitel Tehillim carries the English of its first verse', failures, 'firstVerseEnglish is present and agrees with /v1/verse?ref=Psalms 13:1');
+  }
+
   // ---------- MCP ----------
   const mcpHeaders = (extra = {}) => ({
     'Content-Type': 'application/json',
@@ -1016,6 +1278,29 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       }
       if (errs.length) fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
       else ok('mcp: tools/list returns 13 described tools');
+
+      const englishTools = [
+        'gematria_lookup',
+        'solve_gematria_equation',
+        'connect_names',
+        'name_pasuk',
+        'simcha_vort',
+        'find_acrostic',
+        'explore_verse',
+        'match_daf_yomi',
+        'gematria_today',
+        'search_baal_haturim',
+      ];
+      const englishErrs = [];
+      for (const toolName of englishTools) {
+        const tool = tools.find((t) => t.name === toolName);
+        if (!tool) englishErrs.push(`${toolName}: missing`);
+        else if (!isStr(tool.description) || !/English/.test(tool.description) || !tool.description.includes('JPS 1917')) {
+          englishErrs.push(`${toolName}: description does not say the results carry the JPS 1917 English`);
+        }
+      }
+      if (englishErrs.length) fail('mcp: tools that return English say so in their description', 'POST /mcp tools/list', 'each English-returning tool names the English translation in its description', englishErrs.slice(0, 4).join('; '));
+      else ok('mcp: tools that return English say so in their description');
     }
   }
 
@@ -1082,6 +1367,21 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     } else {
       fail(`mcp: tool ${name} answers a good call`, `POST /mcp tools/call ${name} ${JSON.stringify(goodArgs[name])}`, 'result with content text and no isError', `status ${res.status} ${trunc(res.text)}`);
     }
+  }
+  {
+    const failures = [];
+    const calls = [
+      ['explore_verse', { ref: 'Genesis 1:1' }],
+      ['gematria_lookup', { q: '2701' }],
+    ];
+    for (const [name, args] of calls) {
+      const { res, rpc } = await toolCall(name, args);
+      const text = resultText(rpc);
+      if (res.status !== 200 || !text.includes(ENGLISH_BY_REF['Genesis 1:1'])) {
+        failures.push({ sent: `POST /mcp tools/call ${name} ${JSON.stringify(args)}`, came: `text ${trunc(text)}` });
+      }
+    }
+    aggregate('mcp: rendered text shows the JPS 1917 English of Genesis 1:1 beside the Hebrew', failures, 'tool text contains the exact Genesis 1:1 English');
   }
   for (const name of Object.keys(badArgs)) {
     const { res, rpc } = await toolCall(name, badArgs[name]);

@@ -113,6 +113,7 @@ export function viewMatch(m) {
         sourceEn: m.source.en,
         detail,
         reading: m.reading ?? null,
+        english: m.english ?? null,
     };
 }
 export function formatLetterPairs(letters) {
@@ -224,6 +225,8 @@ function renderMatch(m) {
     const view = viewMatch(m);
     const item = node('li', { class: 'match' });
     item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, view.phrase));
+    if (view.english)
+        item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, view.english));
     const meta = node('p', { class: 'match-meta' });
     meta.append(node('bdi', { dir: 'ltr', class: 'match-value' }, view.valueText), document.createTextNode(' · '), node('bdi', { dir: 'rtl', lang: 'he' }, view.sourceHe), document.createTextNode(' · '), node('bdi', { dir: 'ltr', lang: 'en' }, view.sourceEn), document.createTextNode(` · ${view.detail}`));
     if (view.reading === 'kri')

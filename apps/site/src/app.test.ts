@@ -86,11 +86,13 @@ describe('formatting', () => {
       occurrences: 7,
       source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
       isUnit: true,
+      english: 'And when Abram was ninety years old and nine, the LORD appeared to Abram.',
     });
     expect(recurring.detail).toBe('שתי מילים · 7 פעמים');
     expect(recurring.valueText).toBe('345');
     expect(recurring.sourceHe).toBe('בראשית יז:א');
     expect(recurring.reading).toBeNull();
+    expect(recurring.english).toBe('And when Abram was ninety years old and nine, the LORD appeared to Abram.');
 
     const verse = viewMatch({
       text: 'בראשית',
@@ -115,6 +117,7 @@ describe('formatting', () => {
       isUnit: true,
     });
     expect(single.detail).toBe('מילה אחת');
+    expect(single.english).toBeNull();
 
     const pair = viewMatch({
       text: 'אל שדי',
@@ -405,6 +408,13 @@ describe('page source', () => {
     expect(html).toContain('href="https://github.com/SYKhayyat/parperaos"');
   });
 
+  it('credits the JPS 1917 English translation in the footer', () => {
+    const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+    expect(html).toContain(
+      '<bdi dir="ltr" lang="en">English: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria.</bdi>',
+    );
+  });
+
   it('credits each source through Sefaria with its edition and licence', () => {
     const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
     for (const line of [
@@ -427,5 +437,6 @@ describe('page source', () => {
     expect(js).toContain('קרי');
     expect(js).not.toContain('המוצא של היום');
     expect(js).toContain('המציאה של היום');
+    expect(js).toContain('match-english');
   });
 });

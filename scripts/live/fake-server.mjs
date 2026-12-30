@@ -11,6 +11,40 @@ const BOOKS = {
 };
 const HEBREW_ONLY = /^[\u05d0-\u05ea\u0591-\u05bd\u05bf-\u05c7\s\u05be]+$/;
 
+const ENGLISH = {
+  'genesis 1:1': 'In the beginning God created the heaven and the earth.',
+  'genesis 1:2': 'Now the earth was unformed and void, and darkness was upon the face of the deep; and the spirit of God hovered over the face of the waters.',
+  'genesis 1:3': 'And God said: ‘Let there be light.’ And there was light.',
+  'genesis 1:4': 'And God saw the light, that it was good; and God divided the light from the darkness.',
+  'psalms 13:1': 'For the Leader. A Psalm of David.',
+  'psalms 23:1': 'A Psalm of David. The LORD is my shepherd; I shall not want.',
+};
+
+const ENGLISH_TOOLS = new Set([
+  'gematria_lookup',
+  'solve_gematria_equation',
+  'connect_names',
+  'name_pasuk',
+  'simcha_vort',
+  'find_acrostic',
+  'explore_verse',
+  'match_daf_yomi',
+  'gematria_today',
+  'search_baal_haturim',
+]);
+
+function englishFor(book, chapter, verse, lies) {
+  if (lies.noEnglish) return undefined;
+  const text = ENGLISH[`${book} ${chapter}:${verse}`];
+  if (text === undefined) return undefined;
+  return lies.wrongEnglish ? `${text} (wrong)` : text;
+}
+
+function addEnglish(obj, book, chapter, verse, lies) {
+  const english = englishFor(book, chapter, verse, lies);
+  return english === undefined ? obj : { ...obj, english };
+}
+
 function sendJson(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   res.end(JSON.stringify(body));
@@ -24,26 +58,50 @@ function rarity() {
   return { distinctTexts: 120, percent: 2.5, label: 'rare', note: 'Rare among Tanach texts.' };
 }
 
-function matchesFor(value, hints = []) {
+function matchesFor(value, hints = [], lies = {}) {
   const texts = [...hints];
   for (const c of ['אל שדי', 'נחש', 'משיח', 'בראשית', 'תורה', 'משה', 'ישראל']) {
     if (gematria(c) === value && !texts.includes(c)) texts.push(c);
   }
   if (!texts.length) texts.push(textForValue(value));
   else if (gematria(texts[0]) !== value) texts.unshift(textForValue(value));
-  return [...new Set(texts)].slice(0, 20).map((text) => ({
-    text,
-    value,
-    kind: 'sequence',
-    words: text.split(' ').length,
-    occurrences: 1,
-    source: source(),
-    isUnit: true,
-  }));
+  const matches = [...new Set(texts)].slice(0, value === 2701 ? 19 : 20).map((text) =>
+    addEnglish(
+      {
+        text,
+        value,
+        kind: 'sequence',
+        words: text.split(' ').length,
+        occurrences: 1,
+        source: source(),
+        isUnit: true,
+      },
+      'genesis', 1, 1, lies,
+    ),
+  );
+  if (value === 2701) {
+    matches.unshift(
+      addEnglish(
+        {
+          text: 'בראשית ברא אלהים את השמים ואת הארץ',
+          value: 2701,
+          kind: 'verse',
+          words: 7,
+          occurrences: 1,
+          source: source('genesis', 1, 1),
+          isUnit: true,
+        },
+        'genesis', 1, 1, lies,
+      ),
+    );
+  }
+  return matches;
 }
 
-function pageMatch(value, where = 'Temurah 4a') {
-  return { text: textForValue(value), value, words: 1, isUnit: true, where };
+function pageMatch(value, where = 'Temurah 4a', lies = {}) {
+  const match = { text: textForValue(value), value, words: 1, isUnit: true, where };
+  if (!where.includes(':')) return match;
+  return addEnglish(match, 'genesis', 1, 1, lies);
 }
 
 function evalTerm(text) {
@@ -209,7 +267,7 @@ function startApi(port, lies, tls, key) {
       const isNumber = /^\d+$/.test(q);
       let value = isNumber ? Number(q) : gematria(q);
       if (lies.wrongValue) value += 1;
-      const matches = matchesFor(value, isNumber ? [] : [q]);
+      const matches = matchesFor(value, isNumber ? [] : [q], lies);
       const method = params.get('method') ?? 'standard';
       return sendJson(res, 200, {
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : q, value,
@@ -271,7 +329,7 @@ function startApi(port, lies, tls, key) {
       const [left, right] = equation.split('=').map((s) => s.trim());
       const inLeft = left.includes('?');
       const unknownValue = evalExpression(inLeft ? right : left) - evalExpression((inLeft ? left : right).replace('?', '0'));
-      const matches = matchesFor(unknownValue);
+      const matches = matchesFor(unknownValue, [], lies);
       return sendJson(res, 200, { equation, unknownValue, matches, notes: [] });
     }
     if (path === '/v1/connect') {
@@ -285,8 +343,8 @@ function startApi(port, lies, tls, key) {
       return sendJson(res, 200, {
         names: named, sum, difference: named.length === 2 ? Math.abs(named[0].value - named[1].value) : null,
         sameValue: new Set(named.map((n) => n.value)).size === 1,
-        sumMatches: matchesFor(sum),
-        bridges: named.length >= 2 ? [{ from: named[0].text, to: named[1].text, gap: Math.abs(named[0].value - named[1].value), matches: matchesFor(Math.abs(named[0].value - named[1].value)) }] : [],
+        sumMatches: matchesFor(sum, [], lies),
+        bridges: named.length >= 2 ? [{ from: named[0].text, to: named[1].text, gap: Math.abs(named[0].value - named[1].value), matches: matchesFor(Math.abs(named[0].value - named[1].value), [], lies) }] : [],
         sharedByMethod: [], notes: [],
       });
     }
@@ -294,7 +352,7 @@ function startApi(port, lies, tls, key) {
       const name = params.get('name');
       if (name === undefined || name === '') return fail(400, 'missing_parameter', 'name is required.', 'Send a Hebrew name.');
       if (!isHebrewText(name)) return fail(400, 'bad_parameter', 'name must be Hebrew.', 'Send Hebrew letters.');
-      return sendJson(res, 200, namePasuk(name));
+      return sendJson(res, 200, namePasuk(name, lies));
     }
     if (path === '/v1/simcha') {
       const namesRaw = params.get('names');
@@ -308,11 +366,26 @@ function startApi(port, lies, tls, key) {
       if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
       const named = names.map((text) => ({ text, value: gematria(text) }));
       const date = params.get('date') ?? '2026-12-24';
+      const parshaMatch = addEnglish(
+        { text: named[0].text, value: named[0].value, words: 1, isUnit: true, where: 'Genesis 1:1' },
+        'genesis', 1, 1, lies,
+      );
+      const occasion = params.get('occasion') ?? 'other';
+      const age = Number(params.get('age') ?? (occasion === 'bas-mitzvah' ? 12 : 13));
+      const kapitel = occasion === 'birthday' || occasion === 'bar-mitzvah' || occasion === 'bas-mitzvah' ? age + 1 : null;
+      const tehillimEnglish = kapitel === 13 ? englishFor('psalms', 13, 1, lies) : undefined;
+      const tehillim = kapitel === null ? null : {
+        kapitel,
+        firstVerse: 'אשרי האיש',
+        ...(tehillimEnglish === undefined ? {} : { firstVerseEnglish: tehillimEnglish }),
+      };
       return sendJson(res, 200, {
         names: named, sum: named.reduce((a, n) => a + n.value, 0), date, hebrewDate: 'י״ד כסלו תשפ״ז',
         parsha: { en: 'Bereshis', he: 'בראשית' }, year: { he: 'תשפ״ז', value: gematria('תשפו') },
-        parshaMatches: [], tanachMatches: [], pesukim: [namePasuk(names[0])], daf: dafObj(date, lies),
-        dafMatches: [], tehillim: null, notes: [],
+        parshaMatches: [{ for: named[0].text, matches: [parshaMatch] }],
+        tanachMatches: matchesFor(named.reduce((a, n) => a + n.value, 0), [], lies),
+        pesukim: [namePasuk(names[0], lies)], daf: dafObj(date, lies),
+        dafMatches: [], tehillim, notes: [],
       });
     }
     if (path === '/v1/acrostic') {
@@ -326,9 +399,9 @@ function startApi(port, lies, tls, key) {
       if (!['first', 'last'].includes(end)) return fail(400, 'bad_parameter', 'end must be first or last.', 'Use end=first or end=last.');
       const words = stripped.map((l) => (end === 'first' ? `${l}א` : `א${l}`));
       const phrase = words.join(' ');
-      const verses = stripped.map((l, i) => ({
+      const verses = stripped.map((l, i) => addEnglish({
         text: phrase, phrase, source: source('genesis', 1, i + 1),
-      }));
+      }, 'genesis', 1, i + 1, lies));
       return sendJson(res, 200, { letters, end, verses, notes: [] });
     }
     if (path === '/v1/skips') {
@@ -355,11 +428,17 @@ function startApi(port, lies, tls, key) {
       if (!validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
       const text = 'בראשית ברא אלהים';
       const words = text.split(' ');
+      const m = /^([A-Za-z]+) (\d+):(\d+)$/.exec(ref);
+      const refBook = m ? m[1].toLowerCase() : 'genesis';
+      const refChapter = m ? Number(m[2]) : 1;
+      const refVerse = m ? Number(m[3]) : 1;
+      const english = englishFor(refBook, refChapter, refVerse, lies);
       return sendJson(res, 200, {
-        source: source(), parsha: null, text, textMarked: text,
+        source: source(refBook, refChapter, refVerse), parsha: null, text, textMarked: text,
+        ...(english === undefined ? {} : { english }),
         value: gematria(text), letterCount: hebrewLetters(text).length, wordCount: words.length,
         words: words.map((word) => ({ word, value: gematria(word) })),
-        sameValue: matchesFor(gematria(text)), rarity: rarity(), baalHaturim: [],
+        sameValue: matchesFor(gematria(text), [], lies), rarity: rarity(), baalHaturim: [],
       });
     }
     if (path === '/v1/baal-haturim') {
@@ -369,7 +448,10 @@ function startApi(port, lies, tls, key) {
       if (ref !== undefined && !validRef(ref)) return fail(404, 'bad_reference', 'No such verse.', 'Check the book, chapter and verse.');
       if (q !== undefined && !validQ(q)) return fail(400, 'bad_parameter', 'q must be Hebrew or a number.', 'Send a number or Hebrew letters.');
       return sendJson(res, 200, {
-        items: [{ source: source(), text: 'בראשית בגימטריא תרי״ג.', mentionsGematria: true }],
+        items: [addEnglish(
+          { source: source(), text: 'בראשית בגימטריא תרי״ג.', mentionsGematria: true },
+          'genesis', 1, 1, lies,
+        )],
         notes: [],
       });
     }
@@ -386,7 +468,9 @@ function startApi(port, lies, tls, key) {
       return sendJson(res, 200, {
         daf: dafObj(date, lies), date,
         query: q === undefined ? null : { text: /^\d+$/.test(q) ? null : q, value: /^\d+$/.test(q) ? Number(q) : gematria(q) },
-        matches: [pageMatch(345)], bridges: [], parsha: 'Bereshis', notes: [],
+        matches: [pageMatch(345, 'Temurah 4a', lies)],
+        bridges: [{ value: 345, onDaf: pageMatch(345, 'Temurah 4a', lies), inParsha: pageMatch(345, 'Genesis 1:1', lies) }],
+        parsha: 'Bereshis', notes: [],
       });
     }
     if (path === '/v1/today') {
@@ -396,11 +480,20 @@ function startApi(port, lies, tls, key) {
       if (!validTz(tz)) return fail(400, 'bad_parameter', 'Unknown timezone.', 'Use an IANA timezone like UTC.');
       if (params.has('il') && !['true', 'false'].includes(params.get('il'))) return fail(400, 'bad_parameter', 'il must be true or false.', 'Send il=true or il=false.');
       if (params.has('q') && !validQ(params.get('q'))) return fail(400, 'bad_parameter', 'q must be Hebrew or a number.', 'Send a number or Hebrew letters.');
+      const todayQ = params.get('q');
+      const todayValue = todayQ === undefined ? null : /^\d+$/.test(todayQ) ? Number(todayQ) : gematria(todayQ);
+      const personal = todayQ === undefined ? null : {
+        text: todayQ,
+        value: todayValue,
+        inParsha: [pageMatch(todayValue, 'Genesis 1:1', lies)],
+        onDaf: [pageMatch(todayValue, 'Temurah 4a', lies)],
+        inTanach: matchesFor(todayValue, [], lies),
+      };
       return sendJson(res, 200, {
         date, timezone: tz,
-        hebrew: { he: 'י״ד כסלו תשפ״ז', year: 5787, yearValue: 700, yearMatches: matchesFor(700) },
+        hebrew: { he: 'י״ד כסלו תשפ״ז', year: 5787, yearValue: 700, yearMatches: matchesFor(700, [], lies) },
         parsha: { en: 'Bereshis', he: 'בראשית', shabbos: date },
-        daf: dafObj(date, lies), find: null, personal: null, notes: [],
+        daf: dafObj(date, lies), find: null, personal, notes: [],
       });
     }
     return sendJson(res, 404, { error: { code: 'not_found', message: 'No such route.', hint: 'Try /v1/health.' } });
@@ -433,13 +526,13 @@ function dafObj(date, lies) {
   return { tractate: fixed.tractate, en: fixed.en, he: 'מסכת', daf: fixed.daf, approximate: false, textSource: 'Bavli' };
 }
 
-function namePasuk(name) {
+function namePasuk(name, lies = {}) {
   const first = name[0];
   const last = name[name.length - 1];
   const texts = [`${first}אאא אאא${last}`, `${first}בבב בבב${last}`];
-  const verses = texts.map((text, i) => ({
+  const verses = texts.map((text, i) => addEnglish({
     text, textMarked: text, source: source('genesis', 1, i + 1), containsName: text.includes(name),
-  }));
+  }, 'genesis', 1, i + 1, lies));
   return { name, first, last, count: verses.length, verses, notes: [] };
 }
 
@@ -462,7 +555,11 @@ function startMcp(port, lies, tls, key) {
   const hebrewParams = new Set(['q', 'claim', 'equation', 'names', 'name', 'letters', 'word', 'name', 'parsha']);
   const toolList = TOOLS.map(([name, required, optional]) => ({
     name,
-    description: `The ${name} tool answers one kind of gematria question and returns the value, the matches and a note about rarity so a person can act on the answer without guessing.`,
+    description:
+      `The ${name} tool answers one kind of gematria question and returns the value, the matches and a note about rarity so a person can act on the answer without guessing.` +
+      (!lies.noEnglish && ENGLISH_TOOLS.has(name)
+        ? ' Every pasuk comes with its English translation (JPS 1917) beside the Hebrew.'
+        : ''),
     inputSchema: {
       type: 'object',
       properties: Object.fromEntries([...required, ...optional].map((p) => [p, { type: 'string', description: `The ${p} for the ${name} tool.` }])),
@@ -503,7 +600,13 @@ function startMcp(port, lies, tls, key) {
       if (why) {
         return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text: `Bad input: ${why}. Send Hebrew letters or a valid value.` }] } };
       }
-      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'ok' }], structuredContent: { ok: true } } };
+      const english = lies.noEnglish
+        ? undefined
+        : lies.wrongEnglish
+          ? `${ENGLISH['genesis 1:1'].slice(0, -1)} and Mars.`
+          : ENGLISH['genesis 1:1'];
+      const text = ENGLISH_TOOLS.has(name) && english !== undefined ? `ok\n  ${english}` : 'ok';
+      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], structuredContent: { ok: true } } };
     }
     return { jsonrpc: '2.0', id, error: { code: -32601, message: 'Method not found.' } };
   }

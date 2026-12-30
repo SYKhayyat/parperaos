@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { BaalHaturim, Breakdown, Daf, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
 import {
   matchLine,
+  renderAcrostic,
   renderBaalHaturim,
   renderBreakdown,
   renderCheck,
   renderDaf,
+  renderExploreVerse,
   renderLookup,
   renderNamePasuk,
   renderSimcha,
@@ -13,6 +15,7 @@ import {
   renderToday,
 } from './render.js';
 import {
+  acrosticFixture,
   baalHaturimFixture,
   breakdownFixture,
   checkFixture,
@@ -22,6 +25,7 @@ import {
   simchaFixture,
   skipsFixture,
   todayFixture,
+  verseFixture,
 } from './fixtures.js';
 
 describe('counts read correctly in the singular', () => {
@@ -215,5 +219,89 @@ describe('Kitzur Baal HaTurim', () => {
 
   it('names the work in the empty message', () => {
     expect(renderBaalHaturim(baalHaturimFixture)).toContain('No Kitzur Baal HaTurim comments found.');
+  });
+});
+
+describe('English beside the Hebrew', () => {
+  const genesis = "In the beginning God created the heaven and the earth.";
+
+  it('prints the English on the line under a match and leaves it off when absent', () => {
+    const withEnglish = matchLine({ ...lookupFixture.matches[0], english: genesis });
+    expect(withEnglish).toContain(genesis);
+    expect(withEnglish.split('\n')[1]).toBe(`  ${genesis}`);
+    const plain = matchLine({ ...lookupFixture.matches[0], english: undefined });
+    expect(plain.split('\n')).toHaveLength(1);
+  });
+
+  it('prints the English for lookup matches and appearsInTanach', () => {
+    const text = renderLookup(lookupFixture);
+    expect(text).toContain(lookupFixture.matches[0].english!);
+    expect(text).toContain(lookupFixture.appearsInTanach!.english!);
+  });
+
+  it('prints the English under each pasuk of name_pasuk', () => {
+    const text = renderNamePasuk(namePasukFixture);
+    expect(text).toContain(namePasukFixture.verses[0].english!);
+    expect(renderNamePasuk({ ...namePasukFixture, verses: [{ ...namePasukFixture.verses[0], english: undefined }] })).not.toContain('Out of my straits');
+  });
+
+  it('prints the English under an acrostic pasuk', () => {
+    expect(renderAcrostic(acrosticFixture)).toContain(acrosticFixture.verses[0].english!);
+  });
+
+  it('prints the English of the verse being explored and of each same-value match', () => {
+    const text = renderExploreVerse({ ...verseFixture, sameValue: [lookupFixture.matches[0]] });
+    expect(text).toContain(genesis);
+    expect(text).toContain(lookupFixture.matches[0].english!);
+  });
+
+  it('prints the English under a Baal HaTurim comment', () => {
+    const text = renderBaalHaturim({
+      items: [
+        {
+          source: { book: 'genesis', chapter: 1, verse: 1, en: 'Genesis 1:1', he: 'בראשית א:א' },
+          text: 'ברא שראה',
+          mentionsGematria: false,
+          english: genesis,
+        },
+      ],
+      notes: [],
+    });
+    expect(text).toContain(`  ${genesis}`);
+  });
+
+  it('prints the English of the parsha side of a daf bridge', () => {
+    const onDaf: PageMatch = { text: 'אל שדי', value: 345, words: 2, isUnit: true, where: 'Temurah 4a' };
+    const inParsha: PageMatch = { ...onDaf, where: 'Genesis 1:1', english: genesis };
+    const text = renderDaf({ ...dafFixture, query: null, matches: [], bridges: [{ value: 345, onDaf, inParsha }] });
+    expect(text).toContain(`  ${genesis}`);
+  });
+
+  it('prints the English of the first verse of the kapitel Tehillim', () => {
+    const text = renderSimcha({
+      ...simchaFixture,
+      tehillim: { kapitel: 24, firstVerse: 'לדוד מזמור', firstVerseEnglish: 'A Psalm of David.' },
+    });
+    expect(text).toContain('Tehillim kapitel 24: לדוד מזמור');
+    expect(text).toContain('  A Psalm of David.');
+  });
+
+  it('prints the English of the parsha page matches and Tanach matches in a simcha', () => {
+    const text = renderSimcha({
+      ...simchaFixture,
+      tanachMatches: [{ ...lookupFixture.matches[0], english: genesis }],
+    });
+    expect(text).toContain(simchaFixture.parshaMatches[0].matches[0].english!);
+    expect(text).toContain(genesis);
+  });
+
+  it('prints the English of page matches that come from a pasuk in today', () => {
+    const inParsha: PageMatch = { text: 'אל שדי', value: 345, words: 2, isUnit: true, where: 'Genesis 1:1', english: genesis };
+    const text = renderToday({
+      ...todayFixture,
+      find: { value: 345, onDaf: { ...inParsha, where: 'Temurah 4a', english: undefined }, inParsha },
+      personal: { text: 'משה', value: 345, inParsha: [inParsha], onDaf: [], inTanach: [] },
+    });
+    expect(text).toContain(`  ${genesis}`);
   });
 });

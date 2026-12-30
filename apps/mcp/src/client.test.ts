@@ -195,6 +195,27 @@ describe('tools/list', () => {
     }
   });
 
+  it('every tool that returns English says so in its description', async () => {
+    const { tools } = await client.listTools();
+    const withEnglish = [
+      'gematria_lookup',
+      'solve_gematria_equation',
+      'connect_names',
+      'name_pasuk',
+      'simcha_vort',
+      'find_acrostic',
+      'explore_verse',
+      'match_daf_yomi',
+      'gematria_today',
+      'search_baal_haturim',
+    ];
+    for (const toolName of withEnglish) {
+      const tool = tools.find((t) => t.name === toolName);
+      expect(tool?.description, toolName).toMatch(/English/);
+      expect(tool?.description, toolName).toContain('JPS 1917');
+    }
+  });
+
   it('gematria_lookup says how the matches are ordered', async () => {
     const tool = (await client.listTools()).tools.find((t) => t.name === 'gematria_lookup');
     const description = tool?.description ?? '';

@@ -17,6 +17,7 @@ const matchSchema = z.object({
   source: sourceSchema,
   isUnit: z.boolean(),
   reading: z.literal('kri').optional(),
+  english: z.string().optional(),
 });
 
 const raritySchema = z.object({
@@ -32,6 +33,7 @@ const pageMatchSchema = z.object({
   words: z.number(),
   isUnit: z.boolean(),
   where: z.string(),
+  english: z.string().optional(),
 });
 
 const dafInfoSchema = z.object({
@@ -54,6 +56,7 @@ const namePasukSchema = z.object({
       textMarked: z.string(),
       source: sourceSchema,
       containsName: z.boolean(),
+      english: z.string().optional(),
     }),
   ),
   notes: z.array(z.string()),
@@ -145,6 +148,7 @@ export const acrosticOutput = z.object({
       text: z.string(),
       phrase: z.string(),
       source: sourceSchema,
+      english: z.string().optional(),
     }),
   ),
   notes: z.array(z.string()),
@@ -170,6 +174,7 @@ export const exploreVerseOutput = z.object({
   parsha: z.string().nullable(),
   text: z.string(),
   textMarked: z.string(),
+  english: z.string().optional(),
   value: z.number(),
   letterCount: z.number(),
   wordCount: z.number(),
@@ -185,6 +190,7 @@ export const baalHaturimOutput = z.object({
       source: sourceSchema,
       text: z.string(),
       mentionsGematria: z.boolean(),
+      english: z.string().optional(),
     }),
   ),
   notes: z.array(z.string()),
@@ -258,6 +264,8 @@ export const simchaOutput = z.object({
   pesukim: z.array(namePasukSchema),
   daf: dafInfoSchema.nullable(),
   dafMatches: z.array(pageMatchSchema),
-  tehillim: z.object({ kapitel: z.number(), firstVerse: z.string() }).nullable(),
+  tehillim: z
+    .object({ kapitel: z.number(), firstVerse: z.string(), firstVerseEnglish: z.string().optional() })
+    .nullable(),
   notes: z.array(z.string()),
 });

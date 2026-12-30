@@ -1,0 +1,441 @@
+const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+
+function nullable(schema: Record<string, unknown>) {
+  return { oneOf: [schema, { type: 'null' }] };
+}
+
+function arrayOf(items: Record<string, unknown>) {
+  return { type: 'array', items };
+}
+
+const ENGLISH_DESCRIPTION =
+  'The whole pasuk the item stands in, in the JPS 1917 English translation (The Holy Scriptures: A New Translation, public domain, via Sefaria), as plain text.';
+
+const SOURCE = {
+  type: 'object',
+  required: ['book', 'chapter', 'verse', 'en', 'he'],
+  properties: {
+    book: { type: 'string' },
+    chapter: { type: 'integer' },
+    verse: { type: 'integer' },
+    en: { type: 'string' },
+    he: { type: 'string' },
+  },
+};
+
+const MATCH = {
+  type: 'object',
+  required: ['text', 'value', 'kind', 'words', 'occurrences', 'source', 'isUnit'],
+  properties: {
+    text: { type: 'string' },
+    value: { type: 'integer' },
+    kind: { type: 'string', enum: ['verse', 'sequence'] },
+    words: { type: 'integer' },
+    occurrences: { type: 'integer' },
+    source: ref('Source'),
+    isUnit: { type: 'boolean' },
+    reading: { type: 'string', enum: ['kri'] },
+    english: { type: 'string', description: ENGLISH_DESCRIPTION },
+  },
+};
+
+const PAGE_MATCH = {
+  type: 'object',
+  required: ['text', 'value', 'words', 'isUnit', 'where'],
+  properties: {
+    text: { type: 'string' },
+    value: { type: 'integer' },
+    words: { type: 'integer' },
+    isUnit: { type: 'boolean' },
+    where: { type: 'string', description: 'The daf and amud, or a pasuk reference such as Genesis 1:1.' },
+    english: {
+      type: 'string',
+      description: `${ENGLISH_DESCRIPTION} A PageMatch from the daf's own Gemara text has no english.`,
+    },
+  },
+};
+
+const RARITY = {
+  type: 'object',
+  required: ['distinctTexts', 'percent', 'label', 'note'],
+  properties: {
+    distinctTexts: { type: 'integer' },
+    percent: { type: 'number' },
+    label: { type: 'string', enum: ['very rare', 'rare', 'uncommon', 'common'] },
+    note: { type: 'string' },
+  },
+};
+
+const DAF_INFO = {
+  type: 'object',
+  required: ['tractate', 'en', 'he', 'daf', 'approximate', 'textSource'],
+  properties: {
+    tractate: { type: 'string' },
+    en: { type: 'string' },
+    he: { type: 'string' },
+    daf: { type: 'integer' },
+    approximate: { type: 'boolean' },
+    textSource: { type: 'string' },
+  },
+};
+
+const NAME_PASUK = {
+  type: 'object',
+  required: ['name', 'first', 'last', 'count', 'verses', 'notes'],
+  properties: {
+    name: { type: 'string' },
+    first: { type: 'string' },
+    last: { type: 'string' },
+    count: { type: 'integer' },
+    verses: arrayOf({
+      type: 'object',
+      required: ['text', 'textMarked', 'source', 'containsName'],
+      properties: {
+        text: { type: 'string' },
+        textMarked: { type: 'string' },
+        source: ref('Source'),
+        containsName: { type: 'boolean' },
+        english: { type: 'string', description: ENGLISH_DESCRIPTION },
+      },
+    }),
+    notes: arrayOf({ type: 'string' }),
+  },
+};
+
+const NOTES = arrayOf({ type: 'string' });
+const FINDS = {
+  type: 'object',
+  required: ['value', 'onDaf', 'inParsha'],
+  properties: {
+    value: { type: 'integer' },
+    onDaf: ref('PageMatch'),
+    inParsha: ref('PageMatch'),
+  },
+};
+
+export const COMPONENT_SCHEMAS = {
+  Source: SOURCE,
+  Match: MATCH,
+  PageMatch: PAGE_MATCH,
+  Rarity: RARITY,
+  Lookup: {
+    type: 'object',
+    required: ['query', 'kind', 'text', 'value', 'method', 'count', 'matches', 'rarity', 'appearsInTanach', 'filters', 'notes'],
+    properties: {
+      query: { type: 'string' },
+      kind: { type: 'string', enum: ['number', 'text'] },
+      text: { type: ['string', 'null'] },
+      value: { type: 'integer' },
+      method: { type: 'string' },
+      count: { type: 'integer' },
+      matches: arrayOf(ref('Match')),
+      rarity: nullable(ref('Rarity')),
+      appearsInTanach: nullable(ref('Match')),
+      filters: { type: 'object', additionalProperties: { type: ['string', 'number'] } },
+      notes: NOTES,
+    },
+  },
+  Breakdown: {
+    type: 'object',
+    required: ['text', 'letterCount', 'wordCount', 'standard', 'methods'],
+    properties: {
+      text: { type: 'string' },
+      letterCount: { type: 'integer' },
+      wordCount: { type: 'integer' },
+      standard: {
+        type: 'object',
+        required: ['letters', 'words', 'total'],
+        properties: {
+          letters: arrayOf({
+            type: 'object',
+            required: ['letter', 'value'],
+            properties: { letter: { type: 'string' }, value: { type: 'integer' } },
+          }),
+          words: arrayOf({
+            type: 'object',
+            required: ['word', 'value'],
+            properties: { word: { type: 'string' }, value: { type: 'integer' } },
+          }),
+          total: { type: 'integer' },
+        },
+      },
+      methods: arrayOf({
+        type: 'object',
+        required: ['id', 'he', 'en', 'value', 'describe'],
+        properties: {
+          id: { type: 'string' },
+          he: { type: 'string' },
+          en: { type: 'string' },
+          value: { type: 'integer' },
+          describe: { type: 'string' },
+        },
+      }),
+    },
+  },
+  Check: {
+    type: 'object',
+    required: ['claim', 'sides', 'correct', 'difference', 'worksWith', 'methodsTried', 'rarity', 'verdict'],
+    properties: {
+      claim: { type: 'string' },
+      sides: arrayOf({
+        type: 'object',
+        required: ['expression', 'value', 'terms'],
+        properties: {
+          expression: { type: 'string' },
+          value: { type: 'integer' },
+          terms: arrayOf({
+            type: 'object',
+            required: ['text', 'value', 'factor'],
+            properties: {
+              text: { type: 'string' },
+              value: { type: 'integer' },
+              factor: { type: 'integer' },
+            },
+          }),
+        },
+      }),
+      correct: { type: 'boolean' },
+      difference: { type: 'integer' },
+      worksWith: arrayOf({
+        type: 'object',
+        required: ['method', 'en', 'note'],
+        properties: { method: { type: 'string' }, en: { type: 'string' }, note: { type: 'string' } },
+      }),
+      methodsTried: { type: 'integer' },
+      rarity: ref('Rarity'),
+      verdict: { type: 'string' },
+    },
+  },
+  Solve: {
+    type: 'object',
+    required: ['equation', 'unknownValue', 'matches', 'notes'],
+    properties: {
+      equation: { type: 'string' },
+      unknownValue: { type: 'integer' },
+      matches: arrayOf(ref('Match')),
+      notes: NOTES,
+    },
+  },
+  Connect: {
+    type: 'object',
+    required: ['names', 'sum', 'difference', 'sameValue', 'sumMatches', 'bridges', 'sharedByMethod', 'notes'],
+    properties: {
+      names: arrayOf({
+        type: 'object',
+        required: ['text', 'value'],
+        properties: { text: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      sum: { type: 'integer' },
+      difference: { type: ['integer', 'null'] },
+      sameValue: { type: 'boolean' },
+      sumMatches: arrayOf(ref('Match')),
+      bridges: arrayOf({
+        type: 'object',
+        required: ['from', 'to', 'gap', 'matches'],
+        properties: {
+          from: { type: 'string' },
+          to: { type: 'string' },
+          gap: { type: 'integer' },
+          matches: arrayOf(ref('Match')),
+        },
+      }),
+      sharedByMethod: arrayOf({
+        type: 'object',
+        required: ['method', 'value'],
+        properties: { method: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      notes: NOTES,
+    },
+  },
+  NamePasuk: NAME_PASUK,
+  Acrostic: {
+    type: 'object',
+    required: ['letters', 'end', 'verses', 'notes'],
+    properties: {
+      letters: { type: 'string' },
+      end: { type: 'string', enum: ['first', 'last'] },
+      verses: arrayOf({
+        type: 'object',
+        required: ['text', 'phrase', 'source'],
+        properties: {
+          text: { type: 'string' },
+          phrase: { type: 'string' },
+          source: ref('Source'),
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      notes: NOTES,
+    },
+  },
+  Skips: {
+    type: 'object',
+    required: ['word', 'book', 'found', 'totalFound', 'expectedByChance', 'note'],
+    properties: {
+      word: { type: 'string' },
+      book: { type: 'string' },
+      found: arrayOf({
+        type: 'object',
+        required: ['skip', 'start', 'end'],
+        properties: { skip: { type: 'integer' }, start: ref('Source'), end: ref('Source') },
+      }),
+      totalFound: { type: 'integer' },
+      expectedByChance: { type: 'number' },
+      note: { type: 'string' },
+    },
+  },
+  ExploreVerse: {
+    type: 'object',
+    required: ['source', 'parsha', 'text', 'textMarked', 'value', 'letterCount', 'wordCount', 'words', 'sameValue', 'rarity', 'baalHaturim'],
+    properties: {
+      source: ref('Source'),
+      parsha: { type: ['string', 'null'] },
+      text: { type: 'string' },
+      textMarked: { type: 'string' },
+      english: { type: 'string', description: ENGLISH_DESCRIPTION },
+      value: { type: 'integer' },
+      letterCount: { type: 'integer' },
+      wordCount: { type: 'integer' },
+      words: arrayOf({
+        type: 'object',
+        required: ['word', 'value'],
+        properties: { word: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      sameValue: arrayOf(ref('Match')),
+      rarity: ref('Rarity'),
+      baalHaturim: arrayOf({ type: 'string' }),
+    },
+  },
+  BaalHaturim: {
+    type: 'object',
+    required: ['items', 'notes'],
+    properties: {
+      items: arrayOf({
+        type: 'object',
+        required: ['source', 'text', 'mentionsGematria'],
+        properties: {
+          source: ref('Source'),
+          text: { type: 'string' },
+          mentionsGematria: { type: 'boolean' },
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      notes: NOTES,
+    },
+  },
+  Daf: {
+    type: 'object',
+    required: ['daf', 'date', 'query', 'matches', 'bridges', 'parsha', 'notes'],
+    properties: {
+      daf: ref('DafInfo'),
+      date: { type: ['string', 'null'] },
+      query: nullable({
+        type: 'object',
+        required: ['text', 'value'],
+        properties: { text: { type: ['string', 'null'] }, value: { type: 'integer' } },
+      }),
+      matches: arrayOf(ref('PageMatch')),
+      bridges: arrayOf({
+        type: 'object',
+        required: ['value', 'onDaf', 'inParsha'],
+        properties: { value: { type: 'integer' }, onDaf: ref('PageMatch'), inParsha: ref('PageMatch') },
+      }),
+      parsha: { type: ['string', 'null'] },
+      notes: NOTES,
+    },
+  },
+  Today: {
+    type: 'object',
+    required: ['date', 'timezone', 'hebrew', 'parsha', 'daf', 'find', 'personal', 'notes'],
+    properties: {
+      date: { type: 'string' },
+      timezone: { type: 'string' },
+      hebrew: {
+        type: 'object',
+        required: ['he', 'year', 'yearValue', 'yearMatches'],
+        properties: {
+          he: { type: 'string' },
+          year: { type: 'integer' },
+          yearValue: { type: 'integer' },
+          yearMatches: arrayOf(ref('Match')),
+        },
+      },
+      parsha: {
+        type: 'object',
+        required: ['en', 'he', 'shabbos'],
+        properties: {
+          en: { type: 'string' },
+          he: { type: 'string' },
+          special: { type: 'string' },
+          shabbos: { type: 'string' },
+        },
+      },
+      daf: ref('DafInfo'),
+      find: nullable(FINDS),
+      personal: nullable({
+        type: 'object',
+        required: ['text', 'value', 'inParsha', 'onDaf', 'inTanach'],
+        properties: {
+          text: { type: 'string' },
+          value: { type: 'integer' },
+          inParsha: arrayOf(ref('PageMatch')),
+          onDaf: arrayOf(ref('PageMatch')),
+          inTanach: arrayOf(ref('Match')),
+        },
+      }),
+      notes: NOTES,
+    },
+  },
+  Simcha: {
+    type: 'object',
+    required: ['names', 'sum', 'date', 'hebrewDate', 'parsha', 'year', 'parshaMatches', 'tanachMatches', 'pesukim', 'daf', 'dafMatches', 'tehillim', 'notes'],
+    properties: {
+      names: arrayOf({
+        type: 'object',
+        required: ['text', 'value'],
+        properties: { text: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      sum: { type: 'integer' },
+      date: { type: ['string', 'null'] },
+      hebrewDate: { type: ['string', 'null'] },
+      parsha: nullable({
+        type: 'object',
+        required: ['en', 'he'],
+        properties: { en: { type: 'string' }, he: { type: 'string' } },
+      }),
+      year: nullable({
+        type: 'object',
+        required: ['he', 'value'],
+        properties: { he: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      parshaMatches: arrayOf({
+        type: 'object',
+        required: ['for', 'matches'],
+        properties: { for: { type: 'string' }, matches: arrayOf(ref('PageMatch')) },
+      }),
+      tanachMatches: arrayOf(ref('Match')),
+      pesukim: arrayOf(ref('NamePasuk')),
+      daf: nullable(ref('DafInfo')),
+      dafMatches: arrayOf(ref('PageMatch')),
+      tehillim: nullable({
+        type: 'object',
+        required: ['kapitel', 'firstVerse'],
+        properties: {
+          kapitel: { type: 'integer' },
+          firstVerse: { type: 'string' },
+          firstVerseEnglish: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      notes: NOTES,
+    },
+  },
+  DafInfo: DAF_INFO,
+  Health: {
+    type: 'object',
+    required: ['ok', 'corpus', 'counts'],
+    properties: {
+      ok: { type: 'boolean', const: true },
+      corpus: { type: ['string', 'null'] },
+      counts: { type: 'object', additionalProperties: { type: 'integer' } },
+    },
+  },
+};

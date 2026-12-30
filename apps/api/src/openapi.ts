@@ -1,3 +1,5 @@
+import { COMPONENT_SCHEMAS } from './schemas';
+
 const ERROR_SCHEMA = {
   type: 'object',
   required: ['error'],
@@ -21,8 +23,15 @@ function errorResponse(description: string) {
   };
 }
 
-function jsonResponse(description: string) {
-  return { description, content: { 'application/json': { schema: { type: 'object' } } } };
+function jsonResponse(description: string, schema: string | null = null) {
+  return {
+    description,
+    content: {
+      'application/json': {
+        schema: schema === null ? { type: 'object' } : { $ref: `#/components/schemas/${schema}` },
+      },
+    },
+  };
 }
 
 const COMMON_RESPONSES = {
@@ -48,7 +57,9 @@ export const OPENAPI = {
     version: '1.0.0',
     description:
       'A gematria index of Tanach: values, phrases, verses, daf yomi and parsha. ' +
-      'Every route is GET, needs Authorization: Bearer <key>, and answers JSON.',
+      'Every route is GET, needs Authorization: Bearer <key>, and answers JSON. ' +
+      'Matches, verses and page matches that come from a pasuk carry the English of the whole pasuk. ' +
+      'English: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria.',
   },
   servers: [{ url: 'https://gematria-api.siachshai.online' }],
   security: [{ bearerAuth: [] }],
@@ -56,7 +67,7 @@ export const OPENAPI = {
     securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', description: 'The class key, sent as Authorization: Bearer <key>.' },
     },
-    schemas: { Error: ERROR_SCHEMA },
+    schemas: { Error: ERROR_SCHEMA, ...COMPONENT_SCHEMAS },
   },
   paths: {
     '/': {
@@ -86,7 +97,7 @@ export const OPENAPI = {
           param('method', 'Gematria method, default standard.', { type: 'string' }),
           param('limit', 'How many matches to return, default 20.', { type: 'integer', minimum: 1, maximum: 100 }),
         ],
-        responses: { '200': jsonResponse('The value, its matches and how rare the value is; rarity is null for methods other than standard.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The value, its matches and how rare the value is; rarity is null for methods other than standard.', 'Lookup'), ...COMMON_RESPONSES },
       },
     },
     '/v1/breakdown': {
@@ -94,7 +105,7 @@ export const OPENAPI = {
         summary: 'The arithmetic letter by letter, in every method.',
         operationId: 'breakdown',
         parameters: [param('q', 'Hebrew text to break down.', { type: 'string' }, true)],
-        responses: { '200': jsonResponse('Letters, words and totals in every method.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('Letters, words and totals in every method.', 'Breakdown'), ...COMMON_RESPONSES },
       },
     },
     '/v1/check': {
@@ -104,7 +115,7 @@ export const OPENAPI = {
         parameters: [
           param('claim', 'A claim of the form "משיח = נחש", terms joined by + or -.', { type: 'string' }, true),
         ],
-        responses: { '200': jsonResponse('The two sides, the verdict and the methods that work.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The two sides, the verdict and the methods that work.', 'Check'), ...COMMON_RESPONSES },
       },
     },
     '/v1/solve': {
@@ -115,7 +126,7 @@ export const OPENAPI = {
           param('equation', 'An equation with exactly one ?, for example "משה + ? = תורה".', { type: 'string' }, true),
           param('limit', 'How many matches to return.', { type: 'integer', minimum: 1, maximum: 100 }),
         ],
-        responses: { '200': jsonResponse('The unknown value and the words that have it.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The unknown value and the words that have it.', 'Solve'), ...COMMON_RESPONSES },
       },
     },
     '/v1/connect': {
@@ -125,7 +136,7 @@ export const OPENAPI = {
         parameters: [
           param('names', 'Two to five names, separated by commas or +.', { type: 'string' }, true),
         ],
-        responses: { '200': jsonResponse('Shared values, sum matches and bridges between the names.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('Shared values, sum matches and bridges between the names.', 'Connect'), ...COMMON_RESPONSES },
       },
     },
     '/v1/name-pasuk': {
@@ -133,7 +144,7 @@ export const OPENAPI = {
         summary: 'Pesukim that begin and end with the letters of a name.',
         operationId: 'namePasuk',
         parameters: [param('name', 'A Hebrew name.', { type: 'string' }, true)],
-        responses: { '200': jsonResponse('The pesukim and their sources.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The pesukim, their sources and their English.', 'NamePasuk'), ...COMMON_RESPONSES },
       },
     },
     '/v1/simcha': {
@@ -151,7 +162,7 @@ export const OPENAPI = {
           param('age', 'Age, for a birthday.', { type: 'integer', minimum: 1, maximum: 130 }),
           param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
         ],
-        responses: { '200': jsonResponse('The names, the day, the parsha and the matches.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The names, the day, the parsha and the matches.', 'Simcha'), ...COMMON_RESPONSES },
       },
     },
     '/v1/acrostic': {
@@ -162,7 +173,7 @@ export const OPENAPI = {
           param('letters', 'Two to twenty Hebrew letters.', { type: 'string' }, true),
           param('end', 'first for roshei teivos, last for sofei teivos.', { type: 'string', enum: ['first', 'last'] }),
         ],
-        responses: { '200': jsonResponse('The verses and the phrase that spells the letters.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The verses and the phrase that spells the letters.', 'Acrostic'), ...COMMON_RESPONSES },
       },
     },
     '/v1/skips': {
@@ -174,7 +185,7 @@ export const OPENAPI = {
           param('book', 'Book name, alias or slug, for example genesis, Genesis or Bereshit.', { type: 'string' }, true),
           param('max_skip', 'Largest skip to try, default 50.', { type: 'integer', minimum: 2, maximum: 500 }),
         ],
-        responses: { '200': jsonResponse('The skips found and the number expected by chance.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The skips found and the number expected by chance.', 'Skips'), ...COMMON_RESPONSES },
       },
     },
     '/v1/verse': {
@@ -184,7 +195,7 @@ export const OPENAPI = {
         parameters: [
           param('ref', 'A reference such as Genesis 1:1 or בראשית א:א.', { type: 'string' }, true),
         ],
-        responses: { '200': jsonResponse('The verse, its words and its matches.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The verse, its English, its words and its matches.', 'ExploreVerse'), ...COMMON_RESPONSES },
       },
     },
     '/v1/baal-haturim': {
@@ -195,7 +206,7 @@ export const OPENAPI = {
           param('ref', 'A verse reference.', { type: 'string' }),
           param('q', 'A Hebrew word or a number.', { type: 'string' }),
         ],
-        responses: { '200': jsonResponse('The Kitzur Baal HaTurim comments found, each with its own verse.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The Kitzur Baal HaTurim comments found, each with its own verse and that verse in English.', 'BaalHaturim'), ...COMMON_RESPONSES },
       },
     },
     '/v1/daf': {
@@ -209,7 +220,7 @@ export const OPENAPI = {
           param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
           param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
         ],
-        responses: { '200': jsonResponse('The daf, its matches and the bridges to the parsha.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The daf, its matches and the bridges to the parsha.', 'Daf'), ...COMMON_RESPONSES },
       },
     },
     '/v1/today': {
@@ -222,14 +233,14 @@ export const OPENAPI = {
           param('tz', 'Timezone, default America/New_York.', { type: 'string' }),
           param('il', 'true for Eretz Yisrael, default false.', { type: 'boolean' }),
         ],
-        responses: { '200': jsonResponse('The day: Hebrew date, parsha, daf and one find.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('The day: Hebrew date, parsha, daf and one find.', 'Today'), ...COMMON_RESPONSES },
       },
     },
     '/v1/health': {
       get: {
         summary: 'Whether the API is up, what corpus it holds and how much of it, from the counts kept in meta.',
         operationId: 'health',
-        responses: { '200': jsonResponse('ok, the corpus name and the row counts from meta, with no local path.'), ...COMMON_RESPONSES },
+        responses: { '200': jsonResponse('ok, the corpus name and the row counts from meta, with no local path.', 'Health'), ...COMMON_RESPONSES },
       },
     },
   },

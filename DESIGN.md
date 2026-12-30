@@ -34,6 +34,7 @@ Chosen because it has teamim, which the ranking needs. README credits it.
 - Ksiv is the indexed text. Kri rows are added and flagged `reading: "kri"`.
   A maqaf inside one half of a ksiv/kri pair separates words in the other half too (לך [לכה־]נא is two words either way).
 - Footnotes marked "ספרי ספרד ואשכנז" supply the Ashkenaz/Sefard spelling, which is what we index.
+- English with every pasuk: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria, plain text in its own `english` table. The extra English of Joshua 21:36-37 is skipped. The credit line appears in the README, the OpenAPI info and the site footer: "English: The Holy Scriptures: A New Translation (JPS 1917), public domain, via Sefaria."
 - GATE: Torah letter count must be 304,805 (Gen 78064, Ex 63529, Lev 44790, Num 63530, Deut 54892).
   Prototype with footnotes dropped but not applied: 304,801.
 - Verses with no words (textual gaps) are skipped, never stored as value 0.
@@ -48,6 +49,7 @@ Added: kri rows, and 4- and 5-word sequences where the trop makes them one unit.
     method_values(method, value, text, kind, first_ref)   -- distinct texts only
     baal_haturim(id, verse_id, text, mentions_gematria)
     dapim(ref, tractate, daf, amud, text)              -- one row per amud, tags and nikud removed, punctuation kept
+    english(book, chapter, verse, text, PRIMARY KEY(book, chapter, verse)) WITHOUT ROWID
     meta(key, value)                                    -- row counts, corpus name, build date
 Clustered on (value, rank): top 20 = 20 rows read, no second index to pay for.
 
@@ -84,6 +86,7 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
     /v1/health
+Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Bad input is 400 with a hint that says how to fix it (English name -> "send it in Hebrew letters"). Never a bare 500.
 Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
@@ -106,6 +109,8 @@ Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
 | search_baal_haturim | what the Baal HaTurim himself said, by pasuk, word or number |
 Descriptions say what comes back, when to use it, when to use a different tool, and "transliterate names to Hebrew first; if the
 spelling is uncertain, say which one you used". MCP prompts: `vort_for_a_simcha`, `daf_and_parsha`. All tools are read-only. Errors come back as readable tool errors.
+
+Tool text prints the English of each pasuk under the Hebrew; the tool descriptions of every tool that returns English say so.
 
 Honesty meter: the share of Tanach's distinct phrases with that value, and how many method choices were tried to get the match.
 

@@ -227,6 +227,14 @@ button:disabled {
   line-height: 1.9;
 }
 
+.match-english {
+  margin: 0.15rem 0 0;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .match-meta {
   margin: 0.2rem 0 0;
   font-size: 0.9rem;

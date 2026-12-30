@@ -19,6 +19,13 @@ export const BEARER = 'mcp-test-key';
 
 const genesis1_1 = { book: 'genesis', chapter: 1, verse: 1, en: 'Genesis 1:1', he: 'בראשית א:א' };
 const exodus2_10 = { book: 'exodus', chapter: 2, verse: 10, en: 'Exodus 2:10', he: 'שמות ב:י' };
+const ENGLISH = {
+  genesis1_1: 'In the beginning God created the heaven and the earth.',
+  genesis17_1: 'And when Abram was ninety years old and nine, the LORD appeared to Abram, and said unto him: ‘I am God Almighty; walk before Me, and be thou wholehearted.',
+  exodus2_10: 'And the child grew, and she brought him unto Pharaoh’s daughter, and he became her son. And she called his name Moses, and said: ‘Because I drew him out of the water.’',
+  psalms118_5: 'Out of my straits I called upon the LORD; He answered me with great enlargement.',
+  deuteronomy26_1: 'And it shall be, when thou art come in unto the land which the LORD thy God giveth thee for an inheritance, and dost possess it, and dwell therein;',
+};
 
 export const lookupFixture: Lookup = {
   query: 'משה',
@@ -36,6 +43,7 @@ export const lookupFixture: Lookup = {
       occurrences: 1,
       source: { book: 'genesis', chapter: 17, verse: 1, en: 'Genesis 17:1', he: 'בראשית יז:א' },
       isUnit: true,
+      english: ENGLISH.genesis17_1,
     },
   ],
   rarity: {
@@ -52,6 +60,7 @@ export const lookupFixture: Lookup = {
     occurrences: 1,
     source: exodus2_10,
     isUnit: true,
+    english: ENGLISH.exodus2_10,
   },
   filters: {},
   notes: ['Standard gematria.'],
@@ -127,6 +136,7 @@ export const namePasukFixture: NamePasuk = {
       textMarked: 'מן המצר קראתי יה ענני במרחב יה',
       source: { book: 'psalms', chapter: 118, verse: 5, en: 'Psalms 118:5', he: 'תהלים קיח:ה' },
       containsName: false,
+      english: ENGLISH.psalms118_5,
     },
   ],
   notes: ['Pesukim are sorted with those containing the name first.'],
@@ -145,7 +155,16 @@ export const simchaFixture: Simcha = {
   parshaMatches: [
     {
       for: 'חיים',
-      matches: [{ text: 'חיים', value: 68, words: 1, isUnit: true, where: 'Deuteronomy 26:1' }],
+      matches: [
+        {
+          text: 'חיים',
+          value: 68,
+          words: 1,
+          isUnit: true,
+          where: 'Deuteronomy 26:1',
+          english: ENGLISH.deuteronomy26_1,
+        },
+      ],
     },
   ],
   tanachMatches: [],
@@ -164,6 +183,7 @@ export const acrosticFixture: Acrostic = {
       text: 'אני לדודי ודודי לי',
       phrase: 'אני לדודי ודודי לי',
       source: { book: 'song-of-songs', chapter: 6, verse: 3, en: 'Song of Songs 6:3', he: 'שיר השירים ו:ג' },
+      english: 'I am my beloved’s, and my beloved is mine, That feedeth among the lilies.’',
     },
   ],
   notes: [],
@@ -183,6 +203,7 @@ export const verseFixture: ExploreVerse = {
   parsha: 'bereshit',
   text: 'בראשית ברא אלהים את השמים ואת הארץ',
   textMarked: 'בראשית ברא אלהים את השמים ואת הארץ',
+  english: ENGLISH.genesis1_1,
   value: 2701,
   letterCount: 28,
   wordCount: 7,
