@@ -1757,16 +1757,18 @@ async function main() {
   }
   const results = await runChecks(args);
   let failed = 0;
+  const lines = [];
   for (const r of results) {
-    if (r.ok && r.warn) console.log(`WARN ${r.name}: ${r.warn}`);
-    else if (r.ok) console.log(`PASS ${r.name}`);
+    if (r.ok && r.warn) lines.push(`WARN ${r.name}: ${r.warn}`);
+    else if (r.ok) lines.push(`PASS ${r.name}`);
     else {
       failed++;
-      console.log(`FAIL ${r.name} | sent: ${r.sent} | expected: ${r.expected} | came: ${r.came}`);
+      lines.push(`FAIL ${r.name} | sent: ${r.sent} | expected: ${r.expected} | came: ${r.came}`);
     }
   }
-  console.log(`${results.length - failed} passed, ${failed} failed`);
-  process.exit(failed ? 1 : 0);
+  lines.push(`${results.length - failed} passed, ${failed} failed`);
+  // Exiting before a pipe has taken everything would drop the last lines.
+  process.stdout.write(`${lines.join('\n')}\n`, () => process.exit(failed ? 1 : 0));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
