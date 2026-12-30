@@ -7,6 +7,7 @@ import {
   replaceName,
   breakdownUrl,
   buildUrl,
+  combineParams,
   cardFromLookup,
   drawCard,
   englishParams,
@@ -219,6 +220,7 @@ describe('assumed English spelling', () => {
     expect(view.map((v) => v.line)).toEqual(['Read Sarah as שרה (1)', 'Read Sara as שרה (1)']);
     expect(replaceName('Sarah + Sara', 'Sara', 'סרה')).toBe('Sarah + סרה');
     expect(replaceName('Sarah + 2', 'Moshe', 'משה')).toBe('Sarah + 2');
+    expect(replaceName('Moshe, Aharon', 'Aharon', 'אהרון')).toBe('Moshe, אהרון');
   });
 
   it('groups thousands in the assumed value', () => {
@@ -468,6 +470,16 @@ describe('stored key', () => {
     writeStoredKey(storage, '');
     expect(readStoredKey(storage)).toBe('');
     expect(storage.data.has(KEY_STORAGE)).toBe(false);
+  });
+});
+
+describe('combine form', () => {
+  it('sends the trimmed fields and drops the empty ones', () => {
+    const url = buildUrl('/v1/combine', combineParams(' משה, אהרן ', ' בשלח ', '', ''));
+    const sent = new URL(url).searchParams;
+    expect(sent.get('names')).toBe('משה, אהרן');
+    expect(sent.get('parsha')).toBe('בשלח');
+    expect([...sent.keys()]).toEqual(['names', 'parsha']);
   });
 });
 

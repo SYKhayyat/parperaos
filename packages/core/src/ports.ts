@@ -98,6 +98,7 @@ export interface IndexStore {
   versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]>;
   versesInParsha(slug: string): Promise<VerseRow[]>;
   chapter(book: string, chapter: number): Promise<VerseRow[]>;
+  versesInBook(book: string): Promise<VerseRow[]>;
   versesByEnds(first: string, last: string, limit: number): Promise<VerseRow[]>;
   acrostic(letters: string, end: 'first' | 'last', limit: number): Promise<VerseRow[]>;
   bookLetters(book: string): Promise<{ letters: string; verseStarts: { chapter: number; verse: number; at: number }[] }>;

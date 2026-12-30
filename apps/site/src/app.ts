@@ -1,4 +1,4 @@
-import type { ApiError, Breakdown, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Phrase, Today } from '@parperaos/engines';
+import type { ApiError, Breakdown, Combine, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Phrase, Today } from '@parperaos/engines';
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
@@ -21,6 +21,10 @@ export function englishParams(show: boolean): { english?: 'false' } {
 export const lookupUrl = (q: string, english = true): string => buildUrl('/v1/lookup', { q, ...englishParams(english) });
 export const breakdownUrl = (q: string): string => buildUrl('/v1/breakdown', { q });
 export const todayUrl = (english = true): string => buildUrl('/v1/today', englishParams(english));
+
+export function combineParams(names: string, parsha: string, book: string, chapter: string): Record<string, string> {
+  return { names: names.trim(), parsha: parsha.trim(), book: book.trim(), chapter: chapter.trim() };
+}
 
 export interface Problem {
   code: string;
@@ -542,6 +546,34 @@ function renderPhrase(phrase: Phrase, turn: (offset: number) => void, onSpelling
   result.hidden = false;
 }
 
+function renderCombine(data: Combine, onSpelling: (typed: string, hebrew: string) => void): void {
+  const box = byId('combine-result');
+  box.replaceChildren();
+  renderAssumed(box, data.assumed, onSpelling);
+  const list = node('ol', { class: 'matches' });
+  for (const found of data.results) {
+    const item = node('li', { class: 'match' });
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.expression));
+    item.append(node('p', { class: 'match-meta', dir: 'ltr' }, `${found.arithmetic} = ${formatNumber(found.value)}`));
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, found.text));
+    if (found.english) item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, found.english));
+    const meta = node('p', { class: 'match-meta' });
+    meta.append(
+      node('bdi', { dir: 'rtl', lang: 'he' }, found.source.he),
+      document.createTextNode(' · '),
+      node('bdi', { dir: 'ltr', lang: 'en' }, found.source.en),
+    );
+    item.append(meta);
+    list.append(item);
+  }
+  box.append(list);
+  for (const note of data.notes) {
+    const attrs = noteAttrs(note);
+    box.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+  }
+  box.hidden = false;
+}
+
 function renderToday(today: Today): void {
   const dl = byId<HTMLDListElement>('today-result');
   dl.replaceChildren();
@@ -600,6 +632,7 @@ function boot(): void {
   let shownQuery = '';
   let shownRef = '';
   let shownPhrase: { q: string; offset: number } | null = null;
+  let shownCombine: Record<string, string> | null = null;
   try {
     englishInput.checked = readShowEnglish(localStorage);
   } catch {
@@ -750,6 +783,40 @@ function boot(): void {
     void runPhrase(byId<HTMLInputElement>('phrase-q').value, 0);
   });
 
+  function combineFromForm(): Record<string, string> {
+    const value = (id: string): string => byId<HTMLInputElement>(id).value;
+    return combineParams(value('combine-names'), value('combine-parsha'), value('combine-book'), value('combine-chapter'));
+  }
+
+  async function runCombine(params: Record<string, string>): Promise<void> {
+    const status = byId('combine-status');
+    const box = byId('combine-result');
+    box.hidden = true;
+    if (!key) {
+      status.textContent = NO_KEY_LINE;
+      return;
+    }
+    status.textContent = 'מחשב…';
+    const response = await requestJson<Combine>('/v1/combine', { ...params, ...englishParams(englishInput.checked) }, key);
+    if (!response.ok) {
+      renderProblem(status, response.problem, () => void runCombine(params));
+      return;
+    }
+    status.textContent = response.data.results.length === 0 ? 'אין תוצאות להצגה.' : '';
+    shownCombine = params;
+    renderCombine(response.data, (typed, hebrew) => {
+      const names = replaceName(params.names, typed, hebrew);
+      byId<HTMLInputElement>('combine-names').value = names;
+      void runCombine({ ...params, names });
+    });
+  }
+
+  byId<HTMLFormElement>('combine-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    rememberKey();
+    void runCombine(combineFromForm());
+  });
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     rememberKey();
@@ -766,6 +833,7 @@ function boot(): void {
     if (shownQuery) void runLookup(shownQuery);
     if (shownRef) void runPassage(shownRef);
     if (shownPhrase) void runPhrase(shownPhrase.q, shownPhrase.offset);
+    if (shownCombine) void runCombine(shownCombine);
   });
 
   keyInput.addEventListener('input', rememberKey);

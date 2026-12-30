@@ -297,6 +297,43 @@ export const COMPONENT_SCHEMAS = {
       notes: NOTES,
     },
   },
+  Combine: {
+    type: 'object',
+    required: ['names', 'place', 'useAll', 'totalFound', 'results', 'cut', 'notes'],
+    properties: {
+      names: arrayOf({
+        type: 'object',
+        required: ['text', 'value'],
+        properties: { text: { type: 'string' }, value: { type: 'integer' } },
+      }),
+      place: {
+        type: 'object',
+        required: ['kind', 'en'],
+        properties: { kind: { type: 'string', enum: ['parsha', 'book', 'chapter'] }, en: { type: 'string' } },
+      },
+      useAll: { type: 'boolean' },
+      totalFound: { type: 'integer' },
+      results: arrayOf({
+        type: 'object',
+        required: ['expression', 'arithmetic', 'value', 'text', 'kind', 'words', 'isUnit', 'source', 'pasuk'],
+        properties: {
+          expression: { type: 'string' },
+          arithmetic: { type: 'string' },
+          value: { type: 'integer' },
+          text: { type: 'string' },
+          kind: { type: 'string', enum: ['verse', 'sequence'] },
+          words: { type: 'integer' },
+          isUnit: { type: 'boolean' },
+          source: ref('Source'),
+          pasuk: { type: 'string' },
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      cut: { type: 'boolean' },
+      notes: NOTES,
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
+    },
+  },
   NamePasuk: NAME_PASUK,
   Acrostic: {
     type: 'object',

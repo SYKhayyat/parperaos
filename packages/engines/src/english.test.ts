@@ -4,6 +4,7 @@ import { memoryStore } from './testing';
 import { TEST_ENGLISH } from './testdata';
 import { lookup } from './lookup';
 import { solve } from './solve';
+import { combine } from './combine';
 import { connect } from './connect';
 import { namePasuk } from './namePasuk';
 import { acrostic } from './acrostic';
@@ -303,6 +304,7 @@ describe('English turned off', () => {
     ['lookup', (s) => lookup(s, { q: 'בראשית', ...off }, ctx)],
     ['solve', (s) => solve(s, { equation: '? = 345', ...off }, ctx)],
     ['connect', (s) => connect(s, { names: ['משה', 'תורה'], ...off }, ctx)],
+    ['combine', (s) => combine(s, { names: ['חיים', 'שרה'], parsha: 'bereshit', ...off }, ctx)],
     ['namePasuk', (s) => namePasuk(s, { name: 'משה', ...off }, ctx)],
     ['acrostic', (s) => acrostic(s, { letters: 'אלול', ...off }, ctx)],
     ['exploreVerse', (s) => exploreVerse(s, { ref: 'Deuteronomy 6:4', ...off }, ctx)],

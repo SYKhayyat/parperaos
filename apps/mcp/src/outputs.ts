@@ -165,6 +165,30 @@ export const connectOutput = z.object({
   notes: z.array(z.string()),
 });
 
+export const combineOutput = z.object({
+  names: z.array(z.object({ text: z.string(), value: z.number() })),
+  place: z.object({ kind: z.enum(['parsha', 'book', 'chapter']), en: z.string() }),
+  useAll: z.boolean(),
+  totalFound: z.number(),
+  results: z.array(
+    z.object({
+      expression: z.string(),
+      arithmetic: z.string(),
+      value: z.number(),
+      text: z.string(),
+      kind: z.enum(['verse', 'sequence']),
+      words: z.number(),
+      isUnit: z.boolean(),
+      source: sourceSchema,
+      pasuk: z.string(),
+      english: z.string().optional(),
+    }),
+  ),
+  cut: z.boolean(),
+  notes: z.array(z.string()),
+  assumed: assumedSchema,
+});
+
 export const namePasukOutput = namePasukSchema;
 
 export const acrosticOutput = z.object({

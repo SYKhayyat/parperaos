@@ -336,6 +336,10 @@ export function memoryStore(): IndexStore {
       return verses.filter((v) => v.parsha === slug).map((v) => ({ ...v }));
     },
 
+    async versesInBook(book: string): Promise<VerseRow[]> {
+      return sortedVerses.filter((v) => v.book === book).map((v) => ({ ...v }));
+    },
+
     async chapter(book: string, chapter: number): Promise<VerseRow[]> {
       return verses.filter((v) => v.book === book && v.chapter === chapter).map((v) => ({ ...v }));
     },

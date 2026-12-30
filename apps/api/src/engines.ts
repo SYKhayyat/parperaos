@@ -5,6 +5,7 @@ export {
   check,
   solve,
   connect,
+  combine,
   namePasuk,
   simcha,
   acrostic,

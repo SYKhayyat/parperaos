@@ -104,6 +104,30 @@ export interface Connect {
   assumed?: Assumed[];
 }
 
+export interface CombineResult {
+  expression: string;
+  arithmetic: string;
+  value: number;
+  text: string;
+  kind: 'verse' | 'sequence';
+  words: number;
+  isUnit: boolean;
+  source: Match['source'];
+  pasuk: string;
+  english?: string;
+}
+
+export interface Combine {
+  names: { text: string; value: number }[];
+  place: { kind: 'parsha' | 'book' | 'chapter'; en: string };
+  useAll: boolean;
+  totalFound: number;
+  results: CombineResult[];
+  cut: boolean;
+  notes: string[];
+  assumed?: Assumed[];
+}
+
 export interface NamePasuk {
   name: string;
   first: string;

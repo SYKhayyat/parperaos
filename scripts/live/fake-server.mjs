@@ -26,6 +26,7 @@ const ENGLISH_TOOLS = new Set([
   'gematria_lookup',
   'solve_gematria_equation',
   'connect_names',
+  'combine_names',
   'name_pasuk',
   'simcha_vort',
   'find_acrostic',
@@ -41,6 +42,7 @@ const ENGLISH_INPUT_TOOLS = new Set([
   'gematria_breakdown',
   'check_gematria_claim',
   'connect_names',
+  'combine_names',
   'name_pasuk',
   'simcha_vort',
   'find_acrostic',
@@ -367,6 +369,7 @@ const ALLOWED = {
   '/v1/check': ['claim'],
   '/v1/solve': ['equation', 'limit', 'within', 'english'],
   '/v1/connect': ['names', 'english'],
+  '/v1/combine': ['names', 'parsha', 'book', 'chapter', 'limit', 'use_all', 'english'],
   '/v1/name-pasuk': ['name', 'english'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il', 'english'],
   '/v1/acrostic': ['letters', 'end', 'english'],
@@ -546,6 +549,35 @@ function startApi(port, baseLies, tls, key) {
         sumMatches: matchesFor(sum, [], lies),
         bridges: named.length >= 2 ? [{ from: named[0].text, to: named[1].text, gap: Math.abs(named[0].value - named[1].value), matches: matchesFor(Math.abs(named[0].value - named[1].value), [], lies) }] : [],
         sharedByMethod: [], notes: [],
+      }, assumed, lies));
+    }
+    if (path === '/v1/combine') {
+      const namesRaw = params.get('names');
+      if (namesRaw === undefined || namesRaw === '') return fail(400, 'missing_parameter', 'names is required.', 'Send two to six names separated by commas.');
+      const rawNames = namesRaw.split(/[,+]/).map((n) => n.trim()).filter(Boolean);
+      if (rawNames.length < 2 || rawNames.length > 6) return fail(400, 'bad_parameter', 'names needs 2..6 names.', 'Send two to six names.');
+      const reads = rawNames.map((n) => readText(n));
+      if (reads.some((r) => r === null)) return fail(400, 'bad_parameter', 'A name is not Hebrew or an English name.', 'Send Hebrew names or English spellings such as Moshe.');
+      const names = reads.map((r) => r.hebrew);
+      const assumed = reads.map((r) => r.assumed).filter(Boolean);
+      const parsha = params.get('parsha');
+      const book = params.get('book');
+      if ((parsha === undefined) === (book === undefined)) return fail(400, 'bad_parameter', 'Give one of parsha or book.', 'Send parsha= or book=, not both.');
+      if (parsha !== undefined && !/^[a-z-]{2,30}$/.test(parsha)) return fail(400, 'bad_parameter', 'Unknown parsha.', 'Send a parsha slug.');
+      if (book !== undefined && !BOOKS[book]) return fail(400, 'bad_parameter', 'Unknown book.', 'Send a Tanach book slug.');
+      if (params.has('chapter') && (book === undefined || !isInt(params.get('chapter'), 1, 150))) return fail(400, 'bad_parameter', 'chapter needs a book and 1..150.', 'Send book= with chapter=.');
+      if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('use_all') && !['true', 'false'].includes(params.get('use_all'))) return fail(400, 'bad_parameter', 'use_all must be true or false.', 'Send use_all=true or use_all=false.');
+      const named = names.map((text) => ({ text, value: gematria(text) }));
+      const value = named.reduce((a, n) => a + n.value, 0);
+      const result = addEnglish({
+        expression: names.join(' + '), arithmetic: named.map((n) => n.value).join(' + '), value,
+        text: textForValue(value), kind: 'sequence', words: 1, isUnit: true,
+        source: source(), pasuk: 'בראשית ברא אלהים',
+      }, 'genesis', 1, 1, lies);
+      return sendJson(res, 200, withAssumed({
+        names: named, place: parsha === undefined ? { kind: 'book', en: book } : { kind: 'parsha', en: parsha },
+        useAll: params.get('use_all') !== 'false', totalFound: 1, results: [result], cut: false, notes: [],
       }, assumed, lies));
     }
     if (path === '/v1/name-pasuk') {
@@ -771,6 +803,7 @@ function startMcp(port, lies, tls, key) {
     ['check_gematria_claim', ['claim'], []],
     ['solve_gematria_equation', ['equation'], ['limit', 'within']],
     ['connect_names', ['names'], []],
+    ['combine_names', ['names'], ['parsha', 'book', 'chapter', 'limit', 'use_all']],
     ['name_pasuk', ['name'], []],
     ['simcha_vort', ['names'], ['date']],
     ['find_acrostic', ['letters'], ['end']],

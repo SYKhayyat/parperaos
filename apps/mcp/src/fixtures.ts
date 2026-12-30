@@ -3,6 +3,7 @@ import type {
   BaalHaturim,
   Breakdown,
   Check,
+  Combine,
   Connect,
   Daf,
   ExploreVerse,
@@ -123,6 +124,31 @@ export const connectFixture: Connect = {
   sumMatches: [],
   bridges: [{ from: 'חיים', to: 'שרה', gap: 437, matches: [] }],
   sharedByMethod: [],
+  notes: [],
+};
+
+export const combineFixture: Combine = {
+  names: [
+    { text: 'חיים', value: 68 },
+    { text: 'שרה', value: 505 },
+  ],
+  place: { kind: 'parsha', en: 'Beshalach' },
+  useAll: true,
+  totalFound: 1,
+  results: [
+    {
+      expression: 'חיים + שרה',
+      arithmetic: '68 + 505',
+      value: 573,
+      text: 'חיים שרה',
+      kind: 'sequence',
+      words: 2,
+      isUnit: true,
+      source: { book: 'exodus', chapter: 14, verse: 1, en: 'Exodus 14:1', he: 'שמות יד:א' },
+      pasuk: 'חיים שרה',
+    },
+  ],
+  cut: false,
   notes: [],
 };
 
@@ -274,6 +300,7 @@ export const FIXTURES: Record<string, unknown> = {
   '/v1/check': checkFixture,
   '/v1/solve': solveFixture,
   '/v1/connect': connectFixture,
+  '/v1/combine': combineFixture,
   '/v1/name-pasuk': namePasukFixture,
   '/v1/simcha': simchaFixture,
   '/v1/acrostic': acrosticFixture,
@@ -311,6 +338,7 @@ export const TOOL_CALLS: { name: string; path: string; args: Record<string, unkn
   { name: 'check_gematria_claim', path: '/v1/check', args: { claim: 'משיח = נחש' } },
   { name: 'solve_gematria_equation', path: '/v1/solve', args: { equation: 'משה + ? = תורה', limit: 5 } },
   { name: 'connect_names', path: '/v1/connect', args: { names: 'חיים, שרה' } },
+  { name: 'combine_names', path: '/v1/combine', args: { names: 'חיים, שרה', parsha: 'beshalach', limit: 5, use_all: true } },
   { name: 'name_pasuk', path: '/v1/name-pasuk', args: { name: 'מיכה' } },
   {
     name: 'simcha_vort',

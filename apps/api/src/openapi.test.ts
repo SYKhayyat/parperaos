@@ -114,7 +114,7 @@ describe('the OpenAPI document', () => {
   });
 
   it('declares the optional assumed list on every result that reads English input', () => {
-    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Phrase', 'Simcha', 'Daf', 'Today'];
+    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Phrase', 'Combine', 'Simcha', 'Daf', 'Today'];
     for (const name of withAssumed) {
       const schema = schemas[name];
       expect(schema.properties?.assumed, name).toBeDefined();
@@ -132,6 +132,7 @@ describe('the OpenAPI document', () => {
       ['/v1/breakdown', 'q'],
       ['/v1/check', 'claim'],
       ['/v1/connect', 'names'],
+      ['/v1/combine', 'names'],
       ['/v1/name-pasuk', 'name'],
       ['/v1/simcha', 'names'],
       ['/v1/acrostic', 'letters'],
@@ -158,6 +159,7 @@ describe('the OpenAPI document', () => {
       '/v1/check': 'Check',
       '/v1/solve': 'Solve',
       '/v1/connect': 'Connect',
+      '/v1/combine': 'Combine',
       '/v1/name-pasuk': 'NamePasuk',
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',

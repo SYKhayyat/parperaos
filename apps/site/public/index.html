@@ -63,6 +63,24 @@
     <div id="phrase-result" class="result" aria-live="polite" hidden></div>
   </section>
 
+  <section id="combine" aria-labelledby="combine-title">
+    <h2 id="combine-title">צירוף שמות</h2>
+    <p class="note">חשבון על שניים עד שישה שמות (+ − × ÷) ששווה לפסוק או לביטוי בפרשה או בספר. כמעט תמיד אפשר למצוא משהו, ולכן זו פרפרת ולא ראיה.</p>
+    <form id="combine-form" class="big-box" novalidate>
+      <label for="combine-names">שמות, מופרדים בפסיקים</label>
+      <input id="combine-names" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="משה, אהרן, מרים">
+      <label for="combine-parsha">פרשה (או ספר למטה)</label>
+      <input id="combine-parsha" type="text" dir="auto" autocomplete="off" placeholder="בשלח">
+      <label for="combine-book">ספר</label>
+      <input id="combine-book" type="text" dir="auto" autocomplete="off" placeholder="תהלים">
+      <label for="combine-chapter">פרק (לא חובה)</label>
+      <input id="combine-chapter" type="text" inputmode="numeric" dir="ltr" autocomplete="off">
+      <button type="submit">חיפוש צירוף</button>
+    </form>
+    <p id="combine-status" class="status" role="status" aria-live="polite"></p>
+    <div id="combine-result" class="result" aria-live="polite" hidden></div>
+  </section>
+
   <section id="today" aria-labelledby="today-title">
     <h2 id="today-title">היום</h2>
     <p id="today-status" class="status" role="status" aria-live="polite"></p>

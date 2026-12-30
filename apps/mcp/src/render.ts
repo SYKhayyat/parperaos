@@ -3,6 +3,7 @@ import type {
   BaalHaturim,
   Breakdown,
   Check,
+  Combine,
   Connect,
   Daf,
   ExplorePassage,
@@ -205,6 +206,20 @@ export function renderConnect(c: Connect): string {
     lines.push(`Gap between ${bridge.from} and ${bridge.to}: ${bridge.gap}`);
     lines.push(...matchesBlock(bridge.matches));
   }
+  lines.push(...noteLines(c.notes));
+  return lines.join('\n');
+}
+
+export function renderCombine(c: Combine): string {
+  const lines: string[] = [...assumedLines(c.assumed)];
+  lines.push(`Names: ${c.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · in ${c.place.en}`);
+  for (const r of c.results) {
+    lines.push(`• ${r.expression} = ${r.arithmetic} = ${r.value}`);
+    lines.push(`  ${r.kind === 'verse' ? 'the whole pasuk' : r.text} — ${source(r.source)}${r.isUnit ? '' : ' [cut mid-thought]'}`);
+    lines.push(`  ${r.pasuk}`);
+    lines.push(...englishLine(r.english));
+  }
+  if (c.totalFound > c.results.length) lines.push(`Showing ${c.results.length} of ${c.totalFound} values that match.`);
   lines.push(...noteLines(c.notes));
   return lines.join('\n');
 }

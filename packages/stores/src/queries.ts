@@ -115,6 +115,13 @@ export function chapterQuery(book: string, chapter: number): Query {
   };
 }
 
+export function bookQuery(book: string): Query {
+  return {
+    sql: `SELECT ${VERSE_COLS} FROM verses WHERE book = ? ORDER BY chapter, verse`,
+    params: [book],
+  };
+}
+
 export function parshaQuery(slug: string): Query {
   return {
     sql: `SELECT ${VERSE_COLS} FROM verses WHERE parsha = ? ORDER BY chapter, verse`,

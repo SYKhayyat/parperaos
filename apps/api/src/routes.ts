@@ -152,6 +152,34 @@ export const ROUTES: readonly RouteDef[] = [
       engines.connect(store, { names: splitNames(params.names), english: boolParam(params, 'english') }, { now }),
   },
   {
+    path: '/v1/combine',
+    summary: 'Arithmetic on two to six names that equals a pasuk or phrase in a parsha, book or chapter.',
+    example: '/v1/combine?names=משה,אהרן,מרים&parsha=beshalach',
+    params: [
+      { name: 'names', type: 'string', required: true, description: 'Two to six names, separated by commas or +. English spellings such as Moshe or Sarah are accepted; the answer says which spelling was assumed for each.' },
+      { name: 'parsha', type: 'string', description: 'Parsha name, slug or Hebrew name; send this or book.' },
+      { name: 'book', type: 'string', description: 'Book name, alias or slug; send this or parsha.' },
+      { name: 'chapter', type: 'integer', min: 1, max: 150, description: 'One chapter of the book.' },
+      { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many results to return, default 10.' },
+      { name: 'use_all', type: 'boolean', description: 'false to let some names go unused, default true.' },
+      ENGLISH,
+    ],
+    run: ({ store, params, now }) =>
+      engines.combine(
+        store,
+        {
+          names: splitNames(params.names),
+          parsha: params.parsha,
+          book: params.book,
+          chapter: intParam(params, 'chapter'),
+          limit: intParam(params, 'limit'),
+          useAll: boolParam(params, 'use_all'),
+          english: boolParam(params, 'english'),
+        },
+        { now },
+      ),
+  },
+  {
     path: '/v1/name-pasuk',
     summary: 'Pesukim that begin and end with the letters of a name.',
     example: '/v1/name-pasuk?name=אברהם',

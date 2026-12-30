@@ -38,6 +38,7 @@ const PATHS = [
   '/v1/check?claim=משה%20%3D%20345',
   '/v1/solve?equation=משה%20%2B%20%3F%20%3D%20תורה',
   '/v1/connect?names=משה,אהרן',
+  '/v1/combine?names=משה,אהרן&parsha=bereshit',
   '/v1/name-pasuk?name=משה',
   '/v1/simcha?names=משה',
   '/v1/acrostic?letters=אלול',

@@ -115,6 +115,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/check?claim=` | is `משיח = נחש` true? |
 | `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `within` |
 | `/v1/connect?names=` | what links two to five names |
+| `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `limit` (default 10), `use_all` |
 | `/v1/name-pasuk?name=` | pesukim for a name |
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
 | `/v1/phrase?q=` | every pasuk where a word or phrase stands (whole words, nikud and te'amim ignored), with the total. Optional: `limit`, `offset` |
@@ -126,13 +127,13 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/baal-haturim` | by `ref` or `q` |
 | `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
 
-Every match, verse, verse-explore result, acrostic verse, phrase result, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`. It is on by default. `english=false` on any of these endpoints (the parameter takes only `true` or `false`; anything else is a 400) leaves out `english` and `firstVerseEnglish` altogether, and the translation is not read from the database. The playground has one "Show English" switch for the whole page, remembered in the browser.
+Every match, verse, verse-explore result, acrostic verse, phrase result, combine result, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`. It is on by default. `english=false` on any of these endpoints (the parameter takes only `true` or `false`; anything else is a 400) leaves out `english` and `firstVerseEnglish` altogether, and the translation is not read from the database. The playground has one "Show English" switch for the whole page, remembered in the browser.
 
 Errors are always `{"error": {"code", "message", "hint"}}`, and the hint says how to fix the request.
 
 ### English spellings
 
-Every route that takes a name or Hebrew word accepts an English spelling: lookup `q`, breakdown `q`, check `claim`, connect `names`, name-pasuk `name`, simcha `names`, acrostic `letters`, phrase `q`, daf `q` and today `q`. The first likely Hebrew spelling is used, and the answer says so in `assumed`: one item per English input, with `typed` (what was sent), `used` (the Hebrew spelling the value was computed from), `value` (its standard gematria), `from` (`name_list` for a common name, `transliteration` for a rule-based guess to check) and `others` (the other likely spellings, each with its value). Where the result has `notes`, it carries a note too: `Read "Moshe" as משה (345).` Hebrew input and numbers carry no `assumed`. `solve`, `skips` and the Baal HaTurim word search stay Hebrew only, and Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate is a 400.
+Every route that takes a name or Hebrew word accepts an English spelling: lookup `q`, breakdown `q`, check `claim`, connect `names`, combine `names`, name-pasuk `name`, simcha `names`, acrostic `letters`, phrase `q`, daf `q` and today `q`. The first likely Hebrew spelling is used, and the answer says so in `assumed`: one item per English input, with `typed` (what was sent), `used` (the Hebrew spelling the value was computed from), `value` (its standard gematria), `from` (`name_list` for a common name, `transliteration` for a rule-based guess to check) and `others` (the other likely spellings, each with its value). Where the result has `notes`, it carries a note too: `Read "Moshe" as משה (345).` Hebrew input and numbers carry no `assumed`. `solve`, `skips` and the Baal HaTurim word search stay Hebrew only, and Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate is a 400.
 
 ### Arithmetic
 
@@ -154,6 +155,7 @@ Every route that takes a name or Hebrew word accepts an English spelling: lookup
 | `check_gematria_claim` | Whether a gematria is right; if not, by how much it is off or which method makes it work; and how rare it is |
 | `solve_gematria_equation` | The Tanach phrases that fill the `?` in an equation |
 | `connect_names` | What links two to five names: shared values, phrases worth their sum, words that bridge the gap |
+| `combine_names` | Sums, differences, products and exact quotients of two to six names that equal a pasuk or phrase in a parsha, book or chapter |
 | `name_pasuk` | Pesukim that begin and end with the letters of a name, as said after Shemoneh Esrei |
 | `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
 | `find_phrase` | Every pasuk where a word or phrase stands, such as לך לך, with the total; says so when it does not occur |
@@ -176,6 +178,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Rarity.** Nearly any two words can be matched somehow. Each answer says how common the value is, and a claim says how many methods were tried, so an ordinary match is not dressed up as a wonder. Letter skips come with the number chance would give.
 - **Eleven methods**: standard, gadol, katan, siduri, kolel, im ha-osiyos, milui, atbash, albam, boneh and perati. Standard is the default, and an answer in any other method names it.
 - **Names and simchos** (`connect_names`, `name_pasuk`, `simcha_vort`). This is what people want gematria for: a wedding, a bar mitzvah, a bris.
+- **Combining names** (`combine_names`). Give the names and a place, and the arithmetic is chosen for you. Each name is used once (`use_all=false` allows leaving some out); every step must be a positive whole number. The search builds every value reachable from each subset of the names, keeping the simplest expression, and looks those values up among the pesukim and phrases of up to five words in the place. Results put plain addition first, then fewest `×` and `÷`. With this much freedom almost anything can be matched, and the answer says so. Intermediate values above 1,000,000 are not followed, and the answer marks `cut` if the work budget runs out. D1 reads one row per pasuk in the place (about 150 for a parsha, 2,500 for all of Tehillim) plus one per English pasuk returned.
 - **Daf yomi, parsha and today** (`match_daf_yomi`, `gematria_today`). There is something new every day, and it ties to what people are learning.
 - **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
