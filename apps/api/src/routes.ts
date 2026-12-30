@@ -72,6 +72,7 @@ export const ROUTES: readonly RouteDef[] = [
       { name: 'words', type: 'integer', min: 1, max: 5, description: 'Only phrases of this many words.' },
       { name: 'method', type: 'string', description: 'Gematria method, default standard.' },
       { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return, default 20.' },
+      { name: 'within', type: 'integer', min: 0, max: 10, description: 'Also return values up to this far from the exact one, exact matches first, default 0.' },
       ENGLISH,
     ],
     run: ({ store, params, now }) =>
@@ -85,6 +86,7 @@ export const ROUTES: readonly RouteDef[] = [
           words: intParam(params, 'words'),
           method: params.method,
           limit: intParam(params, 'limit') ?? 20,
+          within: intParam(params, 'within'),
           english: boolParam(params, 'english'),
         },
         { now },
@@ -123,12 +125,13 @@ export const ROUTES: readonly RouteDef[] = [
         description: 'An equation with exactly one ?, for example "משה + ? = תורה".',
       },
       { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many matches to return.' },
+      { name: 'within', type: 'integer', min: 0, max: 10, description: 'Also return values up to this far from the exact one, exact matches first, default 0.' },
       ENGLISH,
     ],
     run: ({ store, params, now }) =>
       engines.solve(
         store,
-        { equation: params.equation, limit: intParam(params, 'limit'), english: boolParam(params, 'english') },
+        { equation: params.equation, limit: intParam(params, 'limit'), within: intParam(params, 'within'), english: boolParam(params, 'english') },
         { now },
       ),
   },

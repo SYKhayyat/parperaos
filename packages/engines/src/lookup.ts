@@ -5,15 +5,16 @@ import {
   applyEnglish,
   applyEnglishAll,
   checkLimit,
+  checkWithin,
   checkMethodId,
   entryMatch,
-  methodRowMatch,
   rarityOf,
   resolveBook,
   resolveParsha,
   type Ctx,
 } from './shared';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
+import { matchesWithin, nearNotes, nearestMatches } from './near';
 
 export interface LookupInput {
   q: string;
@@ -23,6 +24,7 @@ export interface LookupInput {
   words?: number;
   method?: string;
   limit?: number;
+  within?: number;
   english?: boolean;
 }
 
@@ -58,10 +60,10 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   const method = input.method === undefined ? 'standard' : checkMethodId(input.method);
   const limit = checkLimit(input.limit);
   const filters = checkFilters(input);
+  const within = checkWithin(input.within);
 
   let value: number;
   let text: string | null;
-  let matches: Match[];
   let appearsInTanach: Match | null = null;
   let rarity: Lookup['rarity'] = null;
   const notes: string[] = read.map(assumedNote);
@@ -75,13 +77,11 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   }
 
   const filter: LookupFilter = { ...filters, limit };
+  const matches = await matchesWithin(store, method, value, within, filter);
+  const nearest = matches.length === 0 ? await nearestMatches(store, method, value, filter) : [];
   if (method === 'standard') {
-    const rows = await store.lookup(value, filter);
-    matches = rows.map(entryMatch);
     rarity = await rarityOf(store, value);
   } else {
-    const rows = await store.lookupMethod(method, value, filter);
-    matches = rows.map(methodRowMatch);
     notes.push(`These matches use the ${METHODS[method].en} method, not standard gematria.`);
     notes.push('Only the first 40 phrases for each value are indexed for this method, so there may be more.');
   }
@@ -92,16 +92,17 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   }
 
   const englishBatch = new EnglishBatch(input.english);
-  for (const match of matches) englishBatch.add(match.source);
+  for (const match of [...matches, ...nearest]) englishBatch.add(match.source);
   if (appearsInTanach) englishBatch.add(appearsInTanach.source);
   const english = await englishBatch.load(store);
-  applyEnglishAll(matches, english);
+  applyEnglishAll([...matches, ...nearest], english);
   if (appearsInTanach) applyEnglish(appearsInTanach, english);
 
   if (matches.length === 0) {
     notes.push(`No phrase in Tanach has the value ${value}${text ? ` (${text})` : ''}.`);
   }
-  if (matches.some((m) => m.reading === 'kri')) {
+  notes.push(...nearNotes(value, matches, nearest));
+  if ([...matches, ...nearest].some((m) => m.reading === 'kri')) {
     notes.push('Matches marked kri give the read tradition; the written text is ksiv.');
   }
 
@@ -110,6 +111,8 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   if (filters.section !== undefined) applied.section = filters.section;
   if (filters.parsha !== undefined) applied.parsha = filters.parsha;
   if (filters.words !== undefined) applied.words = filters.words;
+
+  if (within > 0) applied.within = within;
 
   return {
     query: input.q,
@@ -122,6 +125,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     rarity,
     appearsInTanach,
     filters: applied,
+    ...(nearest.length > 0 ? { nearest } : {}),
     notes,
     ...assumedField(read),
   };

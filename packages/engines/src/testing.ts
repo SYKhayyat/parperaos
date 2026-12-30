@@ -276,6 +276,26 @@ export function memoryStore(): IndexStore {
       return out;
     },
 
+    async nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]> {
+      const values = method === 'standard' ? [...byValue.keys()] : distinctTexts.map((t) => valueOf(t, method));
+      const sorted = [...new Set(values)].sort((a, b) => a - b);
+      const sides = [sorted.filter((v) => v < value).reverse(), sorted.filter((v) => v > value)];
+      const found: number[] = [];
+      for (const side of sides) {
+        for (const candidate of side) {
+          const rows =
+            method === 'standard'
+              ? await this.lookup(candidate, { ...f, limit: 1 })
+              : await this.lookupMethod(method, candidate, { ...f, limit: 1 });
+          if (rows.length > 0) {
+            found.push(candidate);
+            break;
+          }
+        }
+      }
+      return found;
+    },
+
     async valueStats(value: number): Promise<ValueStats> {
       return statsFor(value);
     },

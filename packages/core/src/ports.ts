@@ -80,6 +80,8 @@ export interface ValueStats {
 export interface IndexStore {
   lookup(value: number, f: LookupFilter): Promise<Entry[]>;
   lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]>;
+  /** The closest value below and above `value` that has a phrase passing the filter. */
+  nearestValues(method: MethodId, value: number, f: LookupFilter): Promise<number[]>;
   valueStats(value: number): Promise<ValueStats>;
   valueStatsMany(values: number[]): Promise<ValueStats[]>;
   findText(text: string): Promise<Entry | null>;

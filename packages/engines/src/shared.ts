@@ -7,6 +7,7 @@ export interface Ctx {
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;
+export const MAX_WITHIN = 10;
 
 export function thousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -94,6 +95,14 @@ export function checkLimit(limit: number | undefined, fallback = DEFAULT_LIMIT):
     throw new InputError('bad_parameter', `limit must be a whole number from 1 to ${MAX_LIMIT}.`, `Send limit between 1 and ${MAX_LIMIT}.`);
   }
   return value;
+}
+
+export function checkWithin(within: number | undefined): number {
+  if (within === undefined) return 0;
+  if (!Number.isInteger(within) || within < 0 || within > MAX_WITHIN) {
+    throw new InputError('bad_parameter', `within must be a whole number from 0 to ${MAX_WITHIN}.`, `Send within between 0 and ${MAX_WITHIN}.`);
+  }
+  return within;
 }
 
 function foldName(s: string): string {

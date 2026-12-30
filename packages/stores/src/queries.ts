@@ -72,6 +72,26 @@ export function lookupMethodQuery(method: string, value: number, f: LookupFilter
   };
 }
 
+// Bounds the rows read when a filter matches little or nothing near the value.
+const NEAREST_SCAN = 5000;
+
+export function nearestValueQuery(method: string, value: number, side: 'below' | 'above', f: LookupFilter): Query | null {
+  const standard = method === 'standard';
+  const params: SqlValue[] = standard ? [value] : [method, value];
+  const range = `value ${side === 'below' ? '<' : '>'} ?`;
+  const order = `value ${side === 'below' ? 'DESC' : 'ASC'}`;
+  const scan = standard
+    ? `SELECT * FROM entries WHERE ${range} ORDER BY ${order} LIMIT ${NEAREST_SCAN}`
+    : `SELECT value, text FROM method_values WHERE method = ? AND ${range} ORDER BY ${order} LIMIT ${NEAREST_SCAN}`;
+  const join = standard ? '' : ' JOIN texts t ON t.text = s.text JOIN entries e ON e.value = t.value AND e.rank = t.rank';
+  const from = standard ? `(${scan}) e` : `(${scan}) s${join}`;
+  const filters = filterWhere(f, 'e.', params);
+  if (!filters) return null;
+  const column = standard ? 'e.value' : 's.value';
+  const where = filters.length > 0 ? ` WHERE ${filters.join(' AND ')}` : '';
+  return { sql: `SELECT ${column} AS value FROM ${from}${where} LIMIT 1`, params };
+}
+
 export function findTextQuery(text: string): Query {
   return {
     sql: `SELECT ${ENTRY_COLS.split(', ').map((c) => `e.${c}`).join(', ')}

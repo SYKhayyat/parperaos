@@ -78,19 +78,20 @@ Default is always standard. Others run only when asked for, and the answer names
 - Hebrew calendar is our own arithmetic (molad and dechiyos), checked against Intl in tests. Diaspora by default, `il=true` for Eretz Yisrael.
 
 ## 7. API (all GET, all need Authorization: Bearer <class key>)
-    /v1/lookup?q=        number, word or name -> value + top 20. Optional: book, section, parsha, words, method, limit
+    /v1/lookup?q=        number, word or name -> value + top 20. Optional: book, section, parsha, words, method, limit, within
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
-    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=
+    /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, within)
     /v1/health
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
 Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
 Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
-Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100.
+Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, within 0..10.
+Near values (lookup, solve): order is distance, then lower value, then rank, so later paging is stable; each such match carries `difference`. `within` reuses the exact lookup once per value (at most 21 short reads). An empty answer adds `nearest`: one range read each way on the primary key, capped at 5000 rows. No new table or index.
 
 ## 8. MCP tools
 | Tool | For |

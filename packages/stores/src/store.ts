@@ -23,6 +23,7 @@ import {
   lookupQuery,
   metaQuery,
   metaValueQuery,
+  nearestValueQuery,
   parshaQuery,
   textCountQuery,
   valueStatsManyQuery,
@@ -144,6 +145,15 @@ export function createSqlStore(driver: SqlDriver): IndexStore {
 
     async lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]> {
       return (await rows(lookupMethodQuery(method, value, f))).map(toMethodRow);
+    },
+
+    async nearestValues(method, value, f) {
+      const found: number[] = [];
+      for (const side of ['below', 'above'] as const) {
+        const row = await one(nearestValueQuery(method, value, side, f));
+        if (row) found.push(num(row.value));
+      }
+      return found;
     },
 
     async valueStats(value: number): Promise<ValueStats> {

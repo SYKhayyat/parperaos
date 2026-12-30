@@ -392,3 +392,33 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(plan.join('\n')).not.toMatch(/SCAN/);
   });
 });
+
+describe.each(backends)('%s nearestValues', (_name, make) => {
+  let backend: Backend;
+  beforeAll(async () => {
+    backend = await make();
+  }, 60_000);
+  afterAll(async () => {
+    await backend.dispose();
+  });
+
+  it('finds the closest standard value on each side that passes the filter', async () => {
+    const filter = { limit: 1, book: 'genesis' };
+    const has = async (value: number) => (await backend.store.lookup(value, filter)).length > 0;
+    let below = 344;
+    while (below > 0 && !(await has(below))) below--;
+    let above = 346;
+    while (above < 1_000 && !(await has(above))) above++;
+    expect(await backend.store.nearestValues('standard', 345, filter)).toEqual([below, above].filter((value) => value > 0));
+  }, 30_000);
+
+  // The fixture's kolel rows are 914 and 1117.
+  it('does the same for another method', async () => {
+    expect(await backend.store.nearestValues('kolel', 1000, { limit: 1, book: 'genesis' })).toEqual([914, 1117]);
+  });
+
+  it('returns nothing when the filter can match nothing', async () => {
+    const filter = { limit: 1, book: 'genesis', parsha: 'beshalach' };
+    expect(await backend.store.nearestValues('standard', 345, filter)).toEqual([]);
+  });
+});

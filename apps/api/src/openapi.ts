@@ -101,6 +101,7 @@ export const OPENAPI = {
           param('words', 'Only phrases of this many words.', { type: 'integer', minimum: 1, maximum: 5 }),
           param('method', 'Gematria method, default standard.', { type: 'string' }),
           param('limit', 'How many matches to return, default 20.', { type: 'integer', minimum: 1, maximum: 100 }),
+          param('within', 'Also return values up to this far from the exact one, exact matches first, default 0.', { type: 'integer', minimum: 0, maximum: 10 }),
           ENGLISH_PARAM(),
         ],
         responses: { '200': jsonResponse('The value, its matches and how rare the value is; rarity is null for methods other than standard.', 'Lookup'), ...COMMON_RESPONSES },
@@ -131,6 +132,7 @@ export const OPENAPI = {
         parameters: [
           param('equation', 'An equation with exactly one ?, for example "משה + ? = תורה".', { type: 'string' }, true),
           param('limit', 'How many matches to return.', { type: 'integer', minimum: 1, maximum: 100 }),
+          param('within', 'Also return values up to this far from the exact one, exact matches first, default 0.', { type: 'integer', minimum: 0, maximum: 10 }),
           ENGLISH_PARAM(),
         ],
         responses: { '200': jsonResponse('The unknown value and the words that have it.', 'Solve'), ...COMMON_RESPONSES },
