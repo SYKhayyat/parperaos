@@ -108,6 +108,7 @@ const lookupInput = {
     .optional()
     .describe('Leave out unless the user names a method, e.g. gadol. gadol counts finals 500-900, katan drops the zeros, kolel adds one, milui spells each letter out, im_haosiyos adds the letters, atbash and albam swap letters, siduri numbers the letters 1-22, boneh sums running totals, perati squares each letter'),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
+  within: z.number().int().min(0).max(10).optional().describe('Also list values up to this far from the exact one, 0 to 10, e.g. 2 (default 0)'),
 };
 type LookupArgs = z.infer<z.ZodObject<typeof lookupInput>>;
 
@@ -124,6 +125,7 @@ type CheckArgs = z.infer<z.ZodObject<typeof checkInput>>;
 const solveInput = {
   equation: z.string().describe(`An equation with one ?, e.g. משה + ? = תורה. ${HEBREW_ONLY}`),
   limit: z.number().int().min(1).max(100).optional().describe('How many matches to return, 1 to 100, e.g. 10 (default 20)'),
+  within: z.number().int().min(0).max(10).optional().describe('Also list values up to this far from the exact one, 0 to 10, e.g. 2 (default 0)'),
 };
 type SolveArgs = z.infer<z.ZodObject<typeof solveInput>>;
 
@@ -203,7 +205,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, the top matches with source, the English of each pasuk (JPS 1917) and a rarity note. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; optional book, section, parsha, words, method and limit narrow the list. For the arithmetic use gematria_breakdown; to test a claim use check_gematria_claim; to fill a gap use solve_gematria_equation.',
+        'Finds the gematria value of a Hebrew word or name, or the words and pesukim worth a given number. It returns the value, top matches with source, each pasuk\'s English (JPS 1917) and rarity. Matches come in order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What in Tanach equals 345?". Put a Hebrew word or name (משה) or a number (345) in q; book, section, parsha, words, method and limit narrow it. within adds nearby values, labelled with their difference; with no exact match, the nearest are given. For the arithmetic use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -257,7 +259,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Fill the gap in a gematria equation',
       description:
-        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and the English of the pasuk each match stands in (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
+        'Finds the Hebrew words and phrases that fill the gap in a gematria equation with exactly one "?". It returns the number the unknown must have and the Tanach phrases worth that number, with sources, rarity, notes and each pasuk\'s English (JPS 1917). Use it for "משה + ? = תורה" or "2 * חי + ? = ישראל". Put the equation in equation, with one ?, terms joined by + or -, and a factor like 2 * word; within adds nearby values, and with no exact match the nearest are given. To check an equation that has no gap use check_gematria_claim; to list everything worth one number use gematria_lookup; to break down a word letter by letter use gematria_breakdown.',
       inputSchema: solveInput,
       outputSchema: out.solveOutput,
       annotations: readOnly,

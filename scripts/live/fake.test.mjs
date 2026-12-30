@@ -91,6 +91,11 @@ test('a wrong value is caught', async () => {
   assert.ok(fails.some((r) => r.name.startsWith('spec:')), describe(results));
 });
 
+test('a wrong difference on a near match is caught', async () => {
+  const results = await check({ wrongDifference: true });
+  assert.ok(failed(results).some((r) => r.name === 'contract: near matches are exact first and state their difference'), describe(results));
+});
+
 test('missing English is caught across the endpoints and the MCP tools', async () => {
   const results = await check({ noEnglish: true });
   const fails = failed(results);

@@ -95,16 +95,22 @@ A value can have hundreds of matches, and the API returns the top 20. They are c
 
 The rank is worked out when the index is built, so a lookup is a short read from the start of the list.
 
+## Near values
+
+`within` (0 to 10, default 0) on a lookup or an equation also lists values that far from the exact one. Exact matches come first, then those 1 away, then 2, the lower value before the higher, and the ranking rule inside each value. Each match says its `difference` (its value minus the value asked), and `limit` covers the whole list.
+
+When nothing matches, with or without `within`, `matches` stays empty and `nearest` holds the matches of the closest value that has any (both, if two are equally close), under the same filters and method. With filters or another method the search for it reads at most 5000 index rows on each side, so under a very narrow filter `nearest` can be absent.
+
 ## REST API
 
 All `GET`. Every request needs the key; without it the answer is 401, even for a path that does not exist. The one exception is a browser's `OPTIONS` preflight, which cannot carry a key: it gets an empty 204.
 
 | Path | Answers |
 |---|---|
-| `/v1/lookup?q=` | a number, word or name → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit` |
+| `/v1/lookup?q=` | a number, word or name → its gematria and the top 20. Optional: `book`, `section`, `parsha`, `words`, `method`, `limit`, `within` |
 | `/v1/breakdown?q=` | the arithmetic, letter by letter, in every method |
 | `/v1/check?claim=` | is `משיח = נחש` true? |
-| `/v1/solve?equation=` | `משה + ? = תורה` |
+| `/v1/solve?equation=` | `משה + ? = תורה`. Optional: `limit`, `within` |
 | `/v1/connect?names=` | what links two to five names |
 | `/v1/name-pasuk?name=` | pesukim for a name |
 | `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
@@ -152,6 +158,7 @@ There are also two prompts, `vort_for_a_simcha` and `daf_and_parsha`. Every tool
 - **Equations, roshei teivos and skips** (`solve_gematria_equation`, `find_acrostic`, `find_letter_skips`). These are the other tools of remez, and they are hopeless by hand.
 - **Kitzur Baal HaTurim** (`search_baal_haturim`, `explore_verse`). The classic gematria commentary, beside the pasuk it explains.
 - **Filters** on the lookup: book, section, parsha and number of words.
+- **Near values** (`within`, and `nearest` when a number has no match). Gematria is often read with a difference of one or two, and an empty answer helps nobody; the difference is always stated.
 - **A playground** for people without Claude.
 
 Known limits: Kinnim and Middos have no daf marks in this text, so those seven dapim answer with a whole perek and `approximate: true`. Dates follow the civil day; the Hebrew date changes at nightfall. For methods other than standard, the index keeps the first 40 phrases for each value.

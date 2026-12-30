@@ -8,6 +8,8 @@ export interface Match {
   isUnit: boolean;
   reading?: 'kri';
   english?: string;
+  /** This match's value minus the value asked for; set only on searches that go beyond the exact value. */
+  difference?: number;
 }
 
 export interface Rarity {
@@ -28,6 +30,8 @@ export interface Lookup {
   rarity: Rarity | null;
   appearsInTanach: Match | null;
   filters: Record<string, string | number>;
+  /** Closest values with matches, given only when `matches` is empty. */
+  nearest?: Match[];
   notes: string[];
 }
 
@@ -62,6 +66,8 @@ export interface Solve {
   equation: string;
   unknownValue: number;
   matches: Match[];
+  /** Closest values with matches, given only when `matches` is empty. */
+  nearest?: Match[];
   notes: string[];
 }
 

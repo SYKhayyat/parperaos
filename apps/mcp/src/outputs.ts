@@ -18,6 +18,7 @@ const matchSchema = z.object({
   isUnit: z.boolean(),
   reading: z.literal('kri').optional(),
   english: z.string().optional(),
+  difference: z.number().optional(),
 });
 
 const raritySchema = z.object({
@@ -70,6 +71,7 @@ export const lookupOutput = z.object({
   method: z.string(),
   count: z.number(),
   matches: z.array(matchSchema),
+  nearest: z.array(matchSchema).optional(),
   rarity: raritySchema.nullable(),
   appearsInTanach: matchSchema.nullable(),
   filters: z.record(z.union([z.string(), z.number()])),
@@ -117,6 +119,7 @@ export const solveOutput = z.object({
   equation: z.string(),
   unknownValue: z.number(),
   matches: z.array(matchSchema),
+  nearest: z.array(matchSchema).optional(),
   notes: z.array(z.string()),
 });
 

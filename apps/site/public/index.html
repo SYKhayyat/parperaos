@@ -21,6 +21,15 @@
     <form id="lookup-form" class="big-box" novalidate>
       <label for="q">מילה, שם או מספר</label>
       <input id="q" name="q" type="text" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="למשל: משה, בראשית, 345">
+      <label for="within">לכלול ערכים קרובים (הפרש עד)</label>
+      <select id="within" name="within">
+        <option value="0">0 (ערך מדויק)</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+      </select>
       <label for="key">מפתח API (מפתח הכיתה)</label>
       <input id="key" name="key" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="מפתח הכיתה" aria-describedby="key-note">
       <p id="key-note" class="note">הזינו כאן את מפתח הכיתה שקיבלתם. המפתח נשמר רק בלשונית הזאת (sessionStorage), ואינו נשלח לשום מקום מלבד ה-API.</p>

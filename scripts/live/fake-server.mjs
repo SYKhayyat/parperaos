@@ -191,10 +191,10 @@ function validQ(v) {
 }
 
 const ALLOWED = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'within'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit'],
+  '/v1/solve': ['equation', 'limit', 'within'],
   '/v1/connect': ['names'],
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
@@ -264,11 +264,15 @@ function startApi(port, lies, tls, key) {
       if (params.has('words') && !isInt(params.get('words'), 1, 5)) return fail(400, 'bad_parameter', 'words must be 1..5.', 'Use a whole number from 1 to 5.');
       if (params.has('method') && !METHODS.includes(params.get('method'))) return fail(400, 'unknown_method', 'Unknown method.', `Use one of: ${METHODS.join(', ')}.`);
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('within') && !isInt(params.get('within'), 0, 10)) return fail(400, 'bad_parameter', 'within must be 0..10.', 'Use a whole number from 0 to 10.');
       const isNumber = /^\d+$/.test(q);
       let value = isNumber ? Number(q) : gematria(q);
       if (lies.wrongValue) value += 1;
       const matches = matchesFor(value, isNumber ? [] : [q], lies);
       const method = params.get('method') ?? 'standard';
+      if (Number(params.get('within') ?? 0) > 0) {
+        for (const m of matches) m.difference = m.value - value + (lies.wrongDifference ? 1 : 0);
+      }
       return sendJson(res, 200, {
         query: q, kind: isNumber ? 'number' : 'text', text: isNumber ? null : q, value,
         method, count: matches.length, matches,
@@ -326,6 +330,7 @@ function startApi(port, lies, tls, key) {
         return fail(400, 'bad_parameter', 'The equation needs = and exactly one ?.', 'Send משה + ? = תורה.');
       }
       if (params.has('limit') && !isInt(params.get('limit'), 1, 100)) return fail(400, 'bad_parameter', 'limit must be 1..100.', 'Use a whole number from 1 to 100.');
+      if (params.has('within') && !isInt(params.get('within'), 0, 10)) return fail(400, 'bad_parameter', 'within must be 0..10.', 'Use a whole number from 0 to 10.');
       const [left, right] = equation.split('=').map((s) => s.trim());
       const inLeft = left.includes('?');
       const unknownValue = evalExpression(inLeft ? right : left) - evalExpression((inLeft ? left : right).replace('?', '0'));
@@ -538,10 +543,10 @@ function namePasuk(name, lies = {}) {
 
 function startMcp(port, lies, tls, key) {
   const TOOLS = [
-    ['gematria_lookup', ['q'], ['limit']],
+    ['gematria_lookup', ['q'], ['limit', 'within']],
     ['gematria_breakdown', ['q'], []],
     ['check_gematria_claim', ['claim'], []],
-    ['solve_gematria_equation', ['equation'], ['limit']],
+    ['solve_gematria_equation', ['equation'], ['limit', 'within']],
     ['connect_names', ['names'], []],
     ['name_pasuk', ['name'], []],
     ['simcha_vort', ['names'], ['date']],

@@ -102,9 +102,16 @@ export function wordCountLabel(words) {
         return `${words} מילים`;
     return '';
 }
+export function differenceLabel(difference) {
+    if (difference === 0)
+        return 'ערך מדויק';
+    // The left-to-right mark keeps the sign on the correct side in a right-to-left line.
+    return `הפרש \u200e${difference > 0 ? '+' : '-'}${formatNumber(Math.abs(difference))}`;
+}
 export function viewMatch(m) {
     const kind = m.kind === 'verse' ? 'פסוק' : wordCountLabel(m.words);
-    const detail = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
+    const counted = m.occurrences > 1 ? `${kind} · ${formatNumber(m.occurrences)} פעמים` : kind;
+    const detail = m.difference === undefined ? counted : `${counted} · ${differenceLabel(m.difference)}`;
     return {
         phrase: m.text,
         value: m.value,
@@ -128,7 +135,7 @@ export function noteAttrs(note) {
     return /[\u0590-\u05EA]/.test(note) ? { dir: 'rtl', lang: 'he' } : { dir: 'ltr', lang: 'en' };
 }
 export function cardFromLookup(lookup, typed) {
-    const top = lookup.matches[0] ?? lookup.appearsInTanach;
+    const top = lookup.matches.find((m) => !m.difference) ?? lookup.appearsInTanach;
     return {
         name: lookup.text ?? typed.trim(),
         value: lookup.value,
@@ -271,14 +278,20 @@ function renderLookup(lookup, breakdown) {
         result.append(node('p', { class: 'result-text', dir: 'rtl', lang: 'he' }, lookup.text));
     if (breakdown)
         result.append(renderBreakdown(breakdown));
+    const matchList = (matches) => {
+        const list = node('ol', { class: 'matches' });
+        for (const match of matches)
+            list.append(renderMatch(match));
+        return list;
+    };
     if (lookup.matches.length === 0) {
         result.append(node('p', { class: 'empty' }, 'לא נמצא ביטוי בעל ערך זה בתנ״ך.'));
     }
     else {
-        const list = node('ol', { class: 'matches' });
-        for (const match of lookup.matches)
-            list.append(renderMatch(match));
-        result.append(list);
+        result.append(matchList(lookup.matches));
+    }
+    if (lookup.nearest) {
+        result.append(node('p', { class: 'result-text' }, 'הערכים הקרובים ביותר שיש להם התאמות:'), matchList(lookup.nearest));
     }
     const notes = lookup.rarity?.note ? [lookup.rarity.note, ...lookup.notes] : lookup.notes;
     for (const note of notes) {
@@ -320,6 +333,7 @@ function renderCard(data) {
 function boot() {
     const form = byId('lookup-form');
     const qInput = byId('q');
+    const withinInput = byId('within');
     const keyInput = byId('key');
     const submit = byId('lookup-submit');
     const status = byId('lookup-status');
@@ -381,7 +395,7 @@ function boot() {
         status.textContent = 'מחשב…';
         result.hidden = true;
         const [lookupResponse, breakdownResponse] = await Promise.all([
-            requestJson('/v1/lookup', { q }, key),
+            requestJson('/v1/lookup', { q, within: withinInput.value === '0' ? undefined : withinInput.value }, key),
             requestJson('/v1/breakdown', { q }, key),
         ]);
         submit.disabled = false;

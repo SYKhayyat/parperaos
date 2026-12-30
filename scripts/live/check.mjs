@@ -91,6 +91,7 @@ function vMatch(m, p, e) {
   needBool(m.isUnit, `${p}.isUnit`, e);
   if (m.reading !== undefined && m.reading !== 'kri') e.push(`${p}.reading: expected kri`);
   needEnglish(m.english, `${p}.english`, e);
+  if (m.difference !== undefined) needNum(m.difference, `${p}.difference`, e);
 }
 
 function vPageMatch(m, p, e) {
@@ -161,6 +162,7 @@ const VALIDATORS = {
     needStr(body.method, `${p}.method`, e);
     needNum(body.count, `${p}.count`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
+    if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     if (body.method === 'standard') vRarity(body.rarity, `${p}.rarity`, e);
     else if (body.rarity !== null) vRarity(body.rarity, `${p}.rarity`, e);
     if (body.appearsInTanach !== null) vMatch(body.appearsInTanach, `${p}.appearsInTanach`, e);
@@ -236,6 +238,7 @@ const VALIDATORS = {
     needStr(body.equation, `${p}.equation`, e);
     needNum(body.unknownValue, `${p}.unknownValue`, e);
     vMatchArr(body.matches, `${p}.matches`, e);
+    if (body.nearest !== undefined) vMatchArr(body.nearest, `${p}.nearest`, e);
     needStrArr(body.notes, `${p}.notes`, e);
   },
   connect(body, p, e) {
@@ -714,10 +717,10 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
 
   // ---------- Hostile input ----------
   const ROUTES = [
-    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'] },
+    { name: 'lookup', path: '/v1/lookup', base: { q: 'משה' }, params: ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'within'] },
     { name: 'breakdown', path: '/v1/breakdown', base: { q: 'משה' }, params: ['q'] },
     { name: 'check', path: '/v1/check', base: { claim: 'משיח = נחש' }, params: ['claim'] },
-    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit'] },
+    { name: 'solve', path: '/v1/solve', base: { equation: 'משה + ? = תורה' }, params: ['equation', 'limit', 'within'] },
     { name: 'connect', path: '/v1/connect', base: { names: 'אברהם,שרה' }, params: ['names'] },
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
     { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
@@ -810,6 +813,13 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   }
 
   await shapeCheck('contract: /v1/lookup shape', `/v1/lookup?q=${enc('בראשית')}`, 'lookup');
+  const near = await shapeCheck('contract: /v1/lookup within shape', '/v1/lookup?q=345&within=2', 'lookup');
+  if (near) {
+    const distances = near.matches.map((m) => Math.abs(m.value - 345));
+    const honest = near.matches.every((m, i) => m.difference === m.value - 345 && distances[i] <= 2 && (i === 0 || distances[i - 1] <= distances[i]));
+    if (honest) ok('contract: near matches are exact first and state their difference');
+    else fail('contract: near matches are exact first and state their difference', 'GET /v1/lookup?q=345&within=2', 'difference = value - 345, closest first', trunc(JSON.stringify(near.matches)));
+  }
   const breakdown = await shapeCheck('contract: /v1/breakdown shape', `/v1/breakdown?q=${enc('משה')}`, 'breakdown');
   if (breakdown) {
     const errs = [];

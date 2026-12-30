@@ -99,9 +99,9 @@ describe('English with every pasuk', () => {
     expectMatchesHaveEnglish(result.matches);
   });
 
-  it('lookup makes no English call when there are no matches', async () => {
+  it('lookup makes no English call when there is nothing to show', async () => {
     const { store, calls } = spyStore();
-    const result = await lookup(store, { q: '999999' }, ctx);
+    const result = await lookup(store, { q: '999999', book: 'genesis', parsha: 'beshalach' }, ctx);
     expect(result.matches).toEqual([]);
     expect(calls).toEqual([]);
   });

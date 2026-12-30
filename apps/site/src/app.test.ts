@@ -18,6 +18,7 @@ import {
   requestJson,
   todayUrl,
   viewMatch,
+  differenceLabel,
   wordCountLabel,
   wrapLines,
   writeStoredKey,
@@ -438,5 +439,13 @@ describe('page source', () => {
     expect(js).not.toContain('המוצא של היום');
     expect(js).toContain('המציאה של היום');
     expect(js).toContain('match-english');
+  });
+});
+
+describe('near values', () => {
+  it('labels the difference, keeping the sign readable right to left', () => {
+    expect(differenceLabel(0)).toBe('ערך מדויק');
+    expect(differenceLabel(2)).toBe('הפרש \u200e+2');
+    expect(differenceLabel(-3)).toBe('הפרש \u200e-3');
   });
 });

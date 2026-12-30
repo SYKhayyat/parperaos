@@ -3,10 +3,10 @@ import type { ApiError } from '@parperaos/engines';
 export type HttpFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export const ROUTE_PARAMS = {
-  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit'],
+  '/v1/lookup': ['q', 'book', 'section', 'parsha', 'words', 'method', 'limit', 'within'],
   '/v1/breakdown': ['q'],
   '/v1/check': ['claim'],
-  '/v1/solve': ['equation', 'limit'],
+  '/v1/solve': ['equation', 'limit', 'within'],
   '/v1/connect': ['names'],
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],

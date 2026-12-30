@@ -31,6 +31,7 @@ function englishLine(english?: string): string[] {
 
 export function matchLine(m: Match): string {
   const notes: string[] = [];
+  if (m.difference !== undefined) notes.push(m.difference === 0 ? 'exact' : `${m.difference > 0 ? '+' : ''}${m.difference} from the value asked`);
   if (m.kind === 'sequence') notes.push(count(m.words, 'word'));
   if (!m.isUnit) notes.push('cut mid-thought');
   if (m.occurrences > 1) notes.push(`${m.occurrences} times`);
@@ -59,6 +60,10 @@ function matchesBlock(matches: Match[], empty = 'No matches.'): string[] {
   return matches.length ? matches.map(matchLine) : [empty];
 }
 
+function nearestBlock(nearest: Match[] | undefined): string[] {
+  return nearest ? ['Nearest values with matches:', ...nearest.map(matchLine)] : [];
+}
+
 function pageMatchesBlock(matches: PageMatch[], empty = 'No matches.'): string[] {
   return matches.length ? matches.map(pageMatchLine) : [empty];
 }
@@ -81,7 +86,7 @@ function pesukimBlock(pesukim: NamePasuk[]): string[] {
 
 function lookupFilters(filters: Record<string, string | number>): string | null {
   const parts = Object.entries(filters)
-    .filter(([name]) => name !== 'method' && name !== 'limit')
+    .filter(([name]) => name !== 'method' && name !== 'limit' && name !== 'within')
     .map(([name, value]) => `${name} ${value}`);
   return parts.length ? `Filters: ${parts.join(', ')}` : null;
 }
@@ -107,6 +112,7 @@ export function renderLookup(l: Lookup): string {
     lines.push(`Appears in Tanach${note}: ${matchLine(l.appearsInTanach)}`);
   }
   lines.push(...matchesBlock(l.matches));
+  lines.push(...nearestBlock(l.nearest));
   lines.push(...noteLines(l.notes));
   return lines.join('\n');
 }
@@ -149,6 +155,7 @@ export function renderSolve(s: Solve): string {
   const lines: string[] = [];
   lines.push(`${s.equation} → the gap is worth ${s.unknownValue}`);
   lines.push(...matchesBlock(s.matches));
+  lines.push(...nearestBlock(s.nearest));
   lines.push(...noteLines(s.notes));
   return lines.join('\n');
 }
