@@ -1,4 +1,4 @@
-import type { ApiError, Breakdown, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Today } from '@parperaos/engines';
+import type { ApiError, Breakdown, ExplorePassage, ExploreVerse, Lookup, Match, PageMatch, Phrase, Today } from '@parperaos/engines';
 
 export const API_BASE = 'https://gematria-api.siachshai.online';
 export const KEY_STORAGE = 'parperaos.key';
@@ -209,6 +209,15 @@ export function formatLetterPairs(letters: { letter: string; value: number }[]):
   return letters.map((l) => `${l.letter} ${formatNumber(l.value)}`).join(' · ');
 }
 
+export const PHRASE_PAGE = 20;
+
+export function phraseSummary(p: Phrase): string {
+  if (p.total === 0) return 'הביטוי אינו כתוב בתנ״ך.';
+  const found = `${formatNumber(p.occurrences)} מופעים, ${formatNumber(p.total)} פסוקים.`;
+  if (p.verses.length === 0 || p.verses.length === p.total) return found;
+  return `${found} מוצגים ${formatNumber(p.offset + 1)}–${formatNumber(p.offset + p.verses.length)}.`;
+}
+
 export const TODAY_FIND_TERM = 'המציאה של היום';
 
 export function findLine(find: NonNullable<Today['find']>): string {
@@ -398,10 +407,12 @@ function renderProblem(target: HTMLElement, problem: Problem, retry?: () => void
   }
 }
 
-function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (typed: string, hebrew: string) => void): void {
-  const result = byId('lookup-result');
-  result.replaceChildren();
-  for (const assumed of assumedView(lookup.assumed)) {
+function renderAssumed(
+  result: HTMLElement,
+  items: readonly AssumedItem[] | undefined,
+  onSpelling: (typed: string, hebrew: string) => void,
+): void {
+  for (const assumed of assumedView(items)) {
     result.append(node('p', { class: 'assumed-line', dir: 'ltr', lang: 'en' }, assumed.line));
     if (assumed.others.length > 0) {
       const others = node('p', { class: 'assumed-others' });
@@ -414,6 +425,12 @@ function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (
       result.append(others);
     }
   }
+}
+
+function renderLookup(lookup: Lookup, breakdown: Breakdown | null, onSpelling: (typed: string, hebrew: string) => void): void {
+  const result = byId('lookup-result');
+  result.replaceChildren();
+  renderAssumed(result, lookup.assumed, onSpelling);
   const head = node('p', { class: 'result-head' });
   head.append(document.createTextNode('הערך: '), node('strong', { class: 'value', dir: 'ltr' }, formatNumber(lookup.value)));
   result.append(head);
@@ -487,6 +504,44 @@ function renderPasuk(text: string, english: string | undefined, value: number, w
   return item;
 }
 
+function renderPhrase(phrase: Phrase, turn: (offset: number) => void, onSpelling: (hebrew: string) => void): void {
+  const result = byId('phrase-result');
+  result.replaceChildren();
+  renderAssumed(result, phrase.assumed, (_typed, hebrew) => onSpelling(hebrew));
+  const list = node('ol', { class: 'matches' });
+  for (const verse of phrase.verses) {
+    const item = node('li', { class: 'match' });
+    item.append(node('p', { class: 'match-phrase', dir: 'rtl', lang: 'he' }, verse.text));
+    if (verse.english) item.append(node('p', { class: 'match-english', dir: 'ltr', lang: 'en' }, verse.english));
+    const meta = node('p', { class: 'match-meta' });
+    meta.append(
+      node('bdi', { dir: 'rtl', lang: 'he' }, verse.source.he),
+      document.createTextNode(' · '),
+      node('bdi', { dir: 'ltr', lang: 'en' }, verse.source.en),
+    );
+    if (verse.times > 1) meta.append(document.createTextNode(` · ${formatNumber(verse.times)} פעמים`));
+    if (verse.reading === 'kri') meta.append(document.createTextNode(' · קרי'));
+    item.append(meta);
+    list.append(item);
+  }
+  result.append(list);
+  for (const note of phrase.notes) {
+    const attrs = noteAttrs(note);
+    result.append(node('p', { class: 'note', dir: attrs.dir, lang: attrs.lang }, note));
+  }
+  const pages: [string, number, boolean][] = [
+    ['הקודם', Math.max(0, phrase.offset - phrase.limit), phrase.offset > 0],
+    ['הבא', phrase.offset + phrase.limit, phrase.offset + phrase.limit < phrase.total],
+  ];
+  for (const [label, offset, shown] of pages) {
+    if (!shown) continue;
+    const button = node('button', { type: 'button', class: 'retry' }, label);
+    button.addEventListener('click', () => turn(offset));
+    result.append(button);
+  }
+  result.hidden = false;
+}
+
 function renderToday(today: Today): void {
   const dl = byId<HTMLDListElement>('today-result');
   dl.replaceChildren();
@@ -544,6 +599,7 @@ function boot(): void {
   const englishInput = byId<HTMLInputElement>('show-english');
   let shownQuery = '';
   let shownRef = '';
+  let shownPhrase: { q: string; offset: number } | null = null;
   try {
     englishInput.checked = readShowEnglish(localStorage);
   } catch {
@@ -657,6 +713,43 @@ function boot(): void {
     void runPassage(byId<HTMLInputElement>('ref').value);
   });
 
+  async function runPhrase(raw: string, offset: number): Promise<void> {
+    const phraseStatus = byId('phrase-status');
+    const phraseResult = byId('phrase-result');
+    const q = raw.trim();
+    phraseResult.hidden = true;
+    if (q === '') {
+      phraseStatus.textContent = 'הזינו מילה או ביטוי.';
+      return;
+    }
+    if (!key) {
+      phraseStatus.textContent = NO_KEY_LINE;
+      return;
+    }
+    phraseStatus.textContent = 'מחפש…';
+    const response = await requestJson<Phrase>('/v1/phrase', { q, limit: PHRASE_PAGE, offset, ...englishParams(englishInput.checked) }, key);
+    if (!response.ok) {
+      renderProblem(phraseStatus, response.problem, () => void runPhrase(q, offset));
+      return;
+    }
+    shownPhrase = { q, offset };
+    phraseStatus.textContent = phraseSummary(response.data);
+    renderPhrase(
+      response.data,
+      (next) => void runPhrase(q, next),
+      (hebrew) => {
+        byId<HTMLInputElement>('phrase-q').value = hebrew;
+        void runPhrase(hebrew, 0);
+      },
+    );
+  }
+
+  byId<HTMLFormElement>('phrase-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    rememberKey();
+    void runPhrase(byId<HTMLInputElement>('phrase-q').value, 0);
+  });
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     rememberKey();
@@ -672,6 +765,7 @@ function boot(): void {
     void loadToday();
     if (shownQuery) void runLookup(shownQuery);
     if (shownRef) void runPassage(shownRef);
+    if (shownPhrase) void runPhrase(shownPhrase.q, shownPhrase.offset);
   });
 
   keyInput.addEventListener('input', rememberKey);

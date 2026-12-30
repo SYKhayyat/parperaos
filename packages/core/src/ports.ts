@@ -77,6 +77,13 @@ export interface ValueStats {
   allDistinctTexts: number;
 }
 
+export interface PhrasePlace {
+  book: string;
+  chapter: number;
+  verse: number;
+  reading: 'ksiv' | 'kri';
+}
+
 export interface IndexStore {
   lookup(value: number, f: LookupFilter): Promise<Entry[]>;
   lookupMethod(method: MethodId, value: number, f: LookupFilter): Promise<MethodRow[]>;
@@ -86,6 +93,9 @@ export interface IndexStore {
   valueStatsMany(values: number[]): Promise<ValueStats[]>;
   findText(text: string): Promise<Entry | null>;
   verse(book: string, chapter: number, verse: number): Promise<VerseRow | null>;
+  /** Every place a phrase of 1 to 3 words stands, one row per time it stands there. */
+  phrasePlaces(value: number, text: string): Promise<PhrasePlace[]>;
+  versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]>;
   versesInParsha(slug: string): Promise<VerseRow[]>;
   chapter(book: string, chapter: number): Promise<VerseRow[]>;
   versesByEnds(first: string, last: string, limit: number): Promise<VerseRow[]>;

@@ -8,6 +8,7 @@ export { connect, type ConnectInput } from './connect';
 export { namePasuk, type NamePasukInput } from './namePasuk';
 export { simcha, type SimchaInput } from './simcha';
 export { acrostic, type AcrosticInput } from './acrostic';
+export { phrase, type PhraseInput } from './phrase';
 export { skips, type SkipsInput } from './skips';
 export { MAX_PASSAGE_VERSES, exploreRef, exploreVerse, type ExploreVerseInput } from './exploreVerse';
 export { baalHaturim, type BaalHaturimInput } from './baalHaturim';

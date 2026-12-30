@@ -92,6 +92,7 @@ describe('the OpenAPI document', () => {
   it('declares the english field on the verse, acrostic, verse-explore and Baal HaTurim results', () => {
     expect(englishOfSchema(schemas.NamePasuk.properties!.verses), 'NamePasuk.verses').toBeDefined();
     expect(englishOfSchema(schemas.Acrostic.properties!.verses), 'Acrostic.verses').toBeDefined();
+    expect(englishOfSchema(schemas.Phrase.properties!.verses), 'Phrase.verses').toBeDefined();
     expect(englishOfSchema(schemas.ExploreVerse), 'ExploreVerse').toBeDefined();
     expect(englishOfSchema(schemas.BaalHaturim.properties!.items), 'BaalHaturim.items').toBeDefined();
   });
@@ -113,7 +114,7 @@ describe('the OpenAPI document', () => {
   });
 
   it('declares the optional assumed list on every result that reads English input', () => {
-    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Simcha', 'Daf', 'Today'];
+    const withAssumed = ['Lookup', 'Breakdown', 'Check', 'Connect', 'NamePasuk', 'Acrostic', 'Phrase', 'Simcha', 'Daf', 'Today'];
     for (const name of withAssumed) {
       const schema = schemas[name];
       expect(schema.properties?.assumed, name).toBeDefined();
@@ -134,6 +135,7 @@ describe('the OpenAPI document', () => {
       ['/v1/name-pasuk', 'name'],
       ['/v1/simcha', 'names'],
       ['/v1/acrostic', 'letters'],
+      ['/v1/phrase', 'q'],
       ['/v1/daf', 'q'],
       ['/v1/today', 'q'],
     ];
@@ -159,6 +161,7 @@ describe('the OpenAPI document', () => {
       '/v1/name-pasuk': 'NamePasuk',
       '/v1/simcha': 'Simcha',
       '/v1/acrostic': 'Acrostic',
+      '/v1/phrase': 'Phrase',
       '/v1/skips': 'Skips',
       '/v1/verse': 'VerseOrPassage',
       '/v1/baal-haturim': 'BaalHaturim',

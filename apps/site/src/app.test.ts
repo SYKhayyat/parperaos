@@ -16,6 +16,7 @@ import {
   lookupUrl,
   noteAttrs,
   passageLine,
+  phraseSummary,
   problemFromNetwork,
   problemFromResponse,
   readShowEnglish,
@@ -245,6 +246,17 @@ describe('today find and notes', () => {
     expect(noteAttrs('Rare: only 3 distinct phrases in Tanach share this value.')).toEqual({ dir: 'ltr', lang: 'en' });
     expect(noteAttrs('הערך הזה נדיר בתנ״ך.')).toEqual({ dir: 'rtl', lang: 'he' });
     expect(noteAttrs('345 — rare in Tanach (בראשית)')).toEqual({ dir: 'rtl', lang: 'he' });
+  });
+});
+
+describe('phrase summary', () => {
+  const verse = { text: 'לך לך', times: 1, source: { book: 'genesis', chapter: 12, verse: 1, en: 'Genesis 12:1', he: 'בראשית יב:א' } };
+  const base = { phrase: 'לך לך', words: 2, total: 1, occurrences: 1, limit: 20, offset: 0, verses: [verse], notes: [] };
+
+  it('says when the phrase is not in Tanach, and which page is shown', () => {
+    expect(phraseSummary({ ...base, total: 0, occurrences: 0, verses: [] })).toBe('הביטוי אינו כתוב בתנ״ך.');
+    expect(phraseSummary(base)).toBe('1 מופעים, 1 פסוקים.');
+    expect(phraseSummary({ ...base, total: 45, occurrences: 50, offset: 20 })).toBe('50 מופעים, 45 פסוקים. מוצגים 21–21.');
   });
 });
 

@@ -82,14 +82,18 @@ Default is always standard. Others run only when asked for, and the answer names
     /v1/breakdown?q=     letter by letter, every method
     /v1/check?claim=     "משיח = נחש", "אברהם + X = Y"
     /v1/connect?names=   /v1/name-pasuk?name=   /v1/simcha?names=&date=|parsha=
+    /v1/phrase?q=&limit=&offset=   whole words, nikud/te'amim ignored; limit 1..100, default 20
     /v1/acrostic?letters=&end=first|last        /v1/skips?word=&book=&max_skip=
     /v1/verse?ref=       /v1/baal-haturim?ref=|value=|q=
     /v1/daf?q=&date=|ref=      /v1/today?q=&date=&tz=&il=      /v1/solve?equation=    (optional: limit, within)
     /v1/health
 Every match, verse and page match from a pasuk carries `english`, the whole pasuk in the JPS 1917 translation; page matches from the daf's Gemara text have none, and a simcha's kapitel Tehillim carries `firstVerseEnglish`. It can be turned off with `english=false` (GET endpoints that return it; only `true`/`false` accepted): no `english` or `firstVerseEnglish` in the answer and the `english` table is not queried. On by default.
 Arithmetic (lookup, check, solve) is one small parser in packages/engines/src/expression.ts, with exact fractions and no eval. A lookup treats input as arithmetic only when an operator has a word or number on both sides, so plain input answers as before. An English name may stand in for a word in a lookup or claim; a hyphen between two English letters belongs to the name.
+Phrase finder, no new table: 1-3 words read the `entries` rows of the phrase's value (primary key) and keep equal text; D1 rows read are
+the rows sharing that value (about 131 on average, at most about 8,900) plus the verses of the returned page. 4+ words read `value_stats`
+for each 3-word window, take the rarest, and check the words in each candidate pasuk (ksiv only).
 Without the key every path answers 401, unknown paths included. Errors: {error:{code,message,hint}}.
-Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
+Every result that takes a name or Hebrew word also accepts an English spelling (Moshe, Sarah): lookup `q`, check/breakdown text, connect `names`, name-pasuk, acrostic, phrase `q`, simcha `names`, today `q`, daf `q`. The first likely Hebrew spelling is used and the result carries `assumed?: {typed, used, value, from: 'name_list'|'transliteration', others: [{hebrew, value}]}[]`, one item per English input (value = standard gematria of `used`, computed by core), absent for Hebrew and number input; where a result has `notes`, a note `Read "Moshe" as משה (345).` is added, plus that a transliteration is a guess to check. Solve equations, letter skips and the Baal HaTurim word search stay Hebrew only.
 Bad input is 400 with a hint that says how to fix it (Hebrew mixed with English letters, digits with letters, or text with nothing to transliterate). Never a bare 500.
 Caps: 100 letters for a word or name, 1..1,000,000 for a number, limit 1..100, within 0..10, passage 1..90 verses (every chapter but Psalm 119 fits).
 Near values (lookup, solve): order is distance, then lower value, then rank, so later paging is stable; each such match carries `difference`. `within` reuses the exact lookup once per value (at most 21 short reads). An empty answer adds `nearest`: one range read each way on the primary key, capped at 5000 rows. No new table or index.
@@ -103,6 +107,7 @@ Near values (lookup, solve): order is distance, then lower value, then rank, so 
 | connect_names | links two or more names: shared values, phrases equal to the sum, the Tanach word that bridges the gap |
 | name_pasuk | pesukim that begin and end with the letters of a name (said at the end of Shemoneh Esrei) |
 | simcha_vort | names + date or parsha -> matches from that week's parsha, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim of the new year |
+| find_phrase | every pasuk where a word or phrase stands, with the total |
 | find_acrostic | roshei and sofei teivos: אלול -> אני לדודי ודודי לי |
 | find_letter_skips | dilugim, always with the number expected by pure chance |
 | explore_verse | one pasuk: values word by word, letter count, its best matches, Baal HaTurim on it. A range or whole perek (at most 90 pesukim, one chapter): each pasuk with value and English, and the total |

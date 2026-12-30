@@ -12,6 +12,7 @@ import type {
   ExploreVerse,
   Lookup,
   NamePasuk,
+  Phrase,
   Simcha,
   Skips,
   Solve,
@@ -30,6 +31,7 @@ import {
   renderExploreVerse,
   renderLookup,
   renderNamePasuk,
+  renderPhrase,
   renderSimcha,
   renderSkips,
   renderSolve,
@@ -173,6 +175,14 @@ const acrosticInput = {
 };
 type AcrosticArgs = z.infer<z.ZodObject<typeof acrosticInput>>;
 
+const phraseInput = {
+  q: z.string().describe(`A word or phrase, in Hebrew or English, e.g. לך לך or Moshe. ${ENGLISH_OK}`),
+  limit: z.number().int().min(1).max(100).optional().describe('How many pesukim to return, 1 to 100, e.g. 10 (default 20)'),
+  offset: z.number().int().min(0).optional().describe('How many pesukim to skip, for the next page, e.g. 20 (default 0)'),
+  english: ENGLISH_FLAG,
+};
+type PhraseArgs = z.infer<z.ZodObject<typeof phraseInput>>;
+
 const skipsInput = {
   word: z.string().describe(`A Hebrew word of 3 to 12 letters, e.g. תורה. ${HEBREW_ONLY}`),
   book: z
@@ -221,7 +231,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Gematria of a word, name or number',
       description:
-        'Finds the value of a word or name, or the phrases worth a number. It returns the value, top matches with source, each pasuk\'s English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What equals 345?". Put a word (משה), number or arithmetic with + - * / and parentheses in q; English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values. For letters use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation.',
+        'Finds the value of a word or name, or the phrases worth a number. It returns the value, top matches with source, each pasuk\'s English (JPS 1917; english=false omits it) and rarity. Order: whole pesukim first, then phrases the trop reads as one unit, more frequent phrases earlier, each phrase once with its count. Use it for "What is my name\'s gematria?" or "What equals 345?". Put a word (משה), number or arithmetic with + - * / and parentheses in q; English spelling is accepted; tell the user which spelling was assumed; book, section, parsha, words, method and limit narrow it. within adds nearby values. For letters use gematria_breakdown; to test claims check_gematria_claim; to fill gaps solve_gematria_equation; to locate words find_phrase.',
       inputSchema: lookupInput,
       outputSchema: out.lookupOutput,
       annotations: readOnly,
@@ -347,7 +357,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Acrostic: initials or final letters spell a phrase',
       description:
-        'Finds pesukim whose first letters or last letters spell a phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917; english=false omits it). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 letters in letters (Hebrew, or English like Elul), and end as first or last; English spelling is accepted; tell the user which spelling was assumed. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; for the value of a word or phrase use gematria_lookup.',
+        'Finds pesukim whose first letters or last letters spell a phrase — roshei teivos and sofei teivos. It returns the letters, which end was matched, and each pasuk with the phrase, its source and the English of the whole pasuk (JPS 1917; english=false omits it). Use it for "אלול — אני לדודי ודודי לי, where is that in Tanach?". Put 2 to 20 letters in letters (Hebrew, or English like Elul), and end as first or last; English spelling is accepted; tell the user which spelling was assumed. For pesukim that begin with a name\'s first letter and end with its last use name_pasuk; for letters at equal steps through a book use find_letter_skips; to locate a phrase use find_phrase; for a value use gematria_lookup.',
       inputSchema: acrosticInput,
       outputSchema: out.acrosticOutput,
       annotations: readOnly,
@@ -356,6 +366,24 @@ export function registerTools(server: McpServer, api: ApiClient): void {
       run(
         () => api.get('/v1/acrostic', { ...args } as Query) as Promise<Acrostic>,
         renderAcrostic,
+      ),
+  );
+
+  addTool<PhraseArgs>(
+    server,
+    'find_phrase',
+    {
+      title: 'Where a word or phrase stands in Tanach',
+      description:
+        'Lists every pasuk where a word or phrase stands in Tanach. It returns the total number of pesukim and occurrences, then in Tanach order each source, the whole pasuk, how often it holds the phrase and its English (JPS 1917; english=false omits it). Use it for "Where does לך לך appear?" or "How many times is הנני said?". Put it in q; English spelling is accepted; tell the user which spelling was assumed; page with limit and offset. Whole words only, nikud and teamim ignored, other spellings or prefixes not matched. For words of equal value use gematria_lookup; for initials or final letters use find_acrostic; for one known pasuk use explore_verse.',
+      inputSchema: phraseInput,
+      outputSchema: out.phraseOutput,
+      annotations: readOnly,
+    },
+    async (args) =>
+      run(
+        () => api.get('/v1/phrase', { ...args } as Query) as Promise<Phrase>,
+        renderPhrase,
       ),
   );
 
@@ -383,7 +411,7 @@ export function registerTools(server: McpServer, api: ApiClient): void {
     {
       title: 'Explore a pasuk or passage',
       description:
-        'Explores one pasuk, a range or a whole perek. One pasuk: its gematria value, letter and word counts, value word by word, its English translation (JPS 1917; english=false omits all English), other phrases with the same value (with their English), rarity, parsha and Kitzur Baal HaTurim. A range or perek (at most 90 pesukim): each pasuk with its value and English, and the total value. Use it for "What is the gematria of Genesis 1:1?" or "Add up Psalms 23". Put in ref "Genesis 1:1", "Genesis 1:1-5", "Psalms 23" or "בראשית א:א". For Kitzur Baal HaTurim by word or number use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup.',
+        'Explores one pasuk, a range or a whole perek. One pasuk: its gematria value, letter and word counts, value word by word, its English translation (JPS 1917; english=false omits all English), other phrases with the same value (with their English), rarity, parsha and Kitzur Baal HaTurim. A range or perek (at most 90 pesukim): each pasuk with its value and English, and the total value. Use it for "What is the gematria of Genesis 1:1?" or "Add up Psalms 23". Put in ref "Genesis 1:1", "Genesis 1:1-5", "Psalms 23" or "בראשית א:א". For Kitzur Baal HaTurim by word or number use search_baal_haturim; for one word\'s arithmetic use gematria_breakdown; for a bare number or name use gematria_lookup; to locate words use find_phrase.',
       inputSchema: verseInput,
       outputSchema: out.exploreVerseOutput,
       annotations: readOnly,

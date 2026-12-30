@@ -277,6 +277,23 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     expect(hits).toEqual([0, 33, 120, 121, 249]);
   });
 
+  it('phrasePlaces lists every place of one text, and no other text of the same value', async () => {
+    const places = await store.phrasePlaces(358, 'משיח');
+    expect(places.map((p) => `${p.book} ${p.chapter}:${p.verse} ${p.reading}`).sort()).toEqual([
+      'exodus 1:1 ksiv',
+      'genesis 1:1 kri',
+    ]);
+    expect(await store.phrasePlaces(358, 'שטן')).toEqual([]);
+  });
+
+  it('versesAt returns the verses asked for, across more than 100 refs, and skips missing ones', async () => {
+    const refs = Array.from({ length: 150 }, (_, i) => ({ book: 'genesis', chapter: 1, verse: 500 + i }));
+    refs[0] = { book: 'genesis', chapter: 1, verse: 2 };
+    refs[140] = { book: 'exodus', chapter: 1, verse: 1 };
+    expect((await store.versesAt(refs)).map((v) => v.id).sort()).toEqual([2, 4]);
+    expect(await store.versesAt([])).toEqual([]);
+  });
+
   it('versesInParsha returns every verse of the parsha in order', async () => {
     expect((await store.versesInParsha('bereshit')).map((r) => r.id)).toEqual([1, 2, 3]);
     expect((await store.versesInParsha('shemot')).map((r) => r.id)).toEqual([4]);
@@ -377,6 +394,15 @@ describe.each(backends)('IndexStore contract on %s', (_name, make) => {
     const plan = await b.explain(queries.englishQuery([{ book: 'genesis', chapter: 1, verse: 1 }, { book: 'exodus', chapter: 1, verse: 1 }])!);
     expect(plan.join('\n')).toMatch(/SEARCH english USING PRIMARY KEY/);
     expect(plan.join('\n')).not.toMatch(/SCAN english/);
+  });
+
+  it('phrasePlaces reads only the value range and versesAt only the verse index', async () => {
+    const places = (await b.explain(queries.phrasePlacesQuery(358, 'משיח'))).join('\n');
+    expect(places).toMatch(/SEARCH entries USING PRIMARY KEY/);
+    expect(places).not.toMatch(/SCAN/);
+    const verses = (await b.explain(queries.versesAtQuery([{ book: 'genesis', chapter: 1, verse: 1 }])!)).join('\n');
+    expect(verses).toMatch(/SEARCH verses USING INDEX idx_verses_ref/);
+    expect(verses).not.toMatch(/SCAN verses/);
   });
 
   it('parsha reads only the parsha index', async () => {

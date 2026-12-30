@@ -356,6 +356,21 @@ const VALIDATORS = {
     needStrArr(body.notes, `${p}.notes`, e);
     vAssumed(body, p, e);
   },
+  phrase(body, p, e) {
+    if (!needObj(body, p, e)) return;
+    needStr(body.phrase, `${p}.phrase`, e);
+    for (const key of ['words', 'total', 'occurrences', 'limit', 'offset']) needNum(body[key], `${p}.${key}`, e);
+    if (!Array.isArray(body.verses)) e.push(`${p}.verses: expected array`);
+    else body.verses.forEach((v, i) => {
+      const q = `${p}.verses[${i}]`;
+      needStr(v.text, `${q}.text`, e);
+      needNum(v.times, `${q}.times`, e);
+      vSource(v.source, `${q}.source`, e);
+      needEnglish(v.english, `${q}.english`, e);
+    });
+    needStrArr(body.notes, `${p}.notes`, e);
+    vAssumed(body, p, e);
+  },
   skips(body, p, e) {
     if (!needObj(body, p, e)) return;
     needStr(body.word, `${p}.word`, e);
@@ -684,6 +699,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     'name-pasuk': `/v1/name-pasuk?name=${enc('משה')}`,
     simcha: `/v1/simcha?names=${enc('משה')}&date=2026-12-24`,
     acrostic: `/v1/acrostic?letters=${enc('אלול')}&end=first`,
+    phrase: `/v1/phrase?q=${enc('בראשית')}`,
     skips: `/v1/skips?word=${enc('בראשית')}&book=genesis`,
     verse: `/v1/verse?ref=${enc('Genesis 1:1')}`,
     'baal-haturim': `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
@@ -784,6 +800,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     { name: 'name-pasuk', path: '/v1/name-pasuk', base: { name: 'משה' }, params: ['name'] },
     { name: 'simcha', path: '/v1/simcha', base: { names: 'משה' }, params: ['names', 'date', 'parsha', 'occasion', 'age', 'il'] },
     { name: 'acrostic', path: '/v1/acrostic', base: { letters: 'אלול' }, params: ['letters', 'end'] },
+    { name: 'phrase', path: '/v1/phrase', base: { q: 'בראשית' }, params: ['q', 'limit', 'offset'] },
     { name: 'skips', path: '/v1/skips', base: { word: 'בראשית', book: 'genesis' }, params: ['word', 'book', 'max_skip'] },
     { name: 'verse', path: '/v1/verse', base: { ref: 'Genesis 1:1' }, params: ['ref'] },
     { name: 'baal-haturim', path: '/v1/baal-haturim', base: { ref: 'Genesis 1:1' }, params: ['ref', 'q'] },
@@ -894,6 +911,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
   const namePasuk = await shapeCheck('contract: /v1/name-pasuk shape', `/v1/name-pasuk?name=${enc('משה')}`, 'namePasuk');
   await shapeCheck('contract: /v1/simcha shape', `/v1/simcha?names=${enc('משה')}&date=2026-12-24`, 'simcha');
   await shapeCheck('contract: /v1/acrostic shape', `/v1/acrostic?letters=${enc('אלול')}&end=first`, 'acrostic');
+  await shapeCheck('contract: /v1/phrase shape', `/v1/phrase?q=${enc('בראשית')}`, 'phrase');
   await shapeCheck('contract: /v1/skips shape', `/v1/skips?word=${enc('בראשית')}&book=genesis`, 'skips');
   const verse = await shapeCheck('contract: /v1/verse shape', `/v1/verse?ref=${enc('Genesis 1:1')}`, 'verse');
   await shapeCheck('contract: /v1/baal-haturim shape', `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`, 'baalHaturim');
@@ -996,6 +1014,24 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     }
   }
   aggregate('contract: every acrostic phrase really spells the letters', acrosticFails, 'first/last letters of phrase words spell the requested letters');
+
+  {
+    const phrase = 'בראשית';
+    const path = `/v1/phrase?q=${enc(phrase)}&limit=5`;
+    const res = await get(path);
+    const errs = [];
+    if (res.status !== 200 || !isObj(res.json)) errs.push(`status ${res.status} ${trunc(res.text)}`);
+    else {
+      const verses = res.json.verses ?? [];
+      if (verses.length === 0 || verses.length > 5) errs.push(`${verses.length} verses for limit 5`);
+      if (res.json.total < verses.length || res.json.occurrences < res.json.total) errs.push(`total ${res.json.total}, occurrences ${res.json.occurrences}`);
+      verses.forEach((v, i) => {
+        if (v.reading !== 'kri' && !` ${stripNikud(v.text)} `.includes(` ${phrase} `)) errs.push(`verse ${i} does not hold the word`);
+      });
+    }
+    if (errs.length) fail('contract: every phrase result holds the words asked for', `GET ${path}`, 'whole-word matches within the limit', errs.join('; '));
+    else ok('contract: every phrase result holds the words asked for');
+  }
 
   if (verse) {
     const errs = [];
@@ -1370,6 +1406,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       { path: `/v1/connect?names=${enc('Moshe, Sarah')}`, ok: (j) => j.assumed?.length === 2 && j.names?.[0]?.text === 'משה' && j.names?.[1]?.text === 'שרה' && j.sum === 345 + 505 },
       { path: `/v1/simcha?names=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.used === 'משה' },
       { path: `/v1/acrostic?letters=${enc('Elul')}&end=first`, ok: (j) => j.assumed?.[0]?.typed === 'Elul' },
+      { path: `/v1/phrase?q=${enc('Moshe')}&limit=1`, ok: (j) => j.phrase === 'משה' && j.assumed?.[0]?.value === 345 },
       { path: `/v1/daf?q=${enc('Moshe')}&date=2026-12-24`, ok: (j) => j.assumed?.[0]?.value === 345 && j.query?.value === 345 },
       { path: `/v1/today?q=${enc('Sarah')}&date=2026-12-24&tz=UTC`, ok: (j) => j.assumed?.[0]?.value === 505 && j.personal?.value === 505 },
     ];
@@ -1396,6 +1433,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       { name: 'connect', path: `/v1/connect?names=${enc('אברהם,שרה')}` },
       { name: 'simcha', path: `/v1/simcha?names=${enc('משה')}&date=2026-12-24` },
       { name: 'acrostic', path: `/v1/acrostic?letters=${enc('אלול')}&end=first` },
+      { name: 'phrase', path: `/v1/phrase?q=${enc('משה')}&limit=1` },
       { name: 'daf', path: `/v1/daf?q=${enc('משה')}&date=2026-12-24` },
       { name: 'today', path: `/v1/today?q=${enc('משה')}&date=2026-12-24&tz=UTC` },
     ];
@@ -1444,6 +1482,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       `/v1/name-pasuk?name=${enc('משה')}`,
       `/v1/simcha?names=${enc('משה')}&date=2026-12-24&occasion=birthday&age=12`,
       `/v1/acrostic?letters=${enc('אלול')}`,
+      `/v1/phrase?q=${enc('בראשית')}`,
       `/v1/verse?ref=${enc('Genesis 1:1')}`,
       `/v1/verse?ref=${enc('Genesis 1:1-3')}`,
       `/v1/baal-haturim?ref=${enc('Genesis 1:1')}`,
@@ -1495,11 +1534,11 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     const { res, rpc } = await mcpPost({ jsonrpc: '2.0', id: mcpId++, method: 'tools/list', params: {} });
     const tools = rpc?.result?.tools;
     if (res.status !== 200 || !Array.isArray(tools)) {
-      fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
+      fail('mcp: tools/list returns 14 described tools', 'POST /mcp tools/list', '14 tools each with description > 100 chars and described parameters', `status ${res.status} ${trunc(res.text)}`);
     } else {
       toolNames = tools.map((t) => t.name);
       const errs = [];
-      if (tools.length !== 13) errs.push(`got ${tools.length} tools`);
+      if (tools.length !== 14) errs.push(`got ${tools.length} tools`);
       if (new Set(toolNames).size !== toolNames.length) errs.push('duplicate tool names');
       for (const t of tools) {
         if (!isStr(t.description) || t.description.length <= 100) errs.push(`${t.name}: description length ${t.description?.length ?? 0}`);
@@ -1511,8 +1550,8 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
           }
         }
       }
-      if (errs.length) fail('mcp: tools/list returns 13 described tools', 'POST /mcp tools/list', '13 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
-      else ok('mcp: tools/list returns 13 described tools');
+      if (errs.length) fail('mcp: tools/list returns 14 described tools', 'POST /mcp tools/list', '14 tools, description > 100 chars, every parameter described', errs.slice(0, 6).join('; '));
+      else ok('mcp: tools/list returns 14 described tools');
 
       const englishTools = [
         'gematria_lookup',
@@ -1521,6 +1560,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
         'name_pasuk',
         'simcha_vort',
         'find_acrostic',
+        'find_phrase',
         'explore_verse',
         'match_daf_yomi',
         'gematria_today',
@@ -1548,6 +1588,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     name_pasuk: { name: 'משה' },
     simcha_vort: { names: 'משה', date: '2026-12-24' },
     find_acrostic: { letters: 'אלול', end: 'first' },
+    find_phrase: { q: 'בראשית' },
     find_letter_skips: { word: 'בראשית', book: 'genesis' },
     explore_verse: { ref: 'Genesis 1:1' },
     match_daf_yomi: { date: '2026-12-24' },
@@ -1563,6 +1604,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
     name_pasuk: { name: 'abc123' },
     simcha_vort: { names: 'abc123' },
     find_acrostic: { letters: 'abc123' },
+    find_phrase: { q: 'abc123' },
     find_letter_skips: { word: 'abc', book: 'nope' },
     explore_verse: { ref: 'Genesis 99:99' },
     match_daf_yomi: { date: '2026-02-30' },
@@ -1727,6 +1769,7 @@ export async function runChecks({ api = 'http://127.0.0.1:8787', mcp = 'http://1
       'name_pasuk',
       'simcha_vort',
       'find_acrostic',
+      'find_phrase',
       'match_daf_yomi',
       'gematria_today',
     ];

@@ -3,6 +3,7 @@ import type { BaalHaturim, Breakdown, Daf, Lookup, Match, PageMatch, Today } fro
 import {
   matchLine,
   renderAcrostic,
+  renderPhrase,
   renderBaalHaturim,
   renderBreakdown,
   renderCheck,
@@ -17,6 +18,7 @@ import {
 } from './render.js';
 import {
   acrosticFixture,
+  phraseFixture,
   baalHaturimFixture,
   breakdownFixture,
   checkFixture,
@@ -251,6 +253,18 @@ describe('English beside the Hebrew', () => {
     expect(renderAcrostic(acrosticFixture)).toContain(acrosticFixture.verses[0].english!);
   });
 
+  it('prints a phrase result with its counts, English and the page left to read', () => {
+    const [verse] = phraseFixture.verses;
+    const text = renderPhrase(phraseFixture);
+    expect(text).toContain('לך לך: 1 time in 1 pasuk');
+    expect(text).toContain(verse.english!);
+    expect(text).not.toContain('Showing');
+    const more = renderPhrase({ ...phraseFixture, total: 3, occurrences: 4, verses: [{ ...verse, times: 2, reading: 'kri' }] });
+    expect(more).toContain('4 times in 3 pesukim');
+    expect(more).toContain('[2 times; kri]');
+    expect(more).toContain('Showing 1-1 of 3');
+  });
+
   it('prints the English of the verse being explored and of each same-value match', () => {
     const text = renderExploreVerse({ ...verseFixture, sameValue: [lookupFixture.matches[0]] });
     expect(text).toContain(genesis);
@@ -350,6 +364,7 @@ describe('assumed English spelling goes first', () => {
       renderConnect({ ...connectFixture, assumed: [moshe] }),
       renderNamePasuk({ ...namePasukFixture, assumed: [moshe] }),
       renderAcrostic({ ...acrosticFixture, assumed: [moshe] }),
+      renderPhrase({ ...phraseFixture, assumed: [moshe] }),
       renderDaf({ ...dafFixture, assumed: [moshe] }),
       renderToday({ ...todayFixture, assumed: [moshe] }),
       renderSimcha({ ...simchaFixture, assumed: [moshe] }),

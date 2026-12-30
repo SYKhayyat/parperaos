@@ -26,6 +26,7 @@ const CONTRACT_PARAMS: Record<string, string[]> = {
   '/v1/name-pasuk': ['name'],
   '/v1/simcha': ['names', 'date', 'parsha', 'occasion', 'age', 'il'],
   '/v1/acrostic': ['letters', 'end'],
+  '/v1/phrase': ['q', 'limit', 'offset'],
   '/v1/skips': ['word', 'book', 'max_skip'],
   '/v1/verse': ['ref'],
   '/v1/daf': ['q', 'ref', 'date', 'tz', 'il'],
@@ -125,6 +126,7 @@ describe('tools/list', () => {
         'explore_verse',
         'find_acrostic',
         'find_letter_skips',
+        'find_phrase',
         'gematria_breakdown',
         'gematria_lookup',
         'gematria_today',
@@ -209,7 +211,7 @@ describe('tools/list', () => {
         expect(description, `${tool.name}.${field}`).toContain('Moshe → משה');
       }
     }
-    expect(englishSeen).toBe(9);
+    expect(englishSeen).toBe(10);
     expect(hebrewSeen).toBe(2);
     const baal = tools.find((t) => t.name === 'search_baal_haturim');
     const baalQ = (baal?.inputSchema.properties as Record<string, { description?: string }> | undefined)?.q?.description ?? '';
@@ -226,6 +228,7 @@ describe('tools/list', () => {
       'name_pasuk',
       'simcha_vort',
       'find_acrostic',
+      'find_phrase',
       'match_daf_yomi',
       'gematria_today',
     ];
@@ -260,6 +263,7 @@ describe('tools/list', () => {
       'name_pasuk',
       'simcha_vort',
       'find_acrostic',
+      'find_phrase',
       'explore_verse',
       'match_daf_yomi',
       'gematria_today',
@@ -279,6 +283,7 @@ describe('tools/list', () => {
       'connect_names',
       'explore_verse',
       'find_acrostic',
+      'find_phrase',
       'gematria_lookup',
       'gematria_today',
       'match_daf_yomi',

@@ -318,6 +318,31 @@ export const COMPONENT_SCHEMAS = {
       notes: NOTES,
     },
   },
+  Phrase: {
+    type: 'object',
+    required: ['phrase', 'words', 'total', 'occurrences', 'limit', 'offset', 'verses', 'notes'],
+    properties: {
+      phrase: { type: 'string' },
+      words: { type: 'integer' },
+      total: { type: 'integer', description: 'Pesukim that hold the phrase, before paging.' },
+      occurrences: { type: 'integer', description: 'Times the phrase stands; one pasuk may hold it twice.' },
+      limit: { type: 'integer' },
+      offset: { type: 'integer' },
+      verses: arrayOf({
+        type: 'object',
+        required: ['text', 'times', 'source'],
+        properties: {
+          text: { type: 'string', description: 'The whole pasuk as written.' },
+          times: { type: 'integer' },
+          reading: { type: 'string', enum: ['kri'], description: 'Set when the phrase is only how the pasuk is read.' },
+          source: ref('Source'),
+          english: { type: 'string', description: ENGLISH_DESCRIPTION },
+        },
+      }),
+      notes: NOTES,
+      assumed: { ...assumedField(), description: ASSUMED_NOTE },
+    },
+  },
   Skips: {
     type: 'object',
     required: ['word', 'book', 'found', 'totalFound', 'expectedByChance', 'note'],

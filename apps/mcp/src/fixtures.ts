@@ -8,6 +8,7 @@ import type {
   ExploreVerse,
   Lookup,
   NamePasuk,
+  Phrase,
   Simcha,
   Skips,
   Solve,
@@ -189,6 +190,24 @@ export const acrosticFixture: Acrostic = {
   notes: [],
 };
 
+export const phraseFixture: Phrase = {
+  phrase: 'לך לך',
+  words: 2,
+  total: 1,
+  occurrences: 1,
+  limit: 20,
+  offset: 0,
+  verses: [
+    {
+      text: 'ויאמר יהוה אל אברם לך לך',
+      times: 1,
+      source: { book: 'genesis', chapter: 12, verse: 1, en: 'Genesis 12:1', he: 'בראשית יב:א' },
+      english: 'Now the LORD said unto Abram: ‘Get thee out of thy country.’',
+    },
+  ],
+  notes: [],
+};
+
 export const skipsFixture: Skips = {
   word: 'תורה',
   book: 'genesis',
@@ -258,6 +277,7 @@ export const FIXTURES: Record<string, unknown> = {
   '/v1/name-pasuk': namePasukFixture,
   '/v1/simcha': simchaFixture,
   '/v1/acrostic': acrosticFixture,
+  '/v1/phrase': phraseFixture,
   '/v1/skips': skipsFixture,
   '/v1/verse': verseFixture,
   '/v1/daf': dafFixture,
@@ -297,6 +317,7 @@ export const TOOL_CALLS: { name: string; path: string; args: Record<string, unkn
     path: '/v1/simcha',
     args: { names: 'חיים, שרה', date: '2026-03-15', occasion: 'wedding', il: true },
   },
+  { name: 'find_phrase', path: '/v1/phrase', args: { q: 'לך לך', limit: 20 } },
   { name: 'find_acrostic', path: '/v1/acrostic', args: { letters: 'אלול', end: 'first' } },
   { name: 'find_letter_skips', path: '/v1/skips', args: { word: 'תורה', book: 'Genesis', max_skip: 50 } },
   { name: 'explore_verse', path: '/v1/verse', args: { ref: 'Genesis 1:1' } },

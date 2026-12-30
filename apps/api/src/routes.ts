@@ -206,6 +206,23 @@ export const ROUTES: readonly RouteDef[] = [
       ),
   },
   {
+    path: '/v1/phrase',
+    summary: 'Every pasuk where a Hebrew word or phrase stands, with its English.',
+    example: '/v1/phrase?q=לך%20לך',
+    params: [
+      { name: 'q', type: 'string', required: true, description: 'A word or phrase, in Hebrew or in English letters (e.g. Moshe); the answer says which Hebrew spelling was assumed. Nikud and teamim are ignored.' },
+      { name: 'limit', type: 'integer', min: 1, max: 100, description: 'How many pesukim to return, default 20.' },
+      { name: 'offset', type: 'integer', min: 0, description: 'How many pesukim to skip, default 0.' },
+      ENGLISH,
+    ],
+    run: ({ store, params, now }) =>
+      engines.phrase(
+        store,
+        { q: params.q, limit: intParam(params, 'limit'), offset: intParam(params, 'offset'), english: boolParam(params, 'english') },
+        { now },
+      ),
+  },
+  {
     path: '/v1/skips',
     summary: 'Equidistant letter skips in one book, with the number expected by chance.',
     example: '/v1/skips?word=תורה&book=genesis',

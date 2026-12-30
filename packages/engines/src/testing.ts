@@ -16,6 +16,7 @@ import {
   type LookupFilter,
   type MethodId,
   type MethodRow,
+  type PhrasePlace,
   type Token,
   type ValueStats,
   type VerseRow,
@@ -316,6 +317,19 @@ export function memoryStore(): IndexStore {
     async verse(book: string, chapter: number, verse: number): Promise<VerseRow | null> {
       const found = verseByKey.get(`${book}:${chapter}:${verse}`);
       return found ? { ...found } : null;
+    },
+
+    async phrasePlaces(value: number, text: string): Promise<PhrasePlace[]> {
+      return (byValue.get(value) ?? [])
+        .filter((e) => e.text === text)
+        .map((e) => ({ book: e.book, chapter: e.chapter, verse: e.verse, reading: e.reading }));
+    },
+
+    async versesAt(refs: { book: string; chapter: number; verse: number }[]): Promise<VerseRow[]> {
+      return refs.flatMap((r) => {
+        const found = verseByKey.get(`${r.book}:${r.chapter}:${r.verse}`);
+        return found ? [{ ...found }] : [];
+      });
     },
 
     async versesInParsha(slug: string): Promise<VerseRow[]> {

@@ -11,6 +11,7 @@ import type {
   Match,
   NamePasuk,
   PageMatch,
+  Phrase,
   Rarity,
   Simcha,
   Skips,
@@ -225,6 +226,20 @@ export function renderAcrostic(a: Acrostic): string {
     }
   }
   lines.push(...noteLines(a.notes));
+  return lines.join('\n');
+}
+
+export function renderPhrase(p: Phrase): string {
+  const lines = [...assumedLines(p.assumed), `${p.phrase}: ${count(p.occurrences, 'time')} in ${count(p.total, 'pasuk', 'pesukim')}`];
+  for (const v of p.verses) {
+    const notes = [v.times > 1 ? `${v.times} times` : '', v.reading ?? ''].filter(Boolean);
+    lines.push(`• ${v.text} — ${source(v.source)}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+    lines.push(...englishLine(v.english));
+  }
+  if (p.verses.length > 0 && p.verses.length < p.total) {
+    lines.push(`Showing ${p.offset + 1}-${p.offset + p.verses.length} of ${p.total}; raise offset for more.`);
+  }
+  lines.push(...noteLines(p.notes));
   return lines.join('\n');
 }
 
