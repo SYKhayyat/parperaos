@@ -197,6 +197,7 @@ packages/core     letters, methods, ranking, calendar; no input or output
 packages/ingest   source text -> index -> SQL
 packages/stores   the database, behind one interface: D1, SQLite or libSQL (Turso)
 packages/engines  the logic behind each endpoint
+packages/operations  each operation once: parameters, tool text and answer schema; the API, OpenAPI and MCP tools are built from it
 apps/api          REST API (Hono), for Cloudflare Workers or Node
 apps/mcp          MCP server, stateless Streamable HTTP
 apps/site         playground

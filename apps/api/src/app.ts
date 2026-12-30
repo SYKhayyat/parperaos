@@ -44,8 +44,8 @@ export function createApp(options: AppOptions): Hono {
 
   for (const route of ROUTES) {
     app.get(route.path, async (c) => {
-      const params = readParams(new URL(c.req.url), route.params);
-      const result = await route.run({ store: options.store, params, now: clock() });
+      const args = readParams(new URL(c.req.url), route.params);
+      const result = await route.run(options.store, args, { now: clock() });
       return jsonResponse(result, 200);
     });
   }

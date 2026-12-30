@@ -15,6 +15,7 @@ Class homework. Status: approved 2026-12-24, daf yomi added. free-pi workers wri
     packages/core     pure: normalize, methods, phrase units, ranking, ports. No I/O.
     packages/ingest   Girsa JSONL -> index -> SQL / SQLite file (runs on the laptop)
     packages/stores   IndexStore adapters: d1, sqlite (node), libsql (Turso)
+    packages/operations  one entry per operation (parameters, descriptions, answer schema); API routes, OpenAPI and MCP tools are built from it
     apps/api          REST Worker (Hono); also runs on Node
     apps/mcp          Streamable HTTP MCP Worker, stateless; needs only API_BASE_URL and API_KEY
     apps/site         small public page: what it is, connect steps, playground (visitor types the key)

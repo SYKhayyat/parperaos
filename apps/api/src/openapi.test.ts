@@ -48,7 +48,7 @@ describe('the OpenAPI document', () => {
         name: p.name,
         required: p.required === true,
       }));
-      const served = route.params.map((p) => ({ name: p.name, required: p.required === true }));
+      const served = Object.entries(route.params).map(([name, p]) => ({ name, required: p.required === true }));
       expect(documented, route.path).toEqual(served);
     }
   });
@@ -56,16 +56,16 @@ describe('the OpenAPI document', () => {
   it('gives each parameter the same type, values and bounds the app enforces', () => {
     for (const route of ROUTES) {
       const documented = paths[route.path].get.parameters ?? [];
-      for (const spec of route.params) {
-        const p = documented.find((d) => d.name === spec.name);
-        expect(p, `${route.path} ${spec.name}`).toBeDefined();
+      for (const [name, spec] of Object.entries(route.params)) {
+        const p = documented.find((d) => d.name === name);
+        expect(p, `${route.path} ${name}`).toBeDefined();
         if (p === undefined) continue;
         const wantType = spec.type === 'integer' ? 'integer' : spec.type === 'boolean' ? 'boolean' : 'string';
-        expect(p.schema.type, `${route.path} ${spec.name}`).toBe(wantType);
-        if (spec.type === 'date') expect(p.schema.enum, `${route.path} ${spec.name}`).toBeUndefined();
-        if (spec.values) expect(p.schema.enum, `${route.path} ${spec.name}`).toEqual([...spec.values]);
-        if (spec.min !== undefined) expect(p.schema.minimum, `${route.path} ${spec.name}`).toBe(spec.min);
-        if (spec.max !== undefined) expect(p.schema.maximum, `${route.path} ${spec.name}`).toBe(spec.max);
+        expect(p.schema.type, `${route.path} ${name}`).toBe(wantType);
+        if (spec.type === 'date') expect(p.schema.enum, `${route.path} ${name}`).toBeUndefined();
+        if (spec.values) expect(p.schema.enum, `${route.path} ${name}`).toEqual([...spec.values]);
+        if (spec.min !== undefined) expect(p.schema.minimum, `${route.path} ${name}`).toBe(spec.min);
+        if (spec.max !== undefined) expect(p.schema.maximum, `${route.path} ${name}`).toBe(spec.max);
       }
     }
   });

@@ -1,3 +1,5 @@
+// The shape of every answer, as JSON Schema. The OpenAPI document serves these as they
+// are, and the MCP server builds its output schemas from them.
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 
 function nullable(schema: Record<string, unknown>) {
@@ -577,3 +579,5 @@ export const COMPONENT_SCHEMAS = {
     },
   },
 };
+
+export type SchemaName = keyof typeof COMPONENT_SCHEMAS;
