@@ -4,7 +4,6 @@ import {
   TRACTATES,
   dafFor,
   parseDaf,
-  parseQuery,
   parshaFor,
   valueOf,
   type IndexStore,
@@ -26,6 +25,7 @@ import {
   civilDateAt,
   type Ctx,
 } from './shared';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface DafInput {
   q?: string;
@@ -108,14 +108,17 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   if (resolved.amud !== null) rows = rows.filter((r) => r.amud === resolved.amud);
   const seqs = dafPageSeqs(rows, resolved.en, resolved.daf);
 
-  const queryValue =
-    input.q !== undefined && input.q !== ''
-      ? (() => {
-          const parsed = parseQuery(input.q);
-          if (parsed.kind === 'number') return { text: null, value: parsed.value };
-          return { text: parsed.text, value: valueOf(parsed.text, 'standard') };
-        })()
-      : null;
+  const reading = input.q !== undefined && input.q !== '' ? readQuery(input.q) : null;
+  const read = assumedList([reading?.assumed]);
+  notes.unshift(...read.map(assumedNote));
+  let queryValue: Daf['query'] = null;
+  if (reading) {
+    const { parsed } = reading;
+    queryValue =
+      parsed.kind === 'number'
+        ? { text: null, value: parsed.value }
+        : { text: parsed.text, value: valueOf(parsed.text, 'standard') };
+  }
 
   const wantParsha = queryValue === null || dateUsed !== null;
   let parshaSlugs: string[] = [];
@@ -147,6 +150,7 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
       bridges: [],
       parsha: parshaOut,
       notes,
+      ...assumedField(read),
     };
   }
 

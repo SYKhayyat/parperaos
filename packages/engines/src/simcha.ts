@@ -1,7 +1,6 @@
 import {
   InputError,
   dafFor,
-  parseQuery,
   parshaFor,
   toHebrew,
   valueOf,
@@ -18,6 +17,7 @@ import {
   pickOnPage,
 } from './page';
 import { namePasukVerses } from './namePasuk';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 import {
   EnglishBatch,
   applyEnglishAll,
@@ -77,10 +77,11 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     throw new InputError('bad_parameter', 'age must be a whole number from 0 to 150.', 'Send age as a whole number, for example age=13.');
   }
 
-  const names = list.map((q) => {
-    const parsed = parseQuery(q);
+  const readings = list.map(readQuery);
+  const read = assumedList(readings.map((r) => r.assumed));
+  const names = readings.map(({ parsed }, i) => {
     if (parsed.kind !== 'text') {
-      throw new InputError('not_hebrew', `The name ${q} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
+      throw new InputError('not_hebrew', `The name ${list[i]} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
     }
     return { text: parsed.text, value: valueOf(parsed.text, 'standard') };
   });
@@ -89,7 +90,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   const zone = checkTimezone(input.tz);
   const il = !!input.il;
   const date = input.date !== undefined ? checkDate(input.date) : null;
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
 
   let hebrewDate: string | null = null;
   let year: Simcha['year'] = null;
@@ -211,5 +212,6 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     dafMatches,
     tehillim,
     notes,
+    ...assumedField(read),
   };
 }

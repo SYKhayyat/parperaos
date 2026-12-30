@@ -1,6 +1,7 @@
 import { InputError, letters, normalize, type IndexStore, type VerseRow } from '@parperaos/core';
 import type { Acrostic } from './types';
 import { applyEnglishAll, loadEnglishFor, sourceOf, type Ctx } from './shared';
+import { assumedField, assumedList, assumedNote, readEnglish } from './assumed';
 
 export interface AcrosticInput {
   letters: string;
@@ -30,7 +31,12 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
   if (end !== 'first' && end !== 'last') {
     throw new InputError('bad_parameter', `end must be first or last, not ${String(input.end)}.`, 'Send end=first for roshei teivos or end=last for sofei teivos.');
   }
-  const raw = normalize(input.letters);
+  const assumed = readEnglish(input.letters) ?? undefined;
+  const read = assumedList([assumed]);
+  const raw = normalize(assumed?.used ?? input.letters);
+  if (!assumed && raw !== '' && /[A-Za-z]/.test(input.letters)) {
+    throw new InputError('not_hebrew', 'Acrostic letters mix Hebrew and English.', 'Send Hebrew letters or an English spelling, not both.');
+  }
   if (raw === '') {
     throw new InputError('empty_query', 'No Hebrew letters were given.', 'Send 2 to 20 Hebrew letters, for example אלול.');
   }
@@ -54,7 +60,7 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
   const english = await loadEnglishFor(store, verses.map((v) => v.source));
   applyEnglishAll(verses, english);
 
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
   if (verses.length === 0) {
     notes.push(`No pasuk spells ${letterText} with its ${end} letters.`);
   }
@@ -67,5 +73,6 @@ export async function acrostic(store: IndexStore, input: AcrosticInput, ctx: Ctx
     end,
     verses,
     notes,
+    ...assumedField(read),
   };
 }

@@ -1,5 +1,6 @@
 import { METHODS, type IndexStore, type MethodId } from '@parperaos/core';
-import type { Check } from './types';
+import type { Assumed, Check } from './types';
+import { assumedField, readEnglish } from './assumed';
 import { parseSide, sideLetters, sideValue, sideWords, splitEquation, termValue, type Term } from './equation';
 import { rarityOf, type Ctx } from './shared';
 
@@ -18,8 +19,15 @@ function reportTerms(terms: Term[]): { text: string; value: number; factor: numb
 export async function check(store: IndexStore, input: CheckInput, ctx: Ctx): Promise<Check> {
   void ctx;
   const [leftExpr, rightExpr] = splitEquation(input.claim, 'bad_claim');
-  const left = parseSide(leftExpr, false, 'bad_claim');
-  const right = parseSide(rightExpr, false, 'bad_claim');
+  const assumed: Assumed[] = [];
+  const english = (raw: string): string | null => {
+    const read = readEnglish(raw);
+    if (!read) return null;
+    assumed.push(read);
+    return read.used;
+  };
+  const left = parseSide(leftExpr, false, 'bad_claim', english);
+  const right = parseSide(rightExpr, false, 'bad_claim', english);
 
   const leftStandard = sideValue(left, 'standard');
   const rightStandard = sideValue(right, 'standard');
@@ -106,5 +114,6 @@ export async function check(store: IndexStore, input: CheckInput, ctx: Ctx): Pro
     methodsTried,
     rarity: await rarityOf(store, leftStandard),
     verdict,
+    ...assumedField(assumed),
   };
 }

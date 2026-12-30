@@ -1,12 +1,11 @@
 import {
   dafFor,
-  parseQuery,
   parshaFor,
   toHebrew,
   valueOf,
   type IndexStore,
 } from '@parperaos/core';
-import type { Match, Today } from './types';
+import type { Assumed, Match, Today } from './types';
 import {
   addSeqRefs,
   applySeqEnglish,
@@ -25,6 +24,7 @@ import {
   entryMatch,
   type Ctx,
 } from './shared';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface TodayInput {
   q?: string;
@@ -66,8 +66,10 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   addSeqRefs(englishBatch, parshaSeqs);
 
   let query: { text: string; value: number; inTanach: Match[] } | null = null;
+  let read: Assumed[] = [];
   if (input.q !== undefined && input.q !== '') {
-    const parsed = parseQuery(input.q);
+    const { parsed, assumed } = readQuery(input.q);
+    read = assumedList([assumed]);
     let text: string;
     let value: number;
     if (parsed.kind === 'text') {
@@ -90,7 +92,7 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
   const bridges = await buildBridges(store, dafSeqs, parshaSeqs);
   const best = bridges.length > 0 ? bridges[0] : null;
 
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
   notes.push('The Hebrew date changes at nightfall, so the Hebrew date of the day is shown.');
   if (info.approximate) {
     notes.push('Kinnim and Midos have no daf marks in the source, so this daf is approximate: one daf serves a perek.');
@@ -116,5 +118,6 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
     find: best ? { value: best.value, onDaf: best.onDaf, inParsha: best.inParsha } : null,
     personal,
     notes,
+    ...assumedField(read),
   };
 }

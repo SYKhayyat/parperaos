@@ -108,7 +108,7 @@ describe('lookup', () => {
 
   it('rejects bad input with a code and a hint', async () => {
     await expect(lookup(store, { q: '' }, ctx)).rejects.toMatchObject({ code: 'empty_query' });
-    await expect(lookup(store, { q: 'Moshe' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
+    await expect(lookup(store, { q: 'משהa' }, ctx)).rejects.toMatchObject({ code: 'not_hebrew' });
     await expect(lookup(store, { q: '345', method: 'nope' }, ctx)).rejects.toMatchObject({ code: 'unknown_method' });
     await expect(lookup(store, { q: '345', limit: 0 }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(lookup(store, { q: '345', section: 'gospels' as 'torah' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });

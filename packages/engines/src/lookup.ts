@@ -1,4 +1,4 @@
-import { InputError, METHODS, parseQuery, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
+import { InputError, METHODS, valueOf, type IndexStore, type LookupFilter } from '@parperaos/core';
 import type { Lookup, Match } from './types';
 import {
   EnglishBatch,
@@ -13,6 +13,7 @@ import {
   resolveParsha,
   type Ctx,
 } from './shared';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface LookupInput {
   q: string;
@@ -51,7 +52,8 @@ function checkFilters(input: LookupInput): { book?: string; section?: 'torah' | 
 
 export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): Promise<Lookup> {
   void ctx;
-  const parsed = parseQuery(input.q);
+  const { parsed, assumed } = readQuery(input.q);
+  const read = assumedList([assumed]);
   const method = input.method === undefined ? 'standard' : checkMethodId(input.method);
   const limit = checkLimit(input.limit);
   const filters = checkFilters(input);
@@ -61,7 +63,7 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
   let matches: Match[];
   let appearsInTanach: Match | null = null;
   let rarity: Lookup['rarity'] = null;
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
 
   if (parsed.kind === 'number') {
     text = null;
@@ -120,5 +122,6 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     appearsInTanach,
     filters: applied,
     notes,
+    ...assumedField(read),
   };
 }

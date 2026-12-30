@@ -1,6 +1,7 @@
-import { InputError, METHODS, parseQuery, valueOf, type IndexStore } from '@parperaos/core';
+import { InputError, METHODS, valueOf, type IndexStore } from '@parperaos/core';
 import type { Connect } from './types';
 import { EnglishBatch, applyEnglishAll, entryMatch, type Ctx } from './shared';
+import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface ConnectInput {
   names: string[];
@@ -19,10 +20,11 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
   if (list.length < 2 || list.length > 5) {
     throw new InputError('bad_parameter', `Connect needs 2 to 5 names, and got ${list.length}.`, 'Send 2 to 5 names separated by commas or plus signs.');
   }
-  const names = list.map((q) => {
-    const parsed = parseQuery(q);
+  const readings = list.map(readQuery);
+  const read = assumedList(readings.map((r) => r.assumed));
+  const names = readings.map(({ parsed }, i) => {
     if (parsed.kind !== 'text') {
-      throw new InputError('not_hebrew', `The name ${q} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
+      throw new InputError('not_hebrew', `The name ${list[i]} is a number, not a name.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
     }
     return { text: parsed.text, value: valueOf(parsed.text, 'standard') };
   });
@@ -61,7 +63,7 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
     }
   }
 
-  const notes: string[] = [];
+  const notes: string[] = read.map(assumedNote);
   if (sumMatches.length === 0) notes.push(`No phrase in Tanach has the sum ${sum}.`);
   for (const bridge of bridges) {
     if (bridge.gap === 0) notes.push(`${bridge.from} and ${bridge.to} have the same value.`);
@@ -77,5 +79,6 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
     bridges,
     sharedByMethod,
     notes,
+    ...assumedField(read),
   };
 }

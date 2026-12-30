@@ -20,7 +20,9 @@ export function splitEquation(claim: string, code: string): [string, string] {
 const HEBREW = /[\u05D0-\u05EA]/;
 const LATIN = /[A-Za-z]/;
 
-function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
+type ReadEnglish = (raw: string) => string | null;
+
+function parseTerm(chunk: string, allowUnknown: boolean, code: string, english?: ReadEnglish): Term {
   let raw = chunk.trim();
   let sign: 1 | -1 = 1;
   if (raw.startsWith('+')) raw = raw.slice(1).trim();
@@ -55,10 +57,11 @@ function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
     }
     return { raw: chunk, text: null, number, unknown: false, factor, sign };
   }
-  if (LATIN.test(raw)) {
+  const read = LATIN.test(raw) ? english?.(raw) : null;
+  if (LATIN.test(raw) && !read) {
     throw new InputError('not_hebrew', `The term ${raw} is not in Hebrew letters.`, 'Send the name in Hebrew letters, for example משה for Moshe.');
   }
-  const text = normalize(raw);
+  const text = normalize(read ?? raw);
   if (!HEBREW.test(text)) {
     throw new InputError(code, `The term ${chunk} is not Hebrew text or a number.`, 'Send each term as Hebrew text or a number, for example משה + 1.');
   }
@@ -68,7 +71,7 @@ function parseTerm(chunk: string, allowUnknown: boolean, code: string): Term {
   return { raw: chunk, text, number: null, unknown: false, factor, sign };
 }
 
-export function parseSide(side: string, allowUnknown: boolean, code: string): Term[] {
+export function parseSide(side: string, allowUnknown: boolean, code: string, english?: ReadEnglish): Term[] {
   const chunks: string[] = [];
   let current = '';
   const push = () => {
@@ -76,8 +79,11 @@ export function parseSide(side: string, allowUnknown: boolean, code: string): Te
     if (trimmed !== '') chunks.push(trimmed);
     current = '';
   };
-  for (const ch of side) {
-    if (ch === '+' || ch === '-' || ch === '−') {
+  for (let i = 0; i < side.length; i++) {
+    const ch = side[i];
+    // Where English is read, a hyphen between two English letters belongs to the name.
+    const hyphenated = !!english && ch === '-' && LATIN.test(side[i - 1] ?? '') && LATIN.test(side[i + 1] ?? '');
+    if (!hyphenated && (ch === '+' || ch === '-' || ch === '−')) {
       if (current.trim() === '') {
         current = ch;
       } else {
@@ -92,7 +98,7 @@ export function parseSide(side: string, allowUnknown: boolean, code: string): Te
   if (chunks.length === 0 || chunks.some((c) => c === '' || c === '+' || c === '-' || c === '−')) {
     throw new InputError(code, `The side ${side} is not a sum of terms.`, 'Join terms with + or -, for example משה + 1.');
   }
-  return chunks.map((c) => parseTerm(c, allowUnknown, code));
+  return chunks.map((c) => parseTerm(c, allowUnknown, code, english));
 }
 
 export function termValue(term: Term, method: MethodId): number {

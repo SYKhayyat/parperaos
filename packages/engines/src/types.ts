@@ -1,3 +1,13 @@
+import type { SpellSource } from '@parperaos/core';
+
+export interface Assumed {
+  typed: string;
+  used: string;
+  value: number;
+  from: SpellSource;
+  others: { hebrew: string; value: number }[];
+}
+
 export interface Match {
   text: string;
   value: number;
@@ -29,6 +39,7 @@ export interface Lookup {
   appearsInTanach: Match | null;
   filters: Record<string, string | number>;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Breakdown {
@@ -41,6 +52,7 @@ export interface Breakdown {
     total: number;
   };
   methods: { id: string; he: string; en: string; value: number; describe: string }[];
+  assumed?: Assumed[];
 }
 
 export interface Check {
@@ -56,6 +68,7 @@ export interface Check {
   methodsTried: number;
   rarity: Rarity;
   verdict: string;
+  assumed?: Assumed[];
 }
 
 export interface Solve {
@@ -74,6 +87,7 @@ export interface Connect {
   bridges: { from: string; to: string; gap: number; matches: Match[] }[];
   sharedByMethod: { method: string; value: number }[];
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface NamePasuk {
@@ -89,6 +103,7 @@ export interface NamePasuk {
     english?: string;
   }[];
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Acrostic {
@@ -96,6 +111,7 @@ export interface Acrostic {
   end: 'first' | 'last';
   verses: { text: string; phrase: string; source: Match['source']; english?: string }[];
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Skips {
@@ -151,6 +167,7 @@ export interface Daf {
   bridges: { value: number; onDaf: PageMatch; inParsha: PageMatch }[];
   parsha: string | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Today {
@@ -173,6 +190,7 @@ export interface Today {
     inTanach: Match[];
   } | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface Simcha {
@@ -189,6 +207,7 @@ export interface Simcha {
   dafMatches: PageMatch[];
   tehillim: { kapitel: number; firstVerse: string; firstVerseEnglish?: string } | null;
   notes: string[];
+  assumed?: Assumed[];
 }
 
 export interface ApiError {

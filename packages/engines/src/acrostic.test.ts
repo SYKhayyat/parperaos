@@ -26,7 +26,7 @@ describe('acrostic', () => {
   it('rejects letters outside the range and unknown ends', async () => {
     await expect(acrostic(store, { letters: 'א' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
     await expect(acrostic(store, { letters: 'אבגד', end: 'middle' as 'first' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
-    await expect(acrostic(store, { letters: 'abc' }, ctx)).rejects.toMatchObject({ code: 'empty_query' });
+    await expect(acrostic(store, { letters: '!!!' }, ctx)).rejects.toMatchObject({ code: 'empty_query' });
   });
 
   it('says there may be more when the cap of 50 is reached', async () => {
