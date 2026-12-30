@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Combine, CombineResult, Match } from '@parperaos/engines';
 import { describe, expect, it } from 'vitest';
-import { combineToShare, vortFromCombine, vortFromMatch } from './app';
+import { combineToShare, numberLine, shownLine, vortFromCombine, vortFromMatch, vortFromPage } from './app';
 import { readShared, shareUrl, type SearchKind } from './share';
 
 const PAGE = 'https://gematria.siachshai.online/';
@@ -11,6 +11,8 @@ describe('share links', () => {
   it('reopens each kind of search with what was typed', () => {
     const searches: [SearchKind, Record<string, string>][] = [
       ['lookup', { q: 'ראובן + שמעון - חנה', within: '3' }],
+      ['lookup', { q: 'משה', parsha: 'shemot' }],
+      ['simcha', { names: 'משה, Sarah', date: '2027-01-14', occasion: 'birthday', age: '13' }],
       ['verse', { ref: 'תהילים כג' }],
       ['phrase', { q: 'לך לך', offset: '20' }],
       ['combine', { names: 'משה, אהרן', parsha: 'Beshalach' }],
@@ -73,6 +75,28 @@ describe('copy as a vort', () => {
     expect(vortFromCombine(found)).toBe(
       'משה + אהרן = 601\nאם = 601\nבראשית יז:א · Genesis 17:1\nAnd when Abram was ninety years old and nine (JPS 1917)',
     );
+  });
+});
+
+describe('a simcha match, the number line and the count', () => {
+  it('copies a match from the parsha with the one place it has', () => {
+    const m = { text: 'וכל פטר', value: 345, words: 2, isUnit: true, where: 'Exodus 13:12' };
+    expect(vortFromPage('משה', m)).toBe('משה = 345\nוכל פטר = 345\nExodus 13:12');
+  });
+
+  it('gives the letters, the year and the factors, or says the number is prime', () => {
+    const plain = (s: string) => s.replace(/[\u2066\u2069]/g, '');
+    expect(plain(numberLine(345, { hebrew: 'שמ״ה', year: { hebrew: 5345, civil: '1584-1585' }, factors: [[3, 115], [5, 69]] }))).toBe(
+      'באותיות: שמ״ה · כשנה: 5345 (1584-1585) · כפולות: 3 × 115, 5 × 69',
+    );
+    expect(numberLine(13, { hebrew: 'י״ג', factors: [] })).toBe('באותיות: י״ג · מספר ראשוני');
+    expect(numberLine(1, { hebrew: 'א׳', factors: [] })).toBe('באותיות: א׳');
+  });
+
+  it('says how many of the matches are shown', () => {
+    expect(shownLine(20, 1392)).toBe('מוצגות 20 מתוך 1,392 תוצאות.');
+    expect(shownLine(2, 2)).toBe('נמצאו 2 תוצאות.');
+    expect(shownLine(0, 0)).toBe('אין תוצאות להצגה.');
   });
 });
 

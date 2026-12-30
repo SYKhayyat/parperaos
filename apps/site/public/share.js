@@ -1,6 +1,7 @@
 // A share link reopens one search. It carries only the fields listed here, so the API key can never be in it.
 const FIELDS = {
-    lookup: ['q', 'within'],
+    lookup: ['q', 'parsha', 'within'],
+    simcha: ['names', 'date', 'occasion', 'age'],
     verse: ['ref'],
     phrase: ['q', 'offset'],
     combine: ['names', 'parsha', 'book', 'chapter'],
@@ -34,7 +35,7 @@ export function readShared(query) {
 }
 export function vortText(v) {
     const remarks = v.remarks.length > 0 ? ` (${v.remarks.join(', ')})` : '';
-    const lines = [`${v.phrase} = ${v.value}${remarks}`, `${v.sourceHe} · ${v.sourceEn}`];
+    const lines = [`${v.phrase} = ${v.value}${remarks}`, v.source];
     if (v.searched)
         lines.unshift(`${v.searched.text} = ${v.searched.value}`);
     if (v.english)

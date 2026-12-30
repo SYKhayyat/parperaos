@@ -1,6 +1,7 @@
 // A share link reopens one search. It carries only the fields listed here, so the API key can never be in it.
 const FIELDS = {
-  lookup: ['q', 'within'],
+  lookup: ['q', 'parsha', 'within'],
+  simcha: ['names', 'date', 'occasion', 'age'],
   verse: ['ref'],
   phrase: ['q', 'offset'],
   combine: ['names', 'parsha', 'book', 'chapter'],
@@ -46,14 +47,13 @@ export interface Vort {
   value: string;
   /** Said beside the value, such as a difference of one or a kri reading. */
   remarks: string[];
-  sourceHe: string;
-  sourceEn: string;
+  source: string;
   english: string | null;
 }
 
 export function vortText(v: Vort): string {
   const remarks = v.remarks.length > 0 ? ` (${v.remarks.join(', ')})` : '';
-  const lines = [`${v.phrase} = ${v.value}${remarks}`, `${v.sourceHe} · ${v.sourceEn}`];
+  const lines = [`${v.phrase} = ${v.value}${remarks}`, v.source];
   if (v.searched) lines.unshift(`${v.searched.text} = ${v.searched.value}`);
   if (v.english) lines.push(`${v.english} (JPS 1917)`);
   return lines.join('\n');
