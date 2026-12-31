@@ -58,7 +58,7 @@ export function registerPrompts(server: McpServer): void {
               `Occasion: ${args.occasion ?? 'a simcha'}`,
               `Date: ${args.date ?? 'not given'}`,
               '',
-              'Use the simcha_vort tool with these names, the occasion and the date. Names may be written in Hebrew or in English; whenever an English spelling is read as Hebrew, tell the user which spelling was assumed and offer the other spellings when they change the number. Quote every source together with the pasuk. Say how rare each match is, and do not claim a match says something about the person.',
+              'Use the simcha_vort tool with these names, the occasion and the date. Names may be written in Hebrew or in English; whenever an English spelling is read as Hebrew, tell the user which spelling was assumed and offer the other spellings when they change the number. Then write a real vort in a simple, friendly shape: the idea in a sentence or two, the best single match with its value, source and English pasuk, why the name and the phrase connect, and a short warm takeaway. Keep it short and fun — one strong match, not a list of statistics. Quote every source together with the pasuk, mention rarity in one plain sentence, make clear it is a suggested reading and not a proof, and do not claim a match says something about the person. End by offering to show more: other matches, the sources, or the full list.',
             ].join('\n'),
           },
         },

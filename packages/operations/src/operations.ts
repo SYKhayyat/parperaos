@@ -122,7 +122,7 @@ export const OPERATIONS = {
       name: 'check_gematria_claim',
       title: 'Is this gematria vort true?',
       description:
-        `Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side's value and terms, correct or not, the difference, the methods in which it works, how many methods were tried, and how rare the value is. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with + - * / and parentheses; English spelling is accepted; tell the user which spelling was assumed. To find what fills a gap use solve_gematria_equation; to see one word's arithmetic use gematria_breakdown.`,
+        `Checks one gematria claim: whether the two sides are equal, by which method, or how far off it is. It returns each side's value and terms, the difference, the methods that work and the value's rarity. Use it for "I heard a vort that משיח equals נחש — is it true?". Put the whole claim in claim, like "משיח = נחש" or "2 * חי + 322 = משיח", with arithmetic; English spelling is accepted; tell the user which spelling was assumed. When asked for an explanation, try to explain the connection between the two things the gematria links, as a suggested interpretation rather than proof. To find what fills a gap use solve_gematria_equation; to see one word's arithmetic use gematria_breakdown.`,
     },
   },
   solve: {
@@ -175,7 +175,7 @@ export const OPERATIONS = {
       name: 'connect_names',
       title: 'What links two or more names',
       description:
-        `Links two to five names: each value, their sum, whether two share a value, phrases worth the sum, and for neighbouring pairs what equals the gap, with the methods in which the names meet. Every match and bridge comes with the English of its whole pasuk (JPS 1917; english=false omits it). Use it for "What connects חיים and שרה?" or "What do our names add up to?". Put 2 to 5 names in names, separated by commas or +; English spelling is accepted; tell the user which spelling was assumed. For one name's own value and matches use gematria_lookup; for pesukim that begin and end with a name's letters use name_pasuk; for a whole simcha built from the names use simcha_vort; for arithmetic use combine_names.`,
+        `Links two to five names: each value, their sum, shared values, phrases worth the sum, and gaps with what bridges them, with the methods where they meet. Every match and bridge carries its pasuk's English (JPS 1917; english=false omits it). Use it for "What connects חיים and שרה?". For an explanation, explain simply the connection between the two linked things, as interpretation not proof, and offer a follow-up for more. Put 2 to 5 names in names, comma or + separated; English spelling is accepted; tell the user which spelling was assumed. For one name use gematria_lookup; for name pesukim use name_pasuk; for a simcha use simcha_vort.`,
     },
   },
   combine: {
@@ -289,7 +289,7 @@ export const OPERATIONS = {
       name: 'simcha_vort',
       title: 'A vort for a simcha',
       description:
-        `Builds a vort for a simcha from the names: their values and sum, that week's parsha and its matching phrases, Tanach matches, name pesukim, the year's gematria, that day's daf, and for a birthday the kapitel Tehillim. Pesukim and matches carry the pasuk's English (JPS 1917; english=false omits it), as does the kapitel's first verse. Use it for "I need a vort for a bar mitzvah next week" or "Something for a wedding on 2026-03-15". Put 1 to 5 names in names; English spelling is accepted; tell the user which spelling was assumed; optional date, parsha, occasion, age and il. For only the pasuk of a name use name_pasuk; for the daf alone use match_daf_yomi; for what is on today's daf and parsha use gematria_today.`,
+        `Builds a simcha vort from the names: values, sum, parsha and Tanach matches, name pesukim, year gematria, daf, and birthday kapitel Tehillim. Pesukim and matches carry English (JPS 1917; english=false omits it), and the kapitel its first verse. Use it for "I need a vort for a bar mitzvah". For a vort, write a short, simple devar Torah: one coherent Torah idea built on the best match and its pasuk, explaining the connection, not proof, and offer a follow-up for more, not a list of statistics. Put 1 to 5 names in names; English spelling is accepted; tell the user which spelling was assumed; optional date, parsha, occasion, age, il. For only the pasuk of a name use name_pasuk; for the daf use match_daf_yomi.`,
     },
   },
   acrostic: {
