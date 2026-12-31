@@ -84,7 +84,7 @@ export function registerPrompts(server: McpServer): void {
             text: [
               'Tell me what is on today\'s daf and this week\'s parsha.',
               args.name ? `My name is ${args.name}.` : '',
-              `Use the gematria_today tool${args.name ? ' with q set to my name' : ''}. If the name is written in English, tell me which Hebrew spelling was assumed. Report the Hebrew date, the parsha, the daf and the find of the day, and quote sources with the pasuk. Never compute gematria yourself.`,
+              `Use the gematria_today tool${args.name ? ' with q set to my name' : ''}. If the name is written in English, tell me which Hebrew spelling was assumed. Answer like a person: start with today's parsha and daf and the find of the day in a few short, simple sentences, quoting each source with its pasuk. Keep extra details out and offer them at the end as follow-ups. Never compute gematria yourself.`,
             ]
               .filter(Boolean)
               .join('\n'),
