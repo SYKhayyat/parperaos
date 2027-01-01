@@ -21,6 +21,7 @@ import {
   checkDate,
   checkTimezone,
   civilDateAt,
+  dropSelfMatches,
   entryMatch,
   type Ctx,
 } from './shared';
@@ -81,7 +82,7 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
       text = input.q.trim();
       value = parsed.value;
     }
-    const inTanach = (await store.lookup(value, { limit: 5 })).map(entryMatch);
+    const inTanach = dropSelfMatches((await store.lookup(value, { limit: 5 })).map(entryMatch), [text]);
     for (const match of inTanach) englishBatch.add(match.source);
     query = { text, value, inTanach };
   }
@@ -103,8 +104,8 @@ export async function today(store: IndexStore, input: TodayInput, ctx: Ctx): Pro
 
   let personal: Today['personal'] = null;
   if (query) {
-    const inParsha = pageValueMatches(parshaSeqs, query.value, 5);
-    const onDaf = pageValueMatches(dafSeqs, query.value, 5);
+    const inParsha = dropSelfMatches(pageValueMatches(parshaSeqs, query.value, 5), [query.text]);
+    const onDaf = dropSelfMatches(pageValueMatches(dafSeqs, query.value, 5), [query.text]);
     personal = { text: query.text, value: query.value, inParsha, onDaf, inTanach: query.inTanach };
     if (query.inTanach.length === 0 && onDaf.length === 0 && inParsha.length === 0) {
       notes.push(`No phrase in Tanach, on the daf or in the parsha has the value ${query.value}.`);

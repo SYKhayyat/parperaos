@@ -326,6 +326,25 @@ describe('English beside the Hebrew', () => {
   });
 });
 
+describe('a simcha vort comes first, ready to read', () => {
+  it('puts the vort lines at the top and marks the rest as extra', () => {
+    const text = renderSimcha(simchaFixture);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe(simchaFixture.vort!.idea);
+    expect(text).toContain(simchaFixture.vort!.connection);
+    expect(text).toContain(simchaFixture.vort!.takeaway);
+    expect(text).toContain('Want more? Show the other matches · Show the pasuk for the name.');
+    expect(text.indexOf(simchaFixture.vort!.idea)).toBeLessThan(text.indexOf('More material — only if asked:'));
+    expect(text.indexOf('More material — only if asked:')).toBeLessThan(text.indexOf('Names: '));
+  });
+
+  it('omits the vort block when there is no vort', () => {
+    const text = renderSimcha({ ...simchaFixture, vort: null });
+    expect(text).not.toContain('More material — only if asked:');
+    expect(text.split('\n')[0]).toContain('Names: ');
+  });
+});
+
 describe('assumed English spelling goes first', () => {
   const moshe = {
     typed: 'Moshe',

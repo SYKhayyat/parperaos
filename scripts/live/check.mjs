@@ -381,6 +381,26 @@ const VALIDATORS = {
         needEnglish(body.tehillim.firstVerseEnglish, `${p}.tehillim.firstVerseEnglish`, e);
       }
     }
+    if (body.vort !== null) {
+      if (needObj(body.vort, `${p}.vort`, e)) {
+        const q = `${p}.vort`;
+        needStr(body.vort.idea, `${q}.idea`, e);
+        needStr(body.vort.connection, `${q}.connection`, e);
+        needStr(body.vort.takeaway, `${q}.takeaway`, e);
+        needStrArr(body.vort.followUps, `${q}.followUps`, e);
+        if (body.vort.link !== null && needObj(body.vort.link, `${q}.link`, e)) {
+          const l = body.vort.link;
+          needStr(l.for, `${q}.link.for`, e);
+          needStr(l.text, `${q}.link.text`, e);
+          needNum(l.value, `${q}.link.value`, e);
+          if (!['parsha', 'tanach', 'name-pasuk', 'daf', 'tehillim'].includes(l.kind)) e.push(`${q}.link.kind: unexpected`);
+          needStr(l.where, `${q}.link.where`, e);
+          if (l.source !== undefined) vSource(l.source, `${q}.link.source`, e);
+          if (l.pasuk !== undefined) needStr(l.pasuk, `${q}.link.pasuk`, e);
+          if (l.english !== undefined) needEnglish(l.english, `${q}.link.english`, e);
+        }
+      }
+    }
     needStrArr(body.notes, `${p}.notes`, e);
     vAssumed(body, p, e);
   },

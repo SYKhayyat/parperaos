@@ -29,12 +29,21 @@ describe('daf', () => {
 
   it('finds the phrases on the daf with a value, for a word or a number', async () => {
     const ctx = { now: new Date('2026-12-24T12:00:00Z') };
-    const byWord = await daf(store, { ref: 'Berakhot 2a', q: 'שמע' }, ctx);
-    expect(byWord.query).toEqual({ text: 'שמע', value: 410 });
+    const byWord = await daf(store, { ref: 'Berakhot 2a', q: 'קורין' }, ctx);
+    expect(byWord.query).toEqual({ text: 'קורין', value: 366 });
     expect(byWord.matches.length).toBeGreaterThan(0);
-    expect(byWord.matches.every((m) => m.value === 410 && m.where === 'Berachos 2a')).toBe(true);
+    expect(byWord.matches.every((m) => m.value === 366 && m.where === 'Berachos 2a')).toBe(true);
+    expect(byWord.matches.some((m) => m.text === 'קורין')).toBe(false);
     const byNumber = await daf(store, { ref: 'Berakhot 2a', q: '345' }, ctx);
     expect(byNumber.query).toEqual({ text: null, value: 345 });
+  });
+
+  it('never returns the word asked about as its own match', async () => {
+    const ctx = { now: new Date('2026-12-24T12:00:00Z') };
+    const result = await daf(store, { ref: 'Berakhot 2a', q: 'שמע' }, ctx);
+    expect(result.query).toEqual({ text: 'שמע', value: 410 });
+    expect(result.matches).toEqual([]);
+    expect(result.notes.some((n) => n.includes('410'))).toBe(true);
   });
 
   it('uses the date for the daf and says so, and says nothing matches when there is no text', async () => {

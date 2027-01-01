@@ -377,6 +377,14 @@ export function renderToday(t: Today): string {
 export function renderSimcha(s: Simcha): string {
   const lines: string[] = [];
   lines.push(...assumedLines(s.assumed));
+  if (s.vort) {
+    lines.push(s.vort.idea);
+    lines.push(s.vort.connection);
+    lines.push(s.vort.takeaway);
+    if (s.vort.followUps.length > 0) lines.push(`Want more? ${s.vort.followUps.join(' · ')}.`);
+    lines.push('');
+    lines.push('More material — only if asked:');
+  }
   lines.push(`Names: ${s.names.map((n) => `${n.text} = ${n.value}`).join(', ')} · sum ${s.sum}`);
   if (s.date) lines.push(`Date: ${s.date}${s.hebrewDate ? ` — ${s.hebrewDate}` : ''}`);
   if (s.parsha) lines.push(`Parsha: ${s.parsha.en} (${s.parsha.he})`);

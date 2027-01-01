@@ -78,7 +78,13 @@ export async function lookup(store: IndexStore, input: LookupInput, ctx: Ctx): P
     value = valueOf(parsed.text, method);
   }
 
-  const filter: LookupFilter = { ...placeFilter({ book, section, parsha }), words, limit, offset };
+  const filter: LookupFilter = {
+    ...placeFilter({ book, section, parsha }),
+    words,
+    limit,
+    offset,
+    ...(parsed.kind === 'text' ? { excludeText: parsed.text } : {}),
+  };
   const found = await matchesWithin(store, method, value, within, filter);
   const { matches, total } = found;
   const nearest = total === 0 ? await nearestMatches(store, method, value, filter) : [];

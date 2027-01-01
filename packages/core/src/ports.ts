@@ -71,6 +71,8 @@ export interface LookupFilter {
   /** How many to skip, in the order of the answer. */
   offset?: number;
   includeRepeats?: boolean;
+  /** Leave out this text: a word is never its own match. */
+  excludeText?: string;
 }
 
 export interface ValueStats {

@@ -140,6 +140,37 @@ const NAME_PASUK = {
   },
 };
 
+const VORT = {
+  type: 'object',
+  required: ['idea', 'link', 'connection', 'takeaway', 'followUps'],
+  properties: {
+    idea: { type: 'string', description: 'A one-sentence opening for the occasion and the name.' },
+    link: nullable({
+      type: 'object',
+      required: ['for', 'text', 'value', 'kind', 'where'],
+      properties: {
+        for: { type: 'string', description: 'The name, or names joined with +, the link is for.' },
+        text: {
+          type: 'string',
+          description: 'The phrase sharing the value; the name itself for a name-pasuk link; the opening pasuk for a Tehillim link.',
+        },
+        value: { type: 'integer', description: 'The shared gematria value; for a Tehillim link, the kapitel number.' },
+        kind: { type: 'string', enum: ['parsha', 'tanach', 'name-pasuk', 'daf', 'tehillim'] },
+        where: { type: 'string', description: 'Source reference, e.g. Genesis 17:1, Temurah 4a, Psalms 23:1.' },
+        source: ref('Source'),
+        pasuk: { type: 'string', description: 'The whole pasuk in Hebrew, when the link comes from a pasuk.' },
+        english: { type: 'string', description: ENGLISH_DESCRIPTION },
+      },
+    }),
+    connection: {
+      type: 'string',
+      description: 'Plain sentences explaining the link: what each side is, and why they go together.',
+    },
+    takeaway: { type: 'string', description: 'A short warm closing line.' },
+    followUps: arrayOf({ type: 'string', description: 'A simple follow-up the assistant can offer for more.' }),
+  },
+};
+
 const NOTES = arrayOf({ type: 'string' });
 const FINDS = {
   type: 'object',
@@ -360,6 +391,7 @@ export const COMPONENT_SCHEMAS = {
     },
   },
   NamePasuk: NAME_PASUK,
+  Vort: VORT,
   Acrostic: {
     type: 'object',
     required: ['letters', 'end', 'verses', 'notes'],
@@ -549,7 +581,7 @@ export const COMPONENT_SCHEMAS = {
   },
   Simcha: {
     type: 'object',
-    required: ['names', 'sum', 'date', 'hebrewDate', 'parsha', 'year', 'parshaMatches', 'tanachMatches', 'pesukim', 'daf', 'dafMatches', 'tehillim', 'notes'],
+    required: ['names', 'sum', 'date', 'hebrewDate', 'parsha', 'year', 'parshaMatches', 'tanachMatches', 'pesukim', 'daf', 'dafMatches', 'tehillim', 'vort', 'notes'],
     properties: {
       names: arrayOf({
         type: 'object',
@@ -587,6 +619,7 @@ export const COMPONENT_SCHEMAS = {
           firstVerseEnglish: { type: 'string', description: ENGLISH_DESCRIPTION },
         },
       }),
+      vort: nullable(ref('Vort')),
       assumed: { ...assumedField(), description: ASSUMED_NOTE },
       notes: NOTES,
     },

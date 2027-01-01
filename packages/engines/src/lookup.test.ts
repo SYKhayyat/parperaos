@@ -96,7 +96,7 @@ describe('lookup', () => {
 
   it('searches the parsha of a week and says which one that was', async () => {
     const inBereshitWeek = { now: new Date('2026-10-07T12:00:00Z') };
-    const result = await lookup(store, { q: 'בראשית', parsha: 'this week' }, inBereshitWeek);
+    const result = await lookup(store, { q: '913', parsha: 'this week' }, inBereshitWeek);
     expect(result.filters.parsha).toBe('bereshit');
     expect(result.count).toBeGreaterThan(0);
     expect(result.notes[0]).toBe("This week's parsha is Bereshit, read on Shabbos 2026-10-10.");
@@ -112,6 +112,14 @@ describe('lookup', () => {
       expect((error as { hint: string }).hint).toContain('Bereshit');
     }
     await expect(lookup(store, { q: '345', parsha: 'nowhere' }, ctx)).rejects.toMatchObject({ code: 'bad_parameter' });
+  });
+
+  it('never lists the word asked about as its own match', async () => {
+    const result = await lookup(store, { q: 'בראשית' }, ctx);
+    expect(result.value).toBe(913);
+    expect(result.matches.some((m) => m.text === 'בראשית')).toBe(false);
+    expect(result.matches.length).toBeGreaterThan(0);
+    expect(result.appearsInTanach!.text).toBe('בראשית');
   });
 
   it('gives an empty list and a note when nothing matches', async () => {

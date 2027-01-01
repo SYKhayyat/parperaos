@@ -283,6 +283,34 @@ export interface Today {
   assumed?: Assumed[];
 }
 
+export type VortKind = 'parsha' | 'tanach' | 'name-pasuk' | 'daf' | 'tehillim';
+
+export interface VortLink {
+  /** The name, or names joined with +, the link is for. */
+  for: string;
+  /** The phrase sharing the value; the name itself for name-pasuk; the opening pasuk for Tehillim. */
+  text: string;
+  /** The shared gematria value; for Tehillim, the kapitel number. */
+  value: number;
+  kind: VortKind;
+  where: string;
+  source?: Match['source'];
+  pasuk?: string;
+  english?: string;
+}
+
+export interface Vort {
+  /** A one-sentence opening for the occasion and the name. */
+  idea: string;
+  link: VortLink | null;
+  /** Plain sentences explaining the link and why the two sides go together. */
+  connection: string;
+  /** A short warm closing line. */
+  takeaway: string;
+  /** Simple follow-ups to offer for more. */
+  followUps: string[];
+}
+
 export interface Simcha {
   names: { text: string; value: number }[];
   sum: number;
@@ -296,6 +324,7 @@ export interface Simcha {
   daf: Daf['daf'] | null;
   dafMatches: PageMatch[];
   tehillim: { kapitel: number; firstVerse: string; firstVerseEnglish?: string } | null;
+  vort: Vort | null;
   notes: string[];
   assumed?: Assumed[];
 }

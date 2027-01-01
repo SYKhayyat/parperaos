@@ -191,7 +191,7 @@ export const simchaFixture: Simcha = {
       for: 'חיים',
       matches: [
         {
-          text: 'חיים',
+          text: 'ויבן',
           value: 68,
           words: 1,
           isUnit: true,
@@ -206,6 +206,25 @@ export const simchaFixture: Simcha = {
   daf: { tractate: 'temurah', en: 'Temurah', he: 'תמורה', daf: 4, approximate: false, textSource: 'Girsa' },
   dafMatches: [],
   tehillim: null,
+  vort: {
+    idea: 'The parsha Ki Tavo (כי תבוא) has a phrase worth 68 — the same as חיים.',
+    link: {
+      for: 'חיים',
+      text: 'ויבן',
+      value: 68,
+      kind: 'parsha',
+      where: 'Deuteronomy 26:1',
+      source: { book: 'deuteronomy', chapter: 26, verse: 1, en: 'Deuteronomy 26:1', he: 'דברים כו:א' },
+      pasuk: 'והיה כי תבוא',
+      english: ENGLISH.deuteronomy26_1,
+    },
+    connection:
+      'חיים is worth 68. The same number belongs to ויבן (68), in the parsha Ki Tavo (כי תבוא), Deuteronomy 26:1: “והיה כי תבוא”. In English: “' +
+      ENGLISH.deuteronomy26_1 +
+      '”. The name and the phrase share one number, and the pasuk is where the idea sits.',
+    takeaway: 'A thought to carry: חיים and ויבן are tied together by 68.',
+    followUps: ['Show the other matches', 'Show the pasuk for the name'],
+  },
   notes: [],
 };
 

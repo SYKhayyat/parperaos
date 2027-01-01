@@ -239,6 +239,10 @@ export function memoryStore(): IndexStore {
     async lookup(value: number, f: LookupFilter): Promise<Entry[]> {
       let entries = byValue.get(value) ?? [];
       if (!f.includeRepeats) entries = entries.filter((e) => !e.isRepeat);
+      if (f.excludeText !== undefined) {
+        const excluded = plainText(f.excludeText);
+        entries = entries.filter((e) => plainText(e.text) !== excluded);
+      }
       if (f.book !== undefined) entries = entries.filter((e) => e.book === f.book);
       if (f.section !== undefined) {
         const sections = new Map(BOOKS.map((b) => [b.slug, b.section]));
@@ -256,6 +260,7 @@ export function memoryStore(): IndexStore {
       const out: MethodRow[] = [];
       for (const text of distinctTexts) {
         if (valueOf(text, method) !== value) continue;
+        if (f.excludeText !== undefined && plainText(text) === plainText(f.excludeText)) continue;
         const entry = textFirst.get(text)!;
         if (f.book !== undefined && entry.book !== f.book) continue;
         if (f.section !== undefined && sections.get(entry.book) !== f.section) continue;

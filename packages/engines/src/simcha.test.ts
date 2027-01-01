@@ -39,11 +39,52 @@ describe('simcha', () => {
   });
 
   it('uses a given parsha instead of the date and matches the name there', async () => {
-    const result = await simcha(store, { names: ['בראשית'], parsha: 'bereshit' }, ctx);
+    const result = await simcha(store, { names: ['את'], parsha: 'bereshit' }, ctx);
     expect(result.parsha).toEqual({ en: 'Bereshit', he: 'בראשית' });
-    expect(result.parshaMatches[0].for).toBe('בראשית');
-    expect(result.parshaMatches[0].matches.some((m) => m.value === 913)).toBe(true);
+    expect(result.parshaMatches[0].for).toBe('את');
+    expect(result.parshaMatches[0].matches.some((m) => m.value === 401)).toBe(true);
     expect(result.date).toBeNull();
+  });
+
+  it('never matches a name to itself', async () => {
+    const result = await simcha(store, { names: ['בראשית'], parsha: 'bereshit' }, ctx);
+    expect(result.parshaMatches[0].matches).toEqual([]);
+    expect(result.tanachMatches.some((m) => m.text === 'בראשית')).toBe(false);
+    expect(result.vort).not.toBeNull();
+    expect(result.vort!.link!.text).not.toBe('בראשית');
+    expect(result.vort!.link!.kind).not.toBe('parsha');
+  });
+
+  it('builds a ready-to-read vort from the best match, with its pasuk and English', async () => {
+    const result = await simcha(store, { names: ['את'], parsha: 'bereshit' }, ctx);
+    const vort = result.vort!;
+    expect(vort).not.toBeNull();
+    expect(vort.link).toMatchObject({
+      for: 'את',
+      kind: 'parsha',
+      text: 'ובין החשך',
+      value: 401,
+      where: 'Genesis 1:4',
+    });
+    expect(vort.link!.pasuk).toContain('וירא אלהים את האור');
+    expect(vort.idea).toContain('401');
+    expect(vort.connection).toContain('ובין החשך');
+    expect(vort.connection).toContain('And God saw the light');
+    expect(vort.connection).not.toMatch(/suggested reading|not a proof/i);
+    expect(vort.takeaway).toContain('401');
+    expect(vort.followUps.length).toBeGreaterThan(0);
+  });
+
+  it('builds the vort from the Tehillim kapitel for a birthday when there is no match', async () => {
+    const result = await simcha(
+      store,
+      { names: ['אבגדהוז'], parsha: 'bereshit', occasion: 'birthday', age: 22 },
+      ctx,
+    );
+    expect(result.vort).not.toBeNull();
+    expect(result.vort!.link).toMatchObject({ kind: 'tehillim', value: 23, where: 'Psalms 23:1' });
+    expect(result.vort!.connection).toContain('מזמור לדוד');
+    expect(result.vort!.connection).toContain('The LORD is my shepherd');
   });
 
   it('accepts a parsha by English name, alias or Hebrew name', async () => {

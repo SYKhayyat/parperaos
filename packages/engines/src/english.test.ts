@@ -72,11 +72,12 @@ function expectPageMatchEnglish(match: { where: string; english?: string }): voi
 describe('English with every pasuk', () => {
   it('lookup fills matches and appearsInTanach from one batched call', async () => {
     const { store, calls } = spyStore();
-    const result = await lookup(store, { q: 'בראשית' }, ctx);
+    const result = await lookup(store, { q: 'אלהים' }, ctx);
     expectOneBatch(calls);
     expectMatchesHaveEnglish(result.matches);
-    const genesis = result.matches.find((m) => m.source.en === 'Genesis 1:1')!;
-    expect(genesis.english).toBe('In the beginning God created the heaven and the earth.');
+    expect(result.matches.some((m) => m.text === 'אלהים')).toBe(false);
+    const psalms = result.matches.find((m) => m.source.en === 'Psalms 1:1')!;
+    expect(psalms.english).toBe(expected(psalms.source));
     expect(result.appearsInTanach!.source.en).toBe('Genesis 1:1');
     expect(result.appearsInTanach!.english).toBe('In the beginning God created the heaven and the earth.');
   });
@@ -94,7 +95,7 @@ describe('English with every pasuk', () => {
 
   it('lookup with another method fills English too', async () => {
     const { store, calls } = spyStore();
-    const result = await lookup(store, { q: 'בראשית', method: 'atbash' }, ctx);
+    const result = await lookup(store, { q: 'שרה', method: 'atbash' }, ctx);
     expect(result.matches.length).toBeGreaterThan(0);
     expectOneBatch(calls);
     expectMatchesHaveEnglish(result.matches);
@@ -203,7 +204,7 @@ describe('English with every pasuk', () => {
 
   it('daf with a query has only daf phrases, so no English and no English call', async () => {
     const { store, calls } = spyStore();
-    const result = await daf(store, { ref: 'Berakhot 2a', q: 'שמע' }, ctx);
+    const result = await daf(store, { ref: 'Berakhot 2a', q: 'קורין' }, ctx);
     expect(result.matches.length).toBeGreaterThan(0);
     expect(calls).toEqual([]);
     for (const match of result.matches) expect('english' in match).toBe(false);
@@ -241,7 +242,7 @@ describe('English with every pasuk', () => {
     const { store, calls } = spyStore();
     const result = await simcha(
       store,
-      { names: ['בראשית', 'אב'], parsha: 'bereshit', occasion: 'birthday', age: 22 },
+      { names: ['את', 'אב'], parsha: 'bereshit', occasion: 'birthday', age: 22 },
       ctx,
     );
     expect(result.pesukim).toHaveLength(2);

@@ -15,6 +15,10 @@ function placeholders(n: number): string {
 function filterWhere(f: Omit<LookupFilter, 'limit' | 'offset'>, p: string, params: SqlValue[]): string[] | null {
   const where: string[] = [];
   if (!f.includeRepeats) where.push(`${p}is_repeat = 0`);
+  if (f.excludeText !== undefined) {
+    where.push(`${p}text != ?`);
+    params.push(f.excludeText);
+  }
   if (f.words !== undefined) {
     where.push(`${p}words = ?`);
     params.push(f.words);

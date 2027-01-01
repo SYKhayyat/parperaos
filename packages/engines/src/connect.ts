@@ -1,6 +1,6 @@
 import { InputError, METHODS, valueOf, type IndexStore } from '@parperaos/core';
 import type { Connect } from './types';
-import { EnglishBatch, applyEnglishAll, entryMatch, type Ctx } from './shared';
+import { EnglishBatch, applyEnglishAll, dropSelfMatches, entryMatch, type Ctx } from './shared';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
 export interface ConnectInput {
@@ -34,14 +34,15 @@ export async function connect(store: IndexStore, input: ConnectInput, ctx: Ctx):
   const sameValue = names.every((n) => n.value === names[0].value);
   const difference = names.length === 2 ? Math.abs(names[0].value - names[1].value) : sameValue ? 0 : null;
 
-  const sumMatches = (await store.lookup(sum, { limit: 5 })).map(entryMatch);
+  const nameTexts = names.map((n) => n.text);
+  const sumMatches = dropSelfMatches((await store.lookup(sum, { limit: 5 })).map(entryMatch), nameTexts);
 
   const bridges: Connect['bridges'] = [];
   for (let i = 0; i + 1 < names.length; i++) {
     const a = names[i];
     const b = names[i + 1];
     const gap = Math.abs(a.value - b.value);
-    const matches = gap >= 1 ? (await store.lookup(gap, { limit: 5 })).map(entryMatch) : [];
+    const matches = gap >= 1 ? dropSelfMatches((await store.lookup(gap, { limit: 5 })).map(entryMatch), nameTexts) : [];
     bridges.push({ from: a.text, to: b.text, gap, matches });
   }
 

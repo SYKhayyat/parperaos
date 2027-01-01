@@ -8,6 +8,7 @@ export { connect, type ConnectInput } from './connect';
 export { combine, type CombineInput } from './combine';
 export { namePasuk, type NamePasukInput } from './namePasuk';
 export { simcha, type SimchaInput } from './simcha';
+export { buildVort, type VortInput } from './vort';
 export { acrostic, type AcrosticInput } from './acrostic';
 export { phrase, type PhraseInput } from './phrase';
 export { skips, type SkipsInput } from './skips';

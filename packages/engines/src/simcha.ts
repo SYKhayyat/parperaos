@@ -24,11 +24,13 @@ import {
   checkDate,
   checkTimezone,
   civilDateAt,
+  dropSelfMatches,
   entryMatch,
   refKey,
   type Ctx,
   type EnglishRef,
 } from './shared';
+import { buildVort } from './vort';
 
 export interface SimchaInput {
   names: string[];
@@ -106,7 +108,11 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
   const parsha = readPlace({ parsha: input.parsha, il }, ctx, day).parsha ?? parshaOfWeek(day, il);
   if (parsha?.note) notes.push(parsha.note);
   const parshaSeqs = parsha ? parshaPageSeqs(await parshaVerses(store, parsha.slugs)) : [];
-  const tanachMatches = (await store.lookup(sum, { limit: 5 })).map(entryMatch);
+  const nameTexts = names.map((n) => n.text);
+  const tanachMatches = dropSelfMatches(
+    (await store.lookup(sum, { limit: 5 + names.length })).map(entryMatch),
+    nameTexts,
+  ).slice(0, 5);
 
   const pesukim: NamePasuk[] = [];
   for (const n of names) pesukim.push(await namePasukVerses(store, { name: n.text }));
@@ -129,7 +135,10 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     const rows = await store.daf(info.tractate, info.daf);
     const dafSeqs = dafPageSeqs(rows, info.en, info.daf);
     const wanted = new Set<number>([...names.map((n) => n.value), sum]);
-    dafMatches = pickOnPage(dafSeqs.filter((s) => wanted.has(s.value)), 5, false);
+    dafMatches = dropSelfMatches(
+      pickOnPage(dafSeqs.filter((s) => wanted.has(s.value)), 5 + names.length, false),
+      nameTexts,
+    ).slice(0, 5);
   }
 
   let tehillim: Simcha['tehillim'] = null;
@@ -164,7 +173,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
 
   const parshaMatches = names.map((n) => ({
     for: n.text,
-    matches: pageValueMatches(parshaSeqs, n.value, 5),
+    matches: dropSelfMatches(pageValueMatches(parshaSeqs, n.value, 5 + names.length), [n.text]).slice(0, 5),
   }));
 
   if (tanachMatches.length === 0) notes.push(`No phrase in Tanach has the sum ${sum}.`);
@@ -173,6 +182,21 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
       if (pm.matches.length === 0) notes.push(`No phrase in the parsha has the value of ${pm.for}.`);
     }
   }
+
+  const vort = await buildVort(store, {
+    names,
+    sum,
+    date,
+    parsha: parsha ? { en: parsha.en, he: parsha.he } : null,
+    occasion,
+    age: input.age,
+    parshaMatches,
+    tanachMatches,
+    pesukim,
+    daf: dafOut,
+    dafMatches,
+    tehillim,
+  });
 
   return {
     names,
@@ -187,6 +211,7 @@ export async function simcha(store: IndexStore, input: SimchaInput, ctx: Ctx): P
     daf: dafOut,
     dafMatches,
     tehillim,
+    vort,
     notes,
     ...assumedField(read),
   };

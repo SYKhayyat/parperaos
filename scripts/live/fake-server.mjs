@@ -644,13 +644,25 @@ function startApi(port, baseLies, tls, key) {
         firstVerse: 'אשרי האיש',
         ...(tehillimEnglish === undefined ? {} : { firstVerseEnglish: tehillimEnglish }),
       };
+      const vortText = textForValue(named[0].value);
+      const vortLink = addEnglish({
+        for: named[0].text, text: vortText, value: named[0].value, kind: 'tanach',
+        where: 'Genesis 1:1', source: source('genesis', 1, 1), pasuk: 'בראשית ברא אלהים',
+      }, 'genesis', 1, 1, lies);
+      const vort = {
+        idea: `The name ${named[0].text} adds up to ${named[0].value}, and so does a phrase in Genesis 1:1.`,
+        link: vortLink,
+        connection: `${named[0].text} is worth ${named[0].value}. The same number belongs to ${vortText} (${named[0].value}), in Genesis 1:1: “בראשית ברא אלהים”.`,
+        takeaway: `A thought to carry: ${named[0].text} and ${vortText} share ${named[0].value}.`,
+        followUps: ['Show the other matches'],
+      };
       return sendJson(res, 200, withAssumed({
         names: named, sum: named.reduce((a, n) => a + n.value, 0), date, hebrewDate: 'י״ד כסלו תשפ״ז',
         parsha: { en: 'Bereshis', he: 'בראשית' }, year: { he: 'תשפ״ז', value: gematria('תשפו') },
         parshaMatches: [{ for: named[0].text, matches: [parshaMatch] }],
         tanachMatches: matchesFor(named.reduce((a, n) => a + n.value, 0), [], lies),
         pesukim: [namePasuk(names[0], lies)], daf: dafObj(date, lies),
-        dafMatches: [], tehillim, notes: [],
+        dafMatches: [], tehillim, vort, notes: [],
       }, simchaAssumed, lies));
     }
     if (path === '/v1/acrostic') {

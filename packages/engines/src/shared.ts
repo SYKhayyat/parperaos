@@ -1,8 +1,19 @@
-import { InputError, METHODS, formatRef, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
+import { InputError, METHODS, formatRef, plainText, type Entry, type IndexStore, type MethodId, type ValueStats } from '@parperaos/core';
 import type { Match, Rarity } from './types';
 
 export interface Ctx {
   now: Date;
+}
+
+/** Two Hebrew texts are the same word or phrase, ignoring nikud, quotes and final letters. */
+export function sameText(a: string, b: string): boolean {
+  return plainText(a) === plainText(b);
+}
+
+/** Drops matches whose text is one of the words asked about: a word never equals itself. */
+export function dropSelfMatches<T extends { text: string }>(matches: T[], words: readonly string[]): T[] {
+  const excluded = new Set(words.map(plainText));
+  return matches.filter((match) => !excluded.has(plainText(match.text)));
 }
 
 export const DEFAULT_LIMIT = 20;

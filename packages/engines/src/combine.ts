@@ -1,7 +1,7 @@
 import { InputError, tokenize, isUnit, valueOf, type IndexStore, type VerseRow } from '@parperaos/core';
 import { compareReached, formatExpr, searchValues, type Reached } from './combineSearch';
 import type { Assumed, Combine, CombineResult } from './types';
-import { applyEnglishAll, checkLimit, loadEnglishFor, sourceOf, thousands, type Ctx } from './shared';
+import { applyEnglishAll, checkLimit, loadEnglishFor, sameText, sourceOf, thousands, type Ctx } from './shared';
 import { parshaVerses, readPlace, type PlaceInput } from './place';
 import { assumedField, assumedList, assumedNote, readQuery } from './assumed';
 
@@ -131,20 +131,23 @@ export async function combine(store: IndexStore, input: CombineInput, ctx: Ctx):
     }
   });
 
-  const results: CombineResult[] = top.map(({ reached, span: first }) => {
+  const nameTexts = names.map((n) => n.text);
+  const results: CombineResult[] = top.flatMap(({ reached, span: first }) => {
     const { span, isUnit: held } = best.get(first.value)!;
     const verse = verses[span.at];
-    return {
+    const text = verse.text.split(' ').slice(span.start, span.start + span.words).join(' ');
+    if (nameTexts.some((name) => sameText(name, text))) return [];
+    return [{
       expression: formatExpr(reached.expr, (i) => names[i].text),
       arithmetic: formatExpr(reached.expr, (i) => String(names[i].value)),
       value: span.value,
-      text: verse.text.split(' ').slice(span.start, span.start + span.words).join(' '),
+      text,
       kind: span.whole ? 'verse' : 'sequence',
       words: span.words,
       isUnit: held,
       source: sourceOf(verse.book, verse.chapter, verse.verse),
       pasuk: verse.text,
-    };
+    }];
   });
   applyEnglishAll(results, await loadEnglishFor(store, results.map((r) => r.source), input.english));
 

@@ -131,7 +131,7 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/connect?names=` | what links two to five names |
 | `/v1/combine?names=` | arithmetic on two to six names (`+ − × ÷`) that equals a pasuk or phrase in one place: `parsha` or `book` (with `chapter`). Optional: `il`, `limit` (default 10), `use_all` |
 | `/v1/name-pasuk?name=` | pesukim for a name |
-| `/v1/simcha?names=` | material for a vort. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
+| `/v1/simcha?names=` | a ready `vort` (idea, best match, connection, takeaway, follow-ups) and the material behind it. Optional: `date`, `parsha`, `occasion`, `age`, `il` |
 | `/v1/phrase?q=` | every pasuk where a word or phrase stands (whole words, nikud and te'amim ignored), with the total. Optional: `limit`, `offset` |
 | `/v1/acrostic?letters=` | roshei teivos, or sofei teivos with `end=last` |
 | `/v1/skips?word=&book=` | letter skips. Optional: `max_skip` |
@@ -140,6 +140,8 @@ All `GET`. Every request needs the key; without it the answer is 401, even for a
 | `/v1/today` | Hebrew date, parsha, daf and a find. Optional: `q`, `date`, `tz`, `il` |
 | `/v1/baal-haturim` | by `ref` or `q` |
 | `/v1/health`, `/v1/openapi.json` | status, and the full description of the API |
+
+A word is never its own match: lookup leaves the queried word or phrase out of its matches, and the name and simcha engines drop a name from its own matches.
 
 Every match, verse, verse-explore result, acrostic verse, phrase result, combine result, Baal HaTurim comment and page match that comes from a pasuk carries `english`: the whole pasuk it stands in, in the JPS 1917 translation. Page matches from the daf's own Gemara text have no `english`. A simcha's kapitel Tehillim carries `firstVerseEnglish`. It is on by default. `english=false` on any of these endpoints (the parameter takes only `true` or `false`; anything else is a 400) leaves out `english` and `firstVerseEnglish` altogether, and the translation is not read from the database. The playground has one "Show English" switch for the whole page, remembered in the browser.
 
@@ -171,7 +173,7 @@ Every route that takes a name or Hebrew word accepts an English spelling: lookup
 | `connect_names` | What links two to five names: shared values, phrases worth their sum, words that bridge the gap |
 | `combine_names` | Sums, differences, products and exact quotients of two to six names that equal a pasuk or phrase in a parsha, book or chapter |
 | `name_pasuk` | Pesukim that begin and end with the letters of a name, as said after Shemoneh Esrei |
-| `simcha_vort` | Material for a vort from the names and the date: parsha, daf, year and pesukim |
+| `simcha_vort` | A ready vort for the names and the date — idea, best match with source, pasuk and English, connection, takeaway, follow-ups — with the rest of the material behind it |
 | `find_phrase` | Every pasuk where a word or phrase stands, such as לך לך, with the total; says so when it does not occur |
 | `find_acrostic` | Roshei and sofei teivos, such as אלול in אני לדודי ודודי לי |
 | `find_letter_skips` | Letter skips in one book, with the number to expect from chance alone |

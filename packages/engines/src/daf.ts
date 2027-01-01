@@ -22,6 +22,7 @@ import {
   checkDate,
   checkTimezone,
   civilDateAt,
+  dropSelfMatches,
   type Ctx,
 } from './shared';
 import { parshaOfWeek, parshaVerses, type ParshaPlace } from './place';
@@ -129,7 +130,10 @@ export async function daf(store: IndexStore, input: DafInput, ctx: Ctx): Promise
   }
 
   if (queryValue !== null) {
-    const matches = pageValueMatches(seqs, queryValue.value, 20);
+    const matches = dropSelfMatches(
+      pageValueMatches(seqs, queryValue.value, 20),
+      queryValue.text ? [queryValue.text] : [],
+    );
     if (matches.length === 0) {
       notes.push(`No phrase on ${resolved.en} ${resolved.daf} has the value ${queryValue.value}.`);
     }
